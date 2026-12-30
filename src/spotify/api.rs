@@ -9,6 +9,8 @@ pub(crate) const API_PARALLEL: usize = 3;
 
 /// Tops and saved albums change slowly; refetch them at most this often.
 pub(crate) const HOME_SLOW_SECS: u64 = 6 * 3600;
+/// Songs that can be looked up in Liked Songs with one request.
+pub const CHECK_MAX: usize = 40;
 
 pub(crate) struct Token {
     pub(crate) client_id: String,
@@ -337,7 +339,7 @@ impl Api {
                 if let Ok(v) = self.get(&url).await {
                     let pl: Playlist = serde_json::from_value(v).unwrap_or_default();
                     if !pl.name.is_empty() {
-                        let sub = format!("Playlist · {}", pl.owner.display_name);
+                        let sub = format!("Playlist by {}", pl.owner.display_name);
                         out.push(Shortcut {
                             key,
                             title: pl.name,
@@ -717,10 +719,14 @@ impl Api {
         Ok(serde_json::from_value(self.get(&format!("/tracks/{id}")).await?)?)
     }
 
-    pub(crate) async fn check_saved(&self, id: &str) -> Result<()> {
-        let v = self.get(&format!("/me/library/contains?uris={}", urlencode(&format!("spotify:track:{id}")))).await?;
-        let saved = v.get(0).and_then(|b| b.as_bool()).unwrap_or(false);
-        self.emit(Ev::Saved(id.to_owned(), saved));
+    /// Look up which of these songs, at most `CHECK_MAX`, are in Liked Songs.
+    pub(crate) async fn check_saved(&self, ids: Vec<String>) -> Result<()> {
+        let at = Instant::now();
+        let uris: Vec<String> = ids.iter().map(|id| urlencode(&format!("spotify:track:{id}"))).collect();
+        let v = self.get(&format!("/me/library/contains?uris={}", uris.join(","))).await?;
+        let saved: Vec<bool> = serde_json::from_value(v)?;
+        anyhow::ensure!(saved.len() == ids.len(), "asked about {} songs, heard of {}", ids.len(), saved.len());
+        self.emit(Ev::AreSaved { at, songs: ids.into_iter().zip(saved).collect() });
         Ok(())
     }
 

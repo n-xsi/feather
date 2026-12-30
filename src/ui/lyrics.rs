@@ -579,14 +579,15 @@ impl App {
         let col = Color32::from_white_alpha(110);
         let mut x = at.x;
         let mut text = |ui: &Ui, s: &str, col: Color32| {
-            let g = ui.painter().layout_no_wrap(s.to_owned(), body(12.0), col);
+            let g = ui.painter().layout_job(crate::ui::bidi::job(s, body(12.0), col));
             let r = Rect::from_min_size(pos2(x, at.y), g.size());
             x = r.right();
             (g, r)
         };
         let mut over = false;
         for (i, (name, link)) in l.credit.iter().enumerate() {
-            let (g, r) = text(ui, if i == 0 { "Lyrics from " } else { "  ·  " }, col);
+            let between = if tone().stage { "  ·  " } else { ", " };
+            let (g, r) = text(ui, if i == 0 { "Lyrics from " } else { between }, col);
             ui.painter().galley(r.min, g, col);
             let (g, r) = text(ui, name, TEXT);
             let resp = ui

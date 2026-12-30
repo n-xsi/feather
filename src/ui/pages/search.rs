@@ -4,63 +4,55 @@ use crate::ui::*;
 
 impl App {
     pub(crate) fn page_search(&mut self, ui: &mut Ui) {
-        // Debounced query
+        let q = self.search_q.trim().to_owned();
+        // Wait for a pause in typing before asking.
         if let Some(t) = self.search_edit {
-            let q = self.search_q.trim().to_owned();
             if t.elapsed() > Duration::from_millis(350) {
                 self.search_edit = None;
                 if !q.is_empty() && q != self.search_sent {
                     self.search_sent = q.clone();
-                    self.be.send(Cmd::Search(q));
+                    self.be.send(Cmd::Search(q.clone()));
                 }
             } else {
                 ui.ctx().request_repaint_after(Duration::from_millis(120));
             }
         }
-        if self.search_q.trim().is_empty() {
-            ui.add_space(60.0);
-            ui.vertical_centered(|ui| {
-                ui.label(egui::RichText::new(ic::SEARCH).font(icon(40.0)).color(DIMMER));
-                ui.add_space(14.0);
-                ui.label(egui::RichText::new("Search Spotify").font(heavy(26.0)));
-                ui.add_space(4.0);
-                ui.label(
-                    egui::RichText::new("Songs, artists, albums and playlists. Ctrl+K jumps to the search box.")
-                        .color(DIM),
-                );
-            });
+        if q.is_empty() {
+            let how = match self.keybinds.get(Action::Search) {
+                Some(k) => format!("Songs, artists, albums and playlists. {} brings you here from any page.", k.text()),
+                None => "Songs, artists, albums and playlists.".to_owned(),
+            };
+            page_title(ui, "Search Spotify");
+            ui.label(egui::RichText::new(how).font(body(14.0)).color(tone().dim));
             return;
         }
         let Some(res) = self.search.take() else {
-            ui.add_space(20.0);
-            ui.label(egui::RichText::new("Searching…").color(DIMMER));
-            return;
+            section_head(ui, "Songs", None);
+            return bone_rows(ui, 6);
         };
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new(format!("Results for \"{}\"", res.query)).font(heavy(26.0)));
-        ui.add_space(14.0);
         if res.tracks.is_empty() && res.artists.is_empty() && res.albums.is_empty() && res.playlists.is_empty() {
-            ui.label(egui::RichText::new("Nothing found. Check the spelling or try fewer words.").color(DIM));
+            let what = format!("Nothing found for \"{}\"", res.query);
+            empty(ui, &what, "Check the spelling, or try fewer words.");
         }
         if !res.tracks.is_empty() {
             let n = res.tracks.len().min(6);
-            self.panel(ui, "Songs", |s, ui| {
-                s.track_list(
-                    ui,
-                    "search",
-                    &res.tracks[..n],
-                    ListOpts { album: true, art: true, header: false, numbers: true, edit: false },
-                );
-            });
+            section_head(ui, "Songs", None);
+            self.track_list(ui, "search", &res.tracks[..n], ListOpts { album: true, art: true, ..Default::default() });
+            ui.add_space(34.0);
         }
         if !res.artists.is_empty() {
-            self.panel(ui, "Artists", |s, ui| s.artist_cards(ui, &res.artists));
+            self.rail_head(ui, "Artists", &res.query);
+            self.artist_cards(ui, &res.artists);
+            ui.add_space(34.0);
         }
         if !res.albums.is_empty() {
-            self.panel(ui, "Albums", |s, ui| s.album_cards(ui, &res.albums));
+            self.rail_head(ui, "Albums", &res.query);
+            self.album_cards(ui, &res.albums);
+            ui.add_space(34.0);
         }
         if !res.playlists.is_empty() {
-            self.panel(ui, "Playlists", |s, ui| s.playlist_cards(ui, &res.playlists));
+            self.rail_head(ui, "Playlists", &res.query);
+            self.playlist_cards(ui, &res.playlists);
         }
         self.search = Some(res);
     }

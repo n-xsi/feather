@@ -15,7 +15,7 @@
   <a href="#building-from-source">Build from source</a>
 </p>
 
-![Home](docs/screenshots/home.png)
+![Home](docs/screenshots/home.webp)
 
 Resona is a small desktop app written in Rust. It browses your Spotify library through the Web
 API and plays audio through **Spotify Soloist**, Spotify's official headless player, so the
@@ -27,13 +27,16 @@ Spotify app doesn't need to be running.
 
 ## Features
 
-- **Your whole library**: playlists, saved albums, followed artists and Liked Songs in a
-  sidebar you can filter, sort, pin to, and collapse into a slim rail (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
+- **A window in the colours of your music**: everything around the page takes its tint from the
+  cover of the song that's playing. The text stays just as easy to read over any of them.
+- **Your whole library**: playlists, saved albums, followed artists and Liked Songs on one page,
+  and in a sidebar you can filter, sort, pin to, and collapse into a slim rail
+  (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
 - **Edit your playlists**: drag songs to reorder them, remove them, or right-click any song to
   add it to a playlist.
-- **Home**: shortcuts to the places you were just listening, then shelves of recently played,
-  top artists, songs on repeat and saved albums. Spotify's own shelves and the playlists it makes
-  for you can be there too ([optional](#spotifys-own-home-page-optional)).
+- **Home**: the songs you have on repeat, then shelves of recently played, top artists and saved
+  albums, with shortcuts to the places you were just listening beside them. Spotify's own shelves
+  and the playlists it makes for you can be there too ([optional](#spotifys-own-home-page-optional)).
 - **Artist pages** with popular songs, their latest release, every song they're on and their
   whole discography.
 - **Synced lyrics**, word by word where they exist, from [LRCLIB](https://lrclib.net) and
@@ -58,8 +61,11 @@ Spotify app doesn't need to be running.
 
 | | |
 |---|---|
-| ![Playlist](docs/screenshots/playlist.png) | ![Lyrics](docs/screenshots/lyrics.png) |
-| ![Library](docs/screenshots/library.png) | ![Local files](docs/screenshots/local.png) |
+| ![Playlist](docs/screenshots/playlist.webp) | ![Lyrics](docs/screenshots/lyrics.webp) |
+| ![Library](docs/screenshots/library.webp) | ![Local files](docs/screenshots/local.webp) |
+
+The songs and artists in these pictures are made up. The covers are public domain works from the
+[Cleveland Museum of Art](https://www.clevelandart.org/open-access).
 
 ## Getting started
 
@@ -121,8 +127,8 @@ You need 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 
 X11 or Wayland, and PipeWire or PulseAudio for sound.
 
 Media keys, `playerctl` and your desktop's or bar's player controls work with Resona (over MPRIS),
-also while its window is on another workspace. In narrow tiles the sidebar folds up and the player
-moves to a bar along the bottom.
+also while its window is on another workspace. In narrow tiles the sidebar folds up and Up next
+becomes a page of its own.
 
 ### 2. Connect your Spotify developer app
 
@@ -153,7 +159,7 @@ Spotify could act against accounts that use it. Resona never does it unless you 
 
 ### 3. Set up the player
 
-1. In Resona, open **Settings** and click **Get key** next to *Soloist key*. This opens
+1. In Resona, open **Settings → Playback** and click **Get a key** next to *Soloist key*. This opens
    Spotify's Soloist page in your developer dashboard (Premium accounts only). Create a key and
    paste it into Resona.
 2. Resona downloads Soloist from Spotify and starts it in the background.
@@ -220,17 +226,22 @@ To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php
 `iscc /DAppVersion=0.5.0 installer\resona.iss` after a release build; the setup file lands in
 `target\installer`. `installer/mkimages.py` redraws its images from the app icon.
 
-On Linux, Resona sets text in [Inter](https://rsms.me/inter/) and draws icons from
-`assets/linux/resona-icons.ttf`: [Phosphor](https://phosphoricons.com) icons placed at the Segoe
-Fluent code points the app uses on Windows (`assets/linux/mkicons.py` rebuilds it). Both fonts'
-licenses are in `assets/linux`. To preview the Linux look on Windows, set
-`RESONA_BUNDLED_FONTS=assets\linux`.
+Resona's typeface is [Figtree](https://github.com/erikdkennedy/figtree). It's in `assets/fonts` with
+its license, along with a copy whose digits are all equally wide, for times
+(`assets/fonts/mkdigits.py` rebuilds it). The full-screen player uses Segoe UI.
+
+Linux has neither Segoe UI nor its icons, so there the full-screen player uses
+[Inter](https://rsms.me/inter/), and icons come from `assets/linux/resona-icons.ttf`:
+[Phosphor](https://phosphoricons.com) icons placed at the Segoe Fluent code points the app uses on
+Windows (`assets/linux/mkicons.py` rebuilds it). Both fonts' licenses are in `assets/linux`. To
+preview the Linux look on Windows, set `RESONA_BUNDLED_FONTS=assets\linux`.
 
 ### Preview mode
 
 Set `RESONA_PREVIEW` to start with sample data and no account, which is handy for working on
-the interface. Values: `home`, `playlist`, `library`, `local`, `artist`, `album`, `settings`,
-`queue`, `queue-page`, `history`, `lyrics`, `lyrics-ar`, `full`. `RESONA_PREVIEW_ART` can point to a folder of images to use as cover art,
+the interface. Values: `home`, `playlist`, `library`, `local`, `artist`, `album`, `search`,
+`settings`, `queue`, `queue-page`, `history`, `lyrics`, `lyrics-ar`, `full`, `login`, `setup`.
+`RESONA_PREVIEW_ART` can point to a folder of images to use as cover art,
 `RESONA_PREVIEW_BANNER` to a picture for the artist's banner, `RESONA_PREVIEW_SHELVES=1` adds
 shelves like Spotify's to Home, `RESONA_PREVIEW_AT` plays from that point (in ms),
 `RESONA_PREVIEW_IDLE=1` lets the full-screen controls hide, `RESONA_PREVIEW_REMOTE=name|kind`

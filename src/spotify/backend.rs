@@ -661,7 +661,7 @@ impl Backend {
                         Ok(())
                     });
                 }
-                self.spawn_quiet(move |a| async move { a.check_saved(&id).await });
+                self.spawn_quiet(move |a| async move { a.check_saved(vec![id]).await });
             }
         }
     }
@@ -1224,7 +1224,14 @@ impl Backend {
                     }
                 });
             }
-            Cmd::SetSaved(id, s) => self.spawn(move |a| async move { a.set_saved(&id, s).await }),
+            Cmd::SetSaved(id, s) => self.spawn(move |a| async move {
+                let done = a.set_saved(&id, s).await;
+                if done.is_err() {
+                    a.emit(Ev::AreSaved { at: Instant::now(), songs: vec![(id, !s)] });
+                }
+                done
+            }),
+            Cmd::CheckSaved(ids) => self.spawn_quiet(move |a| async move { a.check_saved(ids).await }),
             Cmd::EditPlaylist { id, title, edit } => {
                 let _ = self.edits.send(edit::Job { id, title, edit });
             }

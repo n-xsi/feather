@@ -1,206 +1,164 @@
-//! Window chrome: the custom title bar, resize edges, the top bar with back/forward and search, and
-//! the profile chip.
+//! The page's top row (going back, search, settings and the account), and what a window needs
+//! without a system frame: something to drag it by, its buttons and its edges.
 
 use crate::ui::*;
+use std::ops::RangeInclusive;
+
+/// Room the window's three buttons take.
+const BUTTONS_W: f32 = 3.0 * 42.0;
 
 impl App {
-    /// One bar across the top: brand over the sidebar, then navigation and search, the
-    /// account, and the window buttons. The empty parts drag the window.
-    pub(crate) fn header(&mut self, ui: &mut Ui) {
-        let rect = ui.max_rect();
-        let ctx = ui.ctx().clone();
-        ui.painter().rect_filled(rect, 0.0, BG);
-        let side_w = self.side_w();
-        ui.painter().rect_filled(Rect::from_min_size(rect.min, vec2(side_w, rect.height())), 0.0, SIDEBAR);
-        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
-        let drag = ui.interact(rect, Id::unique("titlebar-drag"), Sense::click_and_drag());
-        if drag.double_clicked() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-        } else if drag.drag_started_by(egui::PointerButton::Primary) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    /// The row at the top of the page, between `x.start()` and `x.end()`. `solid` is how much it
+    /// needs a background of its own, because the page has scrolled under it.
+    pub(crate) fn top_row(&mut self, ui: &mut Ui, page: Rect, x: RangeInclusive<f32>, solid: f32) {
+        let row = Rect::from_min_size(page.min, vec2(page.width(), TOP_H));
+        if solid > 0.0 {
+            let fill = tone().page.gamma_multiply(solid);
+            let round = CornerRadius { nw: R_PAGE, ne: R_PAGE, sw: 0, se: 0 };
+            ui.painter().rect_filled(row, round, fill);
+            // What scrolls fades out below it.
+            let from = pos2(row.left().max(self.still), row.bottom());
+            let below = Rect::from_min_max(from, pos2(row.right() - 14.0, row.bottom() + 18.0));
+            fade(ui.painter(), below, fill, false, false);
         }
+        drag_zone(ui, row, "drag-page");
 
-        let cy = rect.center().y;
-        if self.folded() {
-            logo(ui, pos2(rect.left() + side_w / 2.0, cy), 10.0);
-        } else {
-            logo(ui, pos2(rect.left() + 36.0, cy), 10.0);
-            ui.painter().text(pos2(rect.left() + 56.0, cy), Align2::LEFT_CENTER, "Resona", heavy(19.0), TEXT);
+        // From the right: the window's buttons if they're here, the account, settings.
+        let cy = row.center().y;
+        let over = self.over_picture(solid);
+        let mut right = *x.end();
+        if !self.has_column() {
+            right = right.min(page.right() - 12.0 - BUTTONS_W - 8.0);
         }
-
-        let controls_w = 3.0 * 42.0 + 14.0;
-        let bar = Rect::from_min_max(
-            pos2(rect.left() + side_w + 28.0, cy - 20.0),
-            pos2(rect.right() - controls_w - 10.0, cy + 20.0),
-        );
-        ui.scope_builder(
-            egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)),
-            |ui| self.top_bar(ui),
-        );
-
-        window_buttons(ui, rect.right() - 14.0, cy, HOVER);
-    }
-
-    pub(crate) fn top_bar(&mut self, ui: &mut Ui) {
-        let h = 40.0;
-        if nav_btn(ui, ic::BACK, !self.back.is_empty(), "Go back").clicked() {
-            self.acts.push(Act::Back);
-        }
-        if nav_btn(ui, ic::FORWARD, !self.fwd.is_empty(), "Go forward").clicked() {
-            self.acts.push(Act::Forward);
-        }
-        ui.add_space(10.0);
-        let bar = self.fit == Fit::Bar;
-        // What's beside it: settings and the account, which is only its picture in narrow windows.
-        let beside = if bar { 40.0 + 8.0 + 40.0 + 24.0 } else { 230.0 };
-        let w = (ui.available_width() - beside).clamp(if bar { 90.0 } else { 180.0 }, 380.0);
-        let focus = std::mem::take(&mut self.search_focus);
-        let r = search_field(ui, &mut self.search_q, "Search songs, artists, albums", w, h, focus);
-        if r.changed() {
-            self.search_edit = Some(Instant::now());
-            if self.route != Route::Search {
-                self.acts.push(Act::Go(Route::Search));
-            }
-        }
-        if r.gained_focus() && !self.search_q.trim().is_empty() && self.route != Route::Search {
-            self.acts.push(Act::Go(Route::Search));
-        }
-        // Settings and the account sit over the player column: settings lines up with the
-        // player card's left edge and the account fills the rest up to the window buttons.
-        let gap = 8.0;
-        let col_left = ui.ctx().content_rect().right() - PLAYER_W;
-        let chip_w = if bar { h } else { (ui.max_rect().right() - col_left - h - gap).max(120.0) };
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            self.profile_chip(ui, chip_w);
-            ui.add_space(gap);
-            if square_btn(ui, ic::SETTINGS, h, self.route == Route::Settings, "Settings").clicked() {
+        let room = right - x.start();
+        self.account(ui, pos2(right - 17.0, cy));
+        right -= 34.0 + 8.0;
+        if room > 400.0 {
+            let c = pos2(right - 18.0, cy);
+            let on = over || self.route == Route::Settings;
+            if icon_btn(ui, c, 38.0, ic::SETTINGS, 16.0, on, "Settings", Id::unique("top-settings")).clicked() {
                 self.acts.push(Act::Go(Route::Settings));
             }
-            ui.add_space(12.0);
-            self.update_badge(ui);
+            right -= 38.0 + 6.0;
+        }
+        // (In the narrowest windows, searching takes its room.)
+        if room > 280.0 || self.route != Route::Search {
+            right = self.update_badge(ui, pos2(right, cy), room > 640.0);
+        }
+
+        // From the left: back and forward, then search.
+        let mut left = *x.start();
+        let (back, fwd) = (!self.back.is_empty(), !self.fwd.is_empty());
+        if step_btn(ui, pos2(left + 13.0, cy), ic::BACK, back, over, "Go back") {
+            self.acts.push(Act::Back);
+        }
+        left += 34.0;
+        if room > 340.0 {
+            if step_btn(ui, pos2(left + 13.0, cy), ic::FORWARD, fwd, over, "Go forward") {
+                self.acts.push(Act::Forward);
+            }
+            left += 34.0;
+        }
+        left += 8.0;
+        let w = (right - 12.0 - left).clamp(44.0, 340.0);
+        let field = Rect::from_min_size(pos2(left, cy - 20.0), vec2(w, 40.0));
+        ui.scope_builder(egui::UiBuilder::new().max_rect(field), |ui| {
+            let focus = std::mem::take(&mut self.search_focus);
+            let hint = match w {
+                _ if w > 250.0 => "Search songs, artists, albums",
+                _ if w > 88.0 => "Search",
+                _ => "",
+            };
+            let r = search_field(ui, &mut self.search_q, "top-search", hint, w, 40.0, focus);
+            let go = r.changed() || (r.gained_focus() && !self.search_q.trim().is_empty());
+            if r.changed() {
+                self.search_edit = Some(Instant::now());
+            }
+            if go && self.route != Route::Search {
+                self.acts.push(Act::Go(Route::Search));
+            }
         });
     }
 
-    /// The account button, `w` wide; the name is shortened to fit.
-    pub(crate) fn profile_chip(&mut self, ui: &mut Ui, w: f32) {
+    /// Whether the page's top row lies over a picture.
+    pub(crate) fn over_picture(&self, solid: f32) -> bool {
+        self.clear_top > 0.0 && solid < 0.5
+    }
+
+    /// The account's picture, or its first letter, which opens a menu.
+    fn account(&mut self, ui: &mut Ui, c: Pos2) {
         let me = self.me.clone().unwrap_or_default();
-        let name = if me.display_name.is_empty() { "Account".to_string() } else { me.display_name.clone() };
-        let (rect, resp) = ui.allocate_exact_size(vec2(w, 40.0), Sense::click());
-        let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-        let p = ui.painter();
-        p.rect_filled(rect, R_CARD, if resp.hovered() || self.profile_open { HOVER } else { RAISED });
-        let av = Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(28.0, 28.0));
+        let name = if me.display_name.is_empty() { "Account" } else { &me.display_name };
+        let r = Rect::from_center_size(c, vec2(34.0, 34.0));
+        let resp = ui.interact(r, Id::unique("account"), Sense::click());
+        let t = hover_t(ui, resp.id, resp.hovered());
+        ui.painter().circle_filled(c, 17.0, lerp_color(tone().raised, tone().lifted, t));
         let initial = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
-        p.rect_filled(av, 6, ACCENT);
-        p.text(av.center(), Align2::CENTER_CENTER, initial, semi(13.0), ON_ACCENT);
+        ui.painter().text(c, Align2::CENTER_CENTER, initial, semi(14.0), TEXT);
         if let Some(u) = model::pick_image(&me.images, 64) {
-            art_image(ui, av, &u, 6);
+            art_image(ui, r, &u, 17);
+            ui.painter().circle_filled(c, 17.0, Color32::from_white_alpha((26.0 * t) as u8));
         }
-        if w > 80.0 {
-            let g = line_galley(ui, &name, semi(13.0), TEXT, rect.right() - 30.0 - av.right() - 10.0);
-            ui.painter().galley(pos2(av.right() + 10.0, rect.center().y - g.size().y / 2.0), g, TEXT);
-            ui.painter().text(
-                pos2(rect.right() - 15.0, rect.center().y + 1.0),
-                Align2::CENTER_CENTER,
-                ic::DOWN,
-                icon(9.0),
-                DIM,
-            );
-        }
-        if resp.clicked() {
-            self.profile_open = !self.profile_open;
-        }
-        if self.profile_open {
-            let area = egui::Area::new(Id::unique("profile_menu"))
-                .order(egui::Order::Foreground)
-                .fixed_pos(pos2(rect.right() - 220.0, rect.bottom() + 8.0))
-                .show(ui.ctx(), |ui| {
-                    Frame::new()
-                        .fill(RAISED)
-                        .stroke(Stroke::new(1.0, LINE_STRONG))
-                        .corner_radius(R_CARD)
-                        .inner_margin(Margin::same(6))
-                        .show(ui, |ui| {
-                            ui.set_width(208.0);
-                            ui.add_space(4.0);
-                            ui.horizontal(|ui| {
-                                ui.add_space(8.0);
-                                ui.vertical(|ui| {
-                                    ui.label(egui::RichText::new(&me.display_name).font(semi(14.0)));
-                                    if !me.product.is_empty() {
-                                        let plan = format!("Spotify {}", capitalize(&me.product));
-                                        ui.label(egui::RichText::new(plan).font(body(12.0)).color(DIM));
-                                    }
-                                });
-                            });
-                            ui.add_space(6.0);
-                            if menu_item(ui, ic::SETTINGS, "Settings").clicked() {
-                                self.profile_open = false;
-                                self.acts.push(Act::Go(Route::Settings));
-                            }
-                            if menu_item(ui, ic::SIGN_OUT, "Log out").clicked() {
-                                self.profile_open = false;
-                                self.be.send(Cmd::Logout);
-                            }
-                        });
-                });
-            let clicked_out = ui.ctx().input(|i| i.pointer.any_pressed())
-                && !area.response.contains_pointer()
-                && !resp.contains_pointer();
-            if clicked_out {
-                self.profile_open = false;
+        describe(&resp, name);
+        egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_END).show(|ui| {
+            let plan =
+                if me.product.is_empty() { String::new() } else { format!("Spotify {}", capitalize(&me.product)) };
+            let w = menu_row_width(ui, text_width(ui, name, semi(14.0)).min(240.0) + 20.0).max(170.0);
+            let (r, _) = ui.allocate_exact_size(vec2(w, if plan.is_empty() { 34.0 } else { 50.0 }), Sense::hover());
+            text_pair(ui, pos2(r.left() + 10.0, r.center().y - 1.0), w - 20.0, name, &plan, false);
+            if menu_item(ui, ic::SETTINGS, "Settings").clicked() {
+                self.acts.push(Act::Go(Route::Settings));
+                ui.close();
             }
-        }
+            if menu_item(ui, ic::SIGN_OUT, "Log out").clicked() {
+                self.be.send(Cmd::Logout);
+                ui.close();
+            }
+        });
+        let _ = resp.on_hover_cursor(CursorIcon::PointingHand);
     }
 }
 
-pub(crate) const TITLE_H: f32 = 34.0;
-
-pub(crate) const HEADER_H: f32 = 68.0;
-
-/// Our own title strip (the window has no system frame): drag to move, double-click to
-/// maximize, and minimize / maximize / close buttons on the right.
-pub(crate) fn title_bar(ui: &mut Ui, sidebar_w: f32) {
-    let rect = ui.max_rect();
-    let ctx = ui.ctx().clone();
-    let p = ui.painter();
-    p.rect_filled(rect, 0.0, BG);
-    if sidebar_w > 0.0 {
-        p.rect_filled(Rect::from_min_size(rect.min, vec2(sidebar_w, rect.height())), 0.0, SIDEBAR);
+/// Back or forward. `on` is whether there's somewhere to go, `over` whether it's over a picture.
+fn step_btn(ui: &mut Ui, c: Pos2, glyph: &str, on: bool, over: bool, tip: &str) -> bool {
+    if over {
+        ui.painter().circle_filled(c, 16.0, Color32::from_black_alpha(if on { 120 } else { 60 }));
     }
-    let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+    if !on {
+        let col = if over { Color32::from_white_alpha(90) } else { tone().lifted };
+        ui.painter().text(c, Align2::CENTER_CENTER, glyph, icon(14.0), col);
+        return false;
+    }
+    icon_btn(ui, c, 32.0, glyph, 14.0, over, tip, Id::unique(("step", glyph))).clicked()
+}
 
-    // Drag area first, so the buttons drawn after it take the clicks.
-    let drag = ui.interact(rect, Id::unique("titlebar-drag"), Sense::click_and_drag());
+/// The frame's colour at `p`: from one corner of the window to the other.
+pub(crate) fn frame_at(full: Rect, p: Pos2) -> Color32 {
+    let t = (p.x - full.left()) / full.width().max(1.0) + (p.y - full.top()) / full.height().max(1.0);
+    lerp_color(tone().frame[0], tone().frame[1], (t / 2.0).clamp(0.0, 1.0))
+}
+
+/// What everything lies on.
+pub(crate) fn paint_frame(p: &Painter, full: Rect) {
+    let mut m = egui::Mesh::default();
+    for c in [full.left_top(), full.right_top(), full.left_bottom(), full.right_bottom()] {
+        m.colored_vertex(c, frame_at(full, c));
+    }
+    m.add_triangle(0, 1, 2);
+    m.add_triangle(1, 3, 2);
+    p.add(m);
+}
+
+/// Moves the window when dragged, and maximizes it when double-clicked. Whatever is drawn after
+/// it takes its own clicks.
+pub(crate) fn drag_zone(ui: &mut Ui, r: Rect, id: &str) {
+    let ctx = ui.ctx().clone();
+    let drag = ui.interact(r, Id::unique(id), Sense::click_and_drag());
     if drag.double_clicked() {
+        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
     } else if drag.drag_started_by(egui::PointerButton::Primary) {
         ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-    }
-
-    let bw = 46.0;
-    let buttons = [
-        (ic::WIN_MIN, "Minimize", 0u8),
-        (if maximized { ic::WIN_RESTORE } else { ic::WIN_MAX }, if maximized { "Restore" } else { "Maximize" }, 1),
-        (ic::WIN_CLOSE, "Close", 2),
-    ];
-    for (i, (glyph, tip, kind)) in buttons.iter().enumerate() {
-        let r = Rect::from_min_size(pos2(rect.right() - bw * (3 - i) as f32, rect.top()), vec2(bw, rect.height()));
-        let resp = ui.interact(r, Id::unique(("winbtn", i)), Sense::click()).on_hover_text(*tip);
-        let close = *kind == 2;
-        if resp.hovered() {
-            ui.painter().rect_filled(r, 0.0, if close { Color32::from_rgb(0xC4, 0x2B, 0x1C) } else { HOVER });
-        }
-        let col = if resp.hovered() { if close { Color32::WHITE } else { TEXT } } else { DIM };
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, *glyph, icon(10.0), col);
-        if resp.clicked() {
-            ctx.send_viewport_cmd(match kind {
-                0 => egui::ViewportCommand::Minimized(true),
-                1 => egui::ViewportCommand::Maximized(!maximized),
-                _ => egui::ViewportCommand::Close,
-            });
-        }
     }
 }
 
@@ -237,23 +195,11 @@ pub(crate) fn resize_edges(ctx: &egui::Context) {
     }
 }
 
-pub(crate) fn nav_btn(ui: &mut Ui, glyph: &str, enabled: bool, tip: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(28.0, 40.0), Sense::click());
-    let resp = if enabled { resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tip) } else { resp };
-    let col = if !enabled {
-        DIMMER
-    } else if resp.hovered() {
-        TEXT
-    } else {
-        DIM
-    };
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph, icon(13.0), col);
-    resp
-}
-
 /// Minimize / maximize / close, ending at `right`, centred on `cy`.
-pub(crate) fn window_buttons(ui: &mut Ui, right: f32, cy: f32, hover: Color32) {
+/// They're `rest` until pointed at, and then on a field of colour `hover`.
+pub(crate) fn window_buttons(ui: &mut Ui, right: f32, cy: f32, rest: Color32, hover: Color32) {
     let ctx = ui.ctx().clone();
+    let round = if tone().stage { 8 } else { R_CTRL };
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     let buttons = [
         (ic::WIN_MIN, "Minimize", 0u8),
@@ -264,11 +210,12 @@ pub(crate) fn window_buttons(ui: &mut Ui, right: f32, cy: f32, hover: Color32) {
         let x = right - 42.0 * (3 - i) as f32;
         let r = Rect::from_min_size(pos2(x, cy - 20.0), vec2(40.0, 40.0));
         let resp = ui.interact(r, Id::unique(("winbtn", i)), Sense::click()).on_hover_text(*tip);
+        describe(&resp, tip);
         let close = *kind == 2;
         if resp.hovered() {
-            ui.painter().rect_filled(r, R_CARD, if close { Color32::from_rgb(0xC4, 0x2B, 0x1C) } else { hover });
+            ui.painter().rect_filled(r, round, if close { Color32::from_rgb(0xC4, 0x2B, 0x1C) } else { hover });
         }
-        let col = if resp.hovered() { if close { Color32::WHITE } else { TEXT } } else { DIM };
+        let col = if resp.hovered() { if close { Color32::WHITE } else { TEXT } } else { rest };
         ui.painter().text(r.center(), Align2::CENTER_CENTER, *glyph, icon(10.0), col);
         if resp.clicked() {
             ctx.send_viewport_cmd(match kind {
@@ -278,9 +225,4 @@ pub(crate) fn window_buttons(ui: &mut Ui, right: f32, cy: f32, hover: Color32) {
             });
         }
     }
-}
-
-pub(crate) fn logo(ui: &Ui, c: Pos2, r: f32) {
-    egui::Image::new(egui::include_image!("../../assets/logo128.png"))
-        .paint_at(ui, Rect::from_center_size(c, vec2(r * 2.4, r * 2.4)));
 }

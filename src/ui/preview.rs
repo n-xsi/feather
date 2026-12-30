@@ -96,6 +96,7 @@ impl App {
                     "Acoustic",
                 ];
                 Playlist {
+                    tracks: Some(serde_json::json!({ "total": 18 + (i * 37) % 140 })),
                     id: format!("p{i}"),
                     name: names[(i - 1) as usize % names.len()].into(),
                     images: pic(60 + i as usize),
@@ -200,7 +201,7 @@ impl App {
         match std::env::var("RESONA_PREVIEW_SIDE").as_deref() {
             Ok("collapsed") => self.side.collapsed = true,
             Ok("compact") => self.side.compact = true,
-            Ok("albums") => self.side.kind = Some(LibKind::Album),
+            Ok("albums") => self.side.show = LibShow::Albums,
             _ => {}
         }
         self.home = real.clone().map(|mut h| {
@@ -253,13 +254,13 @@ impl App {
                 image: pic(i).first().map(|x| x.url.clone()),
                 track: None,
             };
-            let by = "Playlist · Spotify";
+            let by = "Playlist by Spotify";
             let mixes = (1..=6).map(|i| card("playlist", &format!("Daily Mix {i}"), by, i)).collect();
             let radio = |i: usize| card("playlist", &format!("{} Radio", ARTISTS[i % ARTISTS.len()]), by, 20 + i);
             let made = ["Discover Weekly", "Release Radar", "On Repeat", "Repeat Rewind", "Time Capsule"];
             let mut jump: Vec<Card> = (0..9)
                 .map(|i| match i % 3 {
-                    0 => card("album", ALBUMS[i % ALBUMS.len()], "Album · Nova Lane", 40 + i),
+                    0 => card("album", ALBUMS[i % ALBUMS.len()], "Album by Nova Lane", 40 + i),
                     1 => card("artist", ARTISTS[i % ARTISTS.len()], "Artist", 40 + i),
                     _ => card("playlist", "Evening Acoustic", by, 40 + i),
                 })
@@ -271,7 +272,7 @@ impl App {
             let new = tracks.iter().take(9).map(|t| Card {
                 key: format!("track:{}", t.id),
                 title: t.name.clone(),
-                subtitle: format!("Song · {}", t.artist_line()),
+                subtitle: format!("Song by {}", t.artist_line()),
                 image: t.image(300),
                 track: Some(t.clone()),
             });
@@ -295,7 +296,7 @@ impl App {
                 title: "Late Night Drive".into(),
                 image: pic(7).first().map(|i| i.url.clone()),
                 description: "Songs for the drive home, after the city goes quiet.".into(),
-                owner: "you".into(),
+                owner: "Preview".into(),
                 total: tracks.len() as u32,
                 tracks: tracks.clone(),
                 complete: true,
@@ -332,9 +333,27 @@ impl App {
             self.pb.remote =
                 (!name.is_empty()).then(|| crate::spotify::Device { name: name.into(), kind: kind.into() });
         }
+        // About every third song is liked.
+        for (i, t) in made_up.iter().chain(&tracks).enumerate() {
+            self.saved.learn(t.id.clone(), i % 3 == 1, Instant::now());
+        }
         match std::env::var("RESONA_PREVIEW").as_deref() {
+            Ok("login") => self.phase = Phase::Login { busy: false, error: None, step: String::new() },
+            Ok("setup") => self.phase = Phase::Setup { input: String::new(), error: None },
+            Ok("search") => {
+                self.search_q = "midnight".into();
+                self.search_sent = self.search_q.clone();
+                self.search = self.home.as_ref().map(|h| SearchResults {
+                    query: self.search_q.clone(),
+                    tracks: tracks.iter().take(12).cloned().collect(),
+                    artists: h.top_artists.clone(),
+                    albums: h.albums.clone(),
+                    playlists: self.library.clone(),
+                });
+                self.route = Route::Search;
+            }
             Ok("playlist") => self.route = Route::Playlist("p1".into()),
-            Ok("library") => self.route = Route::Library,
+            Ok("library") => self.route = Route::Library(None),
             Ok("local") => self.route = Route::Local,
             Ok("settings") => self.route = Route::Settings,
             // A real artist (and album) from the cache, by id: RESONA_PREVIEW_ARTIST, RESONA_PREVIEW_ALBUM.

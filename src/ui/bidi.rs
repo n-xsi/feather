@@ -1,13 +1,16 @@
 //! Right-to-left text (Arabic, Persian, Hebrew) in egui.
 //!
-//! egui shapes each section with HarfBuzz (harfrust), which joins Arabic letters and lays a
-//! right-to-left section out reversed, words included. What egui lacks is bidi: a line mixing
-//! directions is shaped in one direction (guessed from its first letters). Here each line is
-//! split into bidi runs in drawing order, and each run becomes its own section, still in
-//! reading order, so HarfBuzz gets one direction per section.
+//! egui shapes each section with HarfBuzz (harfrust), which joins Arabic letters and draws a
+//! right-to-left section from right to left. What egui lacks is bidi: a line mixing directions is
+//! shaped in one direction (guessed from its first letters), and where the font changes, the parts
+//! are put side by side from left to right. A typeface without Arabic still has the spaces between
+//! the words, so there that's after every word. Here each line is split into pieces in drawing
+//! order, none of which mixes directions or, reading from right to left, fonts. Each becomes its own
+//! section, still in reading order, as HarfBuzz wants it.
 
 use eframe::egui::{Color32, FontId, text::LayoutJob, text::TextFormat};
 use unicode_bidi::{BidiClass, BidiInfo, bidi_class};
+use unicode_segmentation::UnicodeSegmentation;
 
 fn is_rtl_char(c: char) -> bool {
     matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF)
@@ -44,11 +47,35 @@ pub fn pieces(s: &str) -> Vec<String> {
             if text.is_empty() {
                 continue;
             }
-            let _ = &levels;
-            out.push(text.to_owned());
+            if levels[run.start].is_rtl() { out.extend(words(text)) } else { out.push(text.to_owned()) }
         }
     }
     out
+}
+
+/// The words of a right-to-left run and what's between them (spaces, punctuation, emoji), left to
+/// right as drawn.
+fn words(run: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut in_word = false;
+    for g in run.graphemes(true) {
+        let letter = g.chars().next().is_some_and(is_rtl_char);
+        match out.last_mut() {
+            Some(word) if letter && in_word => word.push_str(g),
+            // What's between words is shaped left to right, so it's turned around here.
+            Some(gap) if !letter && !in_word => gap.insert_str(0, mirrored(g)),
+            _ => out.push(if letter { g } else { mirrored(g) }.to_owned()),
+        }
+        in_word = letter;
+    }
+    out.reverse();
+    out
+}
+
+/// Brackets open the other way in right-to-left text.
+fn mirrored(g: &str) -> &str {
+    const PAIRS: [(&str, &str); 6] = [("(", ")"), ("[", "]"), ("{", "}"), ("<", ">"), ("«", "»"), ("‹", "›")];
+    PAIRS.iter().find_map(|&(a, b)| if g == a { Some(b) } else { (g == b).then_some(a) }).unwrap_or(g)
 }
 
 /// A layout job drawing `s` (one line) in the right order.
@@ -58,13 +85,14 @@ pub fn job(s: &str, font: FontId, color: Color32) -> LayoutJob {
     job
 }
 
-/// Add one line to `job`, one section per direction run. `LayoutJob::append` merges a section
-/// into the previous one when the format matches and there's no leading space, which would
-/// shape the runs together again; a vanishingly small leading space keeps them apart.
+/// Add one line to `job`, one section per piece. `LayoutJob::append` merges a section into the
+/// previous one when the format matches and there's no leading space, which would shape the
+/// pieces together again; a vanishingly small leading space keeps them apart.
 pub fn push(job: &mut LayoutJob, s: &str, font: FontId, color: Color32) {
     for (i, p) in pieces(s).iter().enumerate() {
         let lead = if i == 0 { 0.0 } else { f32::MIN_POSITIVE };
-        job.append(p, lead, TextFormat::simple(font.clone(), color));
+        let font = if p.starts_with(is_rtl_char) { crate::ui::theme::for_rtl(&font) } else { font.clone() };
+        job.append(p, lead, TextFormat::simple(font, color));
     }
 }
 
@@ -103,10 +131,20 @@ mod tests {
     }
 
     #[test]
-    fn arabic_stays_in_reading_order() {
-        // The shaper reverses a right-to-left run itself.
-        assert_eq!(pieces("يا ليل يا عين"), vec!["يا ليل يا عين"]);
+    fn arabic_words_go_right_to_left() {
+        // The letters of a word stay in reading order: the shaper reverses them itself.
         assert_eq!(pieces("هوا"), vec!["هوا"]);
+        assert_eq!(pieces("يا ليل يا عين"), vec!["عين", " ", "يا", " ", "ليل", " ", "يا"]);
+        // Persian joins parts of a word with an invisible mark.
+        assert_eq!(pieces("می\u{200c}خواهم"), vec!["می\u{200c}خواهم"]);
+    }
+
+    #[test]
+    fn what_is_between_words_turns_around() {
+        assert_eq!(pieces("مرحبا!"), vec!["!", "مرحبا"]);
+        assert_eq!(pieces("هوا (ليل)"), vec!["(", "ليل", ") ", "هوا"]);
+        // An emoji made of several characters isn't taken apart.
+        assert_eq!(pieces("حبيبي ❤️‍🔥"), vec!["❤️‍🔥 ", "حبيبي"]);
     }
 
     #[test]

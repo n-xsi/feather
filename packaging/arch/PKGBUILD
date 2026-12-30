@@ -70,5 +70,5 @@ package() {
     install -Dm644 assets/linux/resona.desktop "$pkgdir/usr/share/applications/resona.desktop"
     install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/resona.png"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-    install -Dm644 assets/linux/LICENSE-*.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
+    install -Dm644 assets/fonts/LICENSE-*.txt assets/linux/LICENSE-*.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

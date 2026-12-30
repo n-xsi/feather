@@ -16,6 +16,7 @@ mod lyrics;
 mod proto;
 mod radio;
 
+pub use api::CHECK_MAX;
 pub use backend::ANY_INDEX;
 pub use desktop::{ArtistExtra, Card, DesktopState, Shelf};
 pub use edit::Edit;
@@ -121,6 +122,8 @@ pub enum Cmd {
     Shuffle(bool),
     Repeat(Repeat),
     SetSaved(String, bool),
+    /// Look up which of these songs (by id, at most `CHECK_MAX`) are in Liked Songs.
+    CheckSaved(Vec<String>),
     /// Change the songs of a playlist (`title` is for messages).
     EditPlaylist {
         id: String,
@@ -391,6 +394,12 @@ pub enum Ev {
     Search(SearchResults),
     Playback(Playback),
     Saved(String, bool),
+    /// What's liked and what isn't: answers `Cmd::CheckSaved`, says so for each song that starts,
+    /// and takes back a `Cmd::SetSaved` that failed. True as of `at`.
+    AreSaved {
+        at: Instant,
+        songs: Vec<(String, bool)>,
+    },
     Toast(String),
     Lyrics(Lyrics),
 }

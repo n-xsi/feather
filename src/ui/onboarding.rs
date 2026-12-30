@@ -1,70 +1,85 @@
-//! First-run screens: entering a Client ID and signing in.
+//! What comes before the player: starting, entering a Client ID and signing in.
 
 use crate::ui::*;
+use egui::emath::GuiRounding as _;
 
 impl App {
-    /// A centred card on the window background; returns what `add` returns.
-    pub(crate) fn card_screen<R>(ui: &mut Ui, size: Vec2, add: impl FnOnce(&mut Ui) -> R) -> R {
-        egui::CentralPanel::no_frame()
-            .show(ui, |ui| {
-                let full = ui.max_rect();
-                ui.painter().rect_filled(full, 0.0, BG);
-                let h = size.y.min(full.height() - 32.0);
-                let card = Rect::from_center_size(full.center(), vec2(size.x.min(full.width() - 32.0), h));
-                ui.painter().rect_filled(card, R_PANEL, PANEL);
-                ui.painter().rect_stroke(card, R_PANEL, Stroke::new(1.0, LINE), egui::StrokeKind::Inside);
-                let inner = card.shrink2(vec2(36.0, 28.0));
-                ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_salt("card_screen")
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| add(ui))
-                        .inner
-                })
-                .inner
-            })
-            .inner
+    /// Everything shown until the user is signed in.
+    pub(crate) fn sign_in(&mut self, ui: &mut Ui) {
+        let full = ui.max_rect();
+        paint_frame(ui.painter(), full);
+        drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), 60.0)), "drag-frame");
+        match self.phase {
+            Phase::Login { .. } => self.login_screen(ui),
+            Phase::Setup { .. } => self.setup_screen(ui),
+            // This takes a moment at most: just the mark.
+            _ => mark(ui.painter(), full.center(), 26.0, frame_at(full, full.center())),
+        }
+        window_buttons(ui, full.right() - 12.0, full.top() + 32.0, tone().dim, tone().raised);
     }
 
-    pub(crate) fn login_screen(&mut self, ui: &mut Ui) {
-        let (busy, error, step) = match &self.phase {
-            Phase::Login { busy, error, step } => (*busy, error.clone(), step.clone()),
-            _ => (true, None, String::new()),
-        };
-        let mut clicked = false;
-        let mut to_setup = false;
-        Self::card_screen(ui, vec2(440.0, 420.0), |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(4.0);
-                let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
-                logo(ui, r.center(), 30.0);
-                ui.add_space(6.0);
-                ui.label(egui::RichText::new("resona").font(heavy(40.0)));
-                ui.add_space(2.0);
-                let sub = "Sign in with Spotify to load your library.";
-                ui.label(egui::RichText::new(sub).font(body(14.0)).color(DIM));
-                ui.add_space(22.0);
-                let label = if busy { "Waiting for your browser…" } else { "Continue with Spotify" };
-                if pill(ui, label, vec2(300.0, 48.0), !busy, true).clicked() {
-                    clicked = true;
-                }
-                ui.add_space(14.0);
-                let (msg, col) = match &error {
-                    Some(e) => (format!("Sign-in failed: {e}"), DANGER),
-                    None if busy && !step.is_empty() => (step.clone(), ACCENT),
-                    None if busy => ("Finish in the browser tab that opened.".into(), DIM),
-                    None => ("Your browser opens once to approve your developer app.".into(), DIMMER),
-                };
-                ui.label(egui::RichText::new(msg).font(body(13.0)).color(col));
-                if !busy {
-                    ui.add_space(10.0);
-                    if link(ui, "Change Client ID").clicked() {
-                        to_setup = true;
-                    }
-                }
-            });
+    /// A panel in the middle of the window, as high as what's in it.
+    fn panel(ui: &mut Ui, w: f32, id: &str, add: impl FnOnce(&mut Ui)) {
+        const PAD: Vec2 = vec2(40.0, 36.0);
+        let full = ui.max_rect();
+        let id = Id::unique(("panel", id));
+        let known = ui.data(|d| d.get_temp::<f32>(id));
+        let room = full.height() - 2.0 * 56.0;
+        let h = (known.unwrap_or(420.0) + 2.0 * PAD.y).min(room);
+        let r = Rect::from_center_size(full.center(), vec2(w.min(full.width() - 24.0), h)).round_ui();
+        ui.painter().rect_filled(r, R_PAGE, tone().page);
+        let inner = ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(PAD)), |ui| {
+            // Its height is known only once it's laid out.
+            if known.is_none() {
+                ui.set_opacity(0.0);
+                ui.ctx().request_repaint();
+            }
+            egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+                add(ui);
+                ui.min_rect().height()
+            })
         });
-        if clicked {
+        ui.data_mut(|d| d.insert_temp(id, inner.inner.inner));
+    }
+
+    fn login_screen(&mut self, ui: &mut Ui) {
+        let Phase::Login { busy, error, step } = &self.phase else { return };
+        let (busy, error, step) = (*busy, error.clone(), step.clone());
+        let mut go = false;
+        let mut to_setup = false;
+        Self::panel(ui, 420.0, "login", |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
+            mark(ui.painter(), r.center(), 28.0, tone().page);
+            ui.add_space(22.0);
+            title_line(ui, "Sign in to Resona");
+            quiet(ui, "Sign in with Spotify to load your library.");
+            ui.add_space(26.0);
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
+            if busy {
+                let (what, w) = ("Waiting for your browser", 28.0);
+                ui.painter().rect_filled(r, R_CTRL, tone().raised);
+                let x = r.center().x - (text_width(ui, what, semi(15.0)) + w) / 2.0;
+                let t = ui.input(|i| i.time);
+                spinner(ui.painter(), pos2(x + 8.0, r.center().y), 8.0, t, TEXT);
+                ui.painter().text(pos2(x + w, r.center().y), Align2::LEFT_CENTER, what, semi(15.0), TEXT);
+                ui.ctx().request_repaint();
+            } else {
+                let id = Id::unique("login");
+                go = button(ui, r, Mark::None, "Continue with Spotify", Look::Main, id).clicked();
+            }
+            ui.add_space(16.0);
+            match &error {
+                Some(e) => warn(ui, &format!("Couldn't sign in: {e}")),
+                None if busy && !step.is_empty() => quiet(ui, &step),
+                None if busy => quiet(ui, "Finish in the browser tab that opened."),
+                None => quiet(ui, "Your browser opens once, to approve your developer app."),
+            }
+            if !busy {
+                ui.add_space(18.0);
+                to_setup = link(ui, "Use another Client ID").clicked();
+            }
+        });
+        if go {
             self.phase = Phase::Login { busy: true, error: None, step: String::new() };
             self.be.send(Cmd::Login);
         }
@@ -73,96 +88,60 @@ impl App {
         }
     }
 
-    pub(crate) fn setup_screen(&mut self, ui: &mut Ui) {
+    fn setup_screen(&mut self, ui: &mut Ui) {
         let Phase::Setup { input, error } = &mut self.phase else { return };
         let mut submit = None;
-        let ctx = ui.ctx().clone();
-        Self::card_screen(ui, vec2(600.0, 640.0), |ui| {
-            ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-                logo(ui, r.center(), 16.0);
-                ui.add_space(6.0);
-                ui.label(egui::RichText::new("Connect your Spotify developer app").font(heavy(22.0)));
-            });
-            ui.add_space(8.0);
-            ui.label(
-                egui::RichText::new(
-                    "Spotify rate-limits the shared app ID that open-source clients use, so browsing stalls. \
-                     A free developer app of your own gives Resona its own quota. One-time setup, about a minute.",
-                )
-                .font(body(13.5))
-                .color(DIM),
-            );
-            ui.add_space(18.0);
-
-            step_head(ui, "1", "Open the developer dashboard and log in with your Spotify account.");
-            ui.horizontal(|ui| {
-                ui.add_space(34.0);
-                if pill(ui, "Open dashboard", vec2(160.0, 34.0), true, false).clicked() {
-                    ctx.open_url(egui::OpenUrl::new_tab(config::DASHBOARD_URL));
-                }
-            });
-            ui.add_space(14.0);
-
-            step_head(ui, "2", "Click Create app. Use any name and description, and add this Redirect URI:");
-            ui.horizontal(|ui| {
-                ui.add_space(34.0);
-                let f = Frame::new().fill(RAISED).corner_radius(6).inner_margin(Margin::symmetric(12, 8));
-                f.show(ui, |ui| {
-                    ui.label(egui::RichText::new(REDIRECT_URI).font(FontId::monospace(13.5)).color(TEXT));
-                });
-                if pill(ui, "Copy", vec2(72.0, 34.0), true, false).clicked() {
-                    ctx.copy_text(REDIRECT_URI.to_owned());
-                }
-            });
-            ui.add_space(14.0);
-
-            step_head(
+        Self::panel(ui, 620.0, "setup", |ui| {
+            title_line(ui, "Connect your Spotify developer app");
+            quiet(
                 ui,
-                "3",
-                "Under \"Which API/SDKs are you planning to use?\" tick Web API, accept the terms and save.",
+                "Apps reach Spotify through a developer app. A free one of your own keeps browsing quick, because \
+                 nobody else uses up its limit. It takes about a minute.",
             );
-            ui.add_space(14.0);
+            ui.add_space(26.0);
 
-            step_head(ui, "4", "Open the app's Settings, copy the Client ID and paste it here:");
-            ui.add_space(4.0);
-            let mut go = false;
-            ui.horizontal(|ui| {
-                ui.add_space(34.0);
-                let w = (ui.available_width() - 124.0).max(200.0);
-                let r = plain_field(ui, input, "32-character Client ID", w);
-                ui.add_space(6.0);
-                if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                    go = true;
+            step(ui, 1, "Open the developer dashboard and log in with your Spotify account.");
+            under(ui, |ui| {
+                if btn(ui, "Open the dashboard", Look::Soft, true).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(config::DASHBOARD_URL));
+                }
+            });
+            step(ui, 2, "Click Create app. The name is up to you; the Redirect URI has to be this:");
+            under(ui, |ui| {
+                let g = ui.painter().layout_no_wrap(REDIRECT_URI.to_owned(), FontId::monospace(13.5), TEXT);
+                let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 26.0, 36.0), Sense::hover());
+                ui.painter().rect_filled(r, R_CTRL, tone().hover);
+                ui.painter().galley(pos2(r.left() + 13.0, r.center().y - g.size().y / 2.0), g, TEXT);
+                let id = Id::unique("copied-uri");
+                let now = ui.input(|i| i.time);
+                let copied = ui.data(|d| d.get_temp::<f64>(id)).is_some_and(|t| now - t < 2.0);
+                if btn(ui, if copied { "Copied" } else { "Copy" }, Look::Soft, true).clicked() {
+                    ui.ctx().copy_text(REDIRECT_URI.to_owned());
+                    ui.data_mut(|d| d.insert_temp(id, now));
+                    ui.ctx().request_repaint_after(Duration::from_secs(2));
+                }
+            });
+            step(ui, 3, "Tick Web API, accept the terms and save.");
+            step(ui, 4, "Open the new app's settings, and copy its Client ID here:");
+            under(ui, |ui| {
+                let w = (ui.available_width() - 110.0).clamp(160.0, 330.0);
+                let r = plain_field(ui, input, "32 letters and digits", w, false);
+                if r.changed() {
+                    *error = None;
                 }
                 let ok = config::valid_client_id(input.trim());
-                if pill(ui, "Continue", vec2(110.0, 36.0), ok, true).clicked() {
-                    go = true;
+                let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                if btn(ui, "Continue", Look::Main, ok).clicked() || enter {
+                    if ok {
+                        submit = Some(input.trim().to_owned());
+                    } else {
+                        *error = Some("That isn't a Client ID: it has 32 letters and digits.".into());
+                    }
                 }
             });
-            if go {
-                let id = input.trim().to_owned();
-                if config::valid_client_id(&id) {
-                    submit = Some(id);
-                } else {
-                    *error = Some("That doesn't look like a Client ID (32 letters and digits).".into());
-                }
-            }
             if let Some(e) = error.as_ref() {
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.add_space(34.0);
-                    ui.label(egui::RichText::new(e).color(DANGER));
-                });
+                under(ui, |ui| warn(ui, e));
             }
-            ui.add_space(16.0);
-            ui.label(
-                egui::RichText::new(
-                    "The Client ID isn't a secret; it's stored in your settings and only used to sign in.",
-                )
-                .font(body(12.0))
-                .color(DIMMER),
-            );
         });
         if let Some(id) = submit {
             self.be.send(Cmd::SaveClientId(id));
@@ -171,56 +150,41 @@ impl App {
     }
 }
 
-/// Rounded button. `primary` uses the accent fill.
-pub(crate) fn pill(ui: &mut Ui, label: &str, size: Vec2, enabled: bool, primary: bool) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(size, if enabled { Sense::click() } else { Sense::hover() });
-    let hov = enabled && resp.hovered();
-    let (fill, fg) = match (enabled, primary) {
-        (false, _) => (RAISED, DIMMER),
-        (true, true) => (if hov { ACCENT_HOT } else { ACCENT }, ON_ACCENT),
-        (true, false) => (if hov { ACTIVE } else { HOVER }, TEXT),
-    };
-    ui.painter().rect_filled(rect, CornerRadius::same((size.y / 2.0) as u8), fill);
-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, semi(if size.y > 40.0 { 15.0 } else { 13.5 }), fg);
-    if enabled { resp.on_hover_cursor(CursorIcon::PointingHand) } else { resp }
-}
+/// Where a step's text starts, after its number.
+const STEP_X: f32 = 30.0;
 
-pub(crate) fn link(ui: &mut Ui, label: &str) -> Response {
-    let g = ui.painter().layout_no_wrap(label.to_owned(), body(13.0), DIM);
-    let (rect, resp) = ui.allocate_exact_size(g.size(), Sense::click());
-    let col = if resp.hovered() { TEXT } else { DIM };
-    ui.painter().text(rect.left_top(), Align2::LEFT_TOP, label, body(13.0), col);
-    if resp.hovered() {
-        ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(1.0, col));
-    }
-    resp.on_hover_cursor(CursorIcon::PointingHand)
-}
-
-pub(crate) fn step_head(ui: &mut Ui, n: &str, text: &str) {
-    ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(26.0, 26.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 13.0, HOVER);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, n, semi(13.0), ACCENT);
-        ui.add_space(4.0);
-        ui.add(egui::Label::new(egui::RichText::new(text).font(body(14.0))).wrap());
-    });
+fn title_line(ui: &mut Ui, t: &str) {
+    ui.add(egui::Label::new(egui::RichText::new(t).font(heavy(26.0))).wrap());
     ui.add_space(6.0);
 }
 
-pub(crate) fn plain_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32) -> Response {
-    let (rect, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
-    let id = ui.scope_id().with(("field", hint));
-    let focused = ui.memory(|m| m.has_focus(id));
-    ui.painter().rect_filled(rect, 6, if focused { HOVER } else { RAISED });
-    ui.painter().rect_stroke(rect, 6, Stroke::new(1.0, if focused { ACCENT } else { LINE }), egui::StrokeKind::Inside);
-    let inner = rect.shrink2(vec2(12.0, 0.0));
-    let edit = egui::TextEdit::singleline(text)
-        .id(id)
-        .hint_text(egui::RichText::new(hint).color(DIMMER))
-        .frame(Frame::NONE)
-        .font(FontId::monospace(13.5))
-        .text_color(TEXT)
-        .align(Align2::LEFT_CENTER)
-        .desired_width(inner.width());
-    ui.put(inner, edit)
+fn quiet(ui: &mut Ui, t: &str) {
+    ui.add(egui::Label::new(egui::RichText::new(t).font(body(14.5)).color(tone().dim)).wrap());
+}
+
+fn warn(ui: &mut Ui, t: &str) {
+    ui.add(egui::Label::new(egui::RichText::new(t).font(body(14.5)).color(DANGER)).wrap());
+}
+
+/// One step of the setup: its number and what to do.
+fn step(ui: &mut Ui, n: usize, text: &str) {
+    if n > 1 {
+        ui.add_space(22.0);
+    }
+    ui.painter().text(ui.cursor().min, Align2::LEFT_TOP, n.to_string(), semi(15.0), tone().dim);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(STEP_X);
+        ui.vertical(|ui| ui.add(egui::Label::new(egui::RichText::new(text).font(body(15.0))).wrap()));
+    });
+}
+
+/// A row under a step's text, with what helps with it.
+fn under(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        ui.add_space(STEP_X);
+        add(ui);
+    });
 }

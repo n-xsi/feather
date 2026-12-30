@@ -2,6 +2,7 @@
 //! part of the window lives in its own module and adds its methods to `App`.
 
 mod bidi;
+mod column;
 mod header;
 mod keybinds;
 mod lyrics;
@@ -10,24 +11,28 @@ mod onboarding;
 mod pages;
 mod player;
 mod preview;
+mod rows;
 mod settings;
 mod sidebar;
 mod soft;
 pub(crate) mod theme;
+mod tint;
 mod tracks;
 mod updates;
 mod widgets;
 
+use column::{JUMP_H, text_pair};
 use header::*;
 use keybinds::{Action, Binding, Keybinds};
 use now_playing::*;
-use onboarding::*;
 use pages::*;
 use player::*;
+use rows::*;
 use settings::*;
 use sidebar::*;
 use soft::*;
 use theme::{ic, *};
+use tint::Tint;
 use tracks::*;
 use widgets::*;
 
@@ -58,8 +63,8 @@ pub enum Route {
     Artist(String),
     Settings,
     Lyrics,
-    /// Everything saved, as a grid.
-    Library,
+    /// Everything saved, or only one kind of it, as a grid.
+    Library(Option<LibKind>),
     /// Music files on this PC.
     Local,
     /// Everything that plays next, to manage it.
@@ -114,24 +119,53 @@ enum Act {
 /// How much of the layout fits the window's width.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Fit {
-    /// Everything, as laid out for a normal window.
+    /// The sidebar, the page, and the column beside it.
     #[default]
     Full,
     /// The sidebar is folded to its rail, whatever the user chose.
     Rail,
-    /// As `Rail`, and the player column is a bar along the bottom.
-    Bar,
+    /// As `Rail`, and without the column.
+    Slim,
 }
 
 impl Fit {
     fn of(width: f32) -> Self {
-        // Without these the page between the sidebar and the player would shrink to nothing.
-        if width < 820.0 {
-            Fit::Bar
-        } else if width < 1040.0 {
+        // Without these the page would shrink to nothing.
+        if width < 860.0 {
+            Fit::Slim
+        } else if width < 1120.0 {
             Fit::Rail
         } else {
             Fit::Full
+        }
+    }
+}
+
+/// Where the parts of the window lie: the page and the player bar are panels on the frame, the
+/// sidebar and the column are on the frame itself.
+struct Places {
+    side: Rect,
+    page: Rect,
+    column: Option<Rect>,
+    bar: Rect,
+}
+
+impl Places {
+    fn of(full: Rect, folded: bool, column: bool) -> Self {
+        // Very wide windows give the sides a little more.
+        let wide = ((full.width() - 1440.0) / 700.0).clamp(0.0, 1.0);
+        let side_w = if folded { SIDEBAR_RAIL } else { (SIDEBAR_W + 32.0 * wide).round() };
+        let column_w = if column { (COLUMN_W + 48.0 * wide).round() } else { GAP };
+        let bar =
+            Rect::from_min_max(pos2(full.left() + GAP, full.bottom() - GAP - PLAYER_H), full.max - vec2(GAP, GAP));
+        let bottom = bar.top() - GAP;
+        let page =
+            Rect::from_min_max(pos2(full.left() + side_w, full.top() + GAP), pos2(full.right() - column_w, bottom));
+        Places {
+            side: Rect::from_min_max(full.min, pos2(page.left(), bottom)),
+            page,
+            column: column.then(|| Rect::from_min_max(pos2(page.right(), full.top()), pos2(full.right(), bottom))),
+            bar,
         }
     }
 }
@@ -158,8 +192,7 @@ pub struct App {
     lib_search: bool,
     lib_focus: bool,
     side: SidePrefs,
-    /// Library page: kind shown and filter text.
-    lib_page_kind: Option<LibKind>,
+    /// The library page's filter.
     lib_page_q: String,
     /// Local music found on this PC, and the state of looking for it.
     local: Vec<Track>,
@@ -181,7 +214,7 @@ pub struct App {
     shelves: Vec<Shelf>,
     desktop: DesktopState,
     /// Blurred copies of the last artists' pictures, by address.
-    washes: Vec<(String, [egui::TextureHandle; 2])>,
+    washes: Vec<(String, Wash)>,
     /// Heading of the shelf about to be drawn, if it scrolls (see `rail_head`).
     rail: Option<(Rect, Id)>,
     colls: HashMap<String, Collection>,
@@ -207,7 +240,10 @@ pub struct App {
     requested: std::collections::HashSet<String>,
     pending_play: Option<String>,
     pb: Playback,
-    saved: HashMap<String, bool>,
+    saved: rows::Likes,
+    /// Songs drawn this frame that aren't in `saved`, and when each was last asked about.
+    unknown: Vec<String>,
+    asked: HashMap<String, Instant>,
     toasts: Vec<(String, Instant)>,
     show_queue: bool,
     /// Lyrics of the current track, once looked up.
@@ -221,6 +257,15 @@ pub struct App {
     immersive: bool,
     /// Lyrics beside the cover in the full-screen view.
     immersive_lyrics: bool,
+    /// The interface's colours, which follow the music.
+    tint: Tint,
+    /// How far this page scrolls before its top row needs a background. (Pages with a picture up
+    /// there set it.)
+    clear_top: f32,
+    /// Where the part of this page ends that stands still at its left while the rest scrolls.
+    still: f32,
+    /// The column beside the page has room for "Jump back in".
+    column_jumps: bool,
     /// Cover colours for the now-playing gradient: (art url, colours), plus the previous set and when it changed, for a crossfade.
     palette: Option<(String, Palette)>,
     palette_prev: Palette,
@@ -233,7 +278,6 @@ pub struct App {
     fullscreen: bool,
     seek_drag: Option<f32>,
     vol_before_mute: f32,
-    profile_open: bool,
     last_scroll: f64,
     settings: Settings,
     client_id_input: String,
@@ -270,7 +314,6 @@ impl App {
             lib_search: false,
             lib_focus: false,
             side: SidePrefs::load(),
-            lib_page_kind: None,
             lib_page_q: String::new(),
             local: Vec::new(),
             local_loaded: false,
@@ -308,7 +351,9 @@ impl App {
             requested: Default::default(),
             pending_play: None,
             pb: Playback::default(),
-            saved: HashMap::new(),
+            saved: Default::default(),
+            unknown: Vec::new(),
+            asked: HashMap::new(),
             toasts: Vec::new(),
             show_queue: true,
             lyrics: None,
@@ -317,6 +362,10 @@ impl App {
             sheet: None,
             immersive: false,
             immersive_lyrics: true,
+            tint: Tint::default(),
+            clear_top: 0.0,
+            still: 0.0,
+            column_jumps: false,
             palette: None,
             palette_prev: DEFAULT_PALETTE,
             palette_at: -10.0,
@@ -325,7 +374,6 @@ impl App {
             fullscreen: false,
             seek_drag: None,
             vol_before_mute: 0.6,
-            profile_open: false,
             last_scroll: -1.0,
             settings: Settings::default(),
             client_id_input: String::new(),
@@ -433,11 +481,16 @@ impl App {
                 }
                 Ev::Playback(p) => self.pb = p,
                 Ev::Saved(id, s) => {
-                    self.saved.insert(id, s);
+                    self.saved.learn(id, s, Instant::now());
                     self.colls.remove("liked");
                     self.requested.remove("liked");
                     if self.route == Route::Liked {
                         self.request(&Route::Liked);
+                    }
+                }
+                Ev::AreSaved { at, songs } => {
+                    for (id, on) in songs {
+                        self.saved.learn(id, on, at);
                     }
                 }
                 Ev::Toast(t) => self.toasts.push((t, Instant::now())),
@@ -460,6 +513,8 @@ impl App {
         self.colls.clear();
         self.artists.clear();
         self.search = None;
+        self.saved.clear();
+        self.asked.clear();
         self.requested.clear();
         self.route = Route::Home;
         self.back.clear();
@@ -660,9 +715,9 @@ impl App {
                 cmd(self, Cmd::Repeat(next));
             }
             Action::Like => {
-                if let Some(id) = self.pb.track.as_ref().map(|t| t.id.clone()).filter(|id| !id.is_empty()) {
-                    let saved = self.saved.get(&id).copied().unwrap_or(false);
-                    cmd(self, Cmd::SetSaved(id, !saved));
+                let Some(t) = self.pb.track.clone() else { return };
+                if let Some(on) = self.liked(&t, "") {
+                    self.like(&t.id, !on);
                 }
             }
             Action::Search => {
@@ -675,7 +730,7 @@ impl App {
                 let on = !self.side.collapsed;
                 self.set_collapsed(on);
             }
-            Action::ToggleQueue => self.show_queue = !self.show_queue,
+            Action::ToggleQueue => self.toggle_next(),
             Action::Lyrics => {
                 self.acts.push(if self.route == Route::Lyrics { Act::Back } else { Act::Go(Route::Lyrics) })
             }
@@ -687,54 +742,177 @@ impl App {
         }
     }
 
-    fn main_area(&mut self, ui: &mut Ui) {
+    /// Everything but the full-screen player and signing in.
+    fn shell(&mut self, ui: &mut Ui) {
+        let ctx = ui.ctx().clone();
         let full = ui.max_rect();
-        let body_rect = Rect::from_min_max(pos2(full.left(), full.top() + 2.0), full.max);
-        ui.scope_builder(egui::UiBuilder::new().max_rect(body_rect), |ui| {
-            let salt = format!("{:?}", self.route);
-            let mut area = egui::ScrollArea::vertical().id_salt(salt).auto_shrink([false, false]);
-            // Preview only: start scrolled down, to check the lower part of a page.
-            if let Some(y) = std::env::var("RESONA_PREVIEW_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
-                area = area.vertical_scroll_offset(y);
-            }
-            area.show(ui, |ui| {
-                Frame::new().inner_margin(Margin { left: 28, right: 20, top: 4, bottom: 28 }).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    match self.route.clone() {
-                        Route::Home => self.page_home(ui),
-                        Route::Settings => self.page_settings(ui),
-                        Route::Lyrics => self.page_lyrics(ui),
-                        Route::Library => self.page_library(ui),
-                        Route::Local => self.page_local(ui),
-                        Route::Queue => self.page_queue(ui),
-                        Route::History => self.page_history(ui),
-                        Route::Search => self.page_search(ui),
-                        Route::Artist(id) => self.page_artist(ui, &id),
-                        r => {
-                            let key = r.key().unwrap_or_default();
-                            self.page_collection(ui, &key)
-                        }
-                    }
-                });
-            });
-        });
+        let at = Places::of(full, self.folded(), self.has_column());
+        paint_frame(ui.painter(), full);
+        drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), GAP + TOP_H)), "drag-frame");
+
+        // Hover effects pause while the wheel moves content, and under the page's top row (see
+        // `hover_ok`).
+        let now = ctx.input(|i| i.time);
+        // Touchpads can send a trickle of tiny scroll events while fingers rest on them, so only
+        // real movement counts, and moving the pointer brings hover back at once.
+        let (scrolled, moved, pointer) = ctx
+            .input(|i| (i.smooth_scroll_delta.length() > 1.0, i.pointer.delta() != Vec2::ZERO, i.pointer.hover_pos()));
+        if scrolled {
+            self.last_scroll = now;
+        } else if moved {
+            self.last_scroll = f64::NEG_INFINITY;
+        }
+        let scrolling = now - self.last_scroll < 0.15;
+        let top = Rect::from_min_size(at.page.min, vec2(at.page.width(), TOP_H));
+        let covered = pointer.is_some_and(|p| top.contains(p));
+        let dragging = ctx.dragged_id().is_some();
+        ctx.data_mut(|d| d.insert_temp(Id::unique("resona-no-hover"), scrolling || covered || dragging));
+        if scrolling {
+            ctx.request_repaint_after(Duration::from_millis(160));
+        }
+
+        self.sidebar(ui, at.side);
+        self.column_jumps = false;
+        if let Some(r) = at.column {
+            self.column(ui, r);
+        }
+        let over = self.page(ui, at.page, full);
+        self.player_bar(ui, at.bar);
+        // At the end of the column's heading, or of the page's top row if there's no column.
+        let right = if at.column.is_some() { full.right() - 12.0 } else { at.page.right() - 12.0 };
+        let rest = if over && at.column.is_none() { TEXT } else { tone().dim };
+        window_buttons(ui, right, at.page.top() + TOP_H / 2.0, rest, tone().raised);
+        self.ask_liked(scrolling);
+        self.toasts(&ctx, at.page);
     }
 
-    fn toasts(&mut self, ctx: &egui::Context) {
-        self.toasts.retain(|(_, t)| t.elapsed() < Duration::from_millis(3500));
-        let Some((msg, _)) = self.toasts.last() else { return };
+    /// The page: a panel whose content scrolls under its top row. Returns whether that row is over
+    /// a picture.
+    fn page(&mut self, ui: &mut Ui, page: Rect, full: Rect) -> bool {
+        ui.painter().rect_filled(page, R_PAGE, tone().page);
+        // Very wide pages keep their content together in the middle.
+        let side = if page.width() < 640.0 { 20.0 } else { 30.0 };
+        let w = (page.width() - 2.0 * side).min(PAGE_MAX).floor();
+        let left = (page.center().x - w / 2.0).round();
+        (self.clear_top, self.still) = (0.0, 0.0);
+
+        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(page).id_salt("page"));
+        inner.set_clip_rect(page);
+        let mut area = egui::ScrollArea::vertical()
+            .id_salt(format!("{:?}", self.route))
+            .auto_shrink([false, false])
+            .scroll_bar_rect(Rect::from_min_max(page.min + vec2(0.0, TOP_H), page.max - vec2(5.0, 14.0)));
+        // Preview only: start scrolled down, to check the lower part of a page.
+        if let Some(y) = std::env::var("RESONA_PREVIEW_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
+            area = area.vertical_scroll_offset(y);
+        }
+        let out = area.show(&mut inner, |ui| {
+            let r = Rect::from_min_size(pos2(left, ui.cursor().top() + TOP_H + 6.0), vec2(w, f32::INFINITY));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
+                ui.set_width(w);
+                match self.route.clone() {
+                    Route::Home => self.page_home(ui),
+                    Route::Settings => self.page_settings(ui),
+                    Route::Lyrics => self.page_lyrics(ui),
+                    Route::Library(kind) => self.page_library(ui, kind),
+                    Route::Local => self.page_local(ui),
+                    Route::Queue => self.page_queue(ui),
+                    Route::History => self.page_history(ui),
+                    Route::Search => self.page_search(ui),
+                    Route::Artist(id) => self.page_artist(ui, &id),
+                    r => {
+                        let key = r.key().unwrap_or_default();
+                        self.page_collection(ui, &key)
+                    }
+                }
+            });
+            if self.route != Route::Lyrics {
+                ui.add_space(32.0);
+            }
+        });
+        let scrolled = out.state.clamped_offset().y;
+        if self.clear_top > 0.0 {
+            // A picture reaches the page's corners.
+            round_corners(ui.painter(), page, R_PAGE as f32, |p| frame_at(full, p));
+        }
+        let solid = smooth((scrolled - self.clear_top) / 20.0);
+        self.top_row(ui, page, left..=left + w, solid);
+        self.over_picture(solid)
+    }
+
+    /// Ask which of the songs just drawn are liked, once the page stands still.
+    fn ask_liked(&mut self, scrolling: bool) {
+        let mut ids = std::mem::take(&mut self.unknown);
+        if scrolling || ids.is_empty() {
+            return;
+        }
+        ids.retain(|id| {
+            // Asked again after a while, in case the answer never came.
+            let due = self.asked.get(id).is_none_or(|t| t.elapsed() > Duration::from_secs(60));
+            if due {
+                self.asked.insert(id.clone(), Instant::now());
+            }
+            due
+        });
+        for ids in ids.chunks(crate::spotify::CHECK_MAX) {
+            self.be.send(Cmd::CheckSaved(ids.to_vec()));
+        }
+    }
+
+    /// Show or hide what plays next: a column of its own, or without room for that, the queue page.
+    fn toggle_next(&mut self) {
+        if self.route == Route::Queue {
+            self.acts.push(Act::Back);
+        } else if self.fit == Fit::Slim {
+            self.acts.push(Act::Go(Route::Queue));
+        } else {
+            self.show_queue = !self.show_queue;
+        }
+    }
+
+    fn toasts(&mut self, ctx: &egui::Context, page: Rect) {
+        const SHOWN: f32 = 3.5;
+        self.toasts.retain(|(_, t)| t.elapsed().as_secs_f32() < SHOWN);
+        let Some((msg, at)) = self.toasts.last() else { return };
         let screen = ctx.content_rect();
+        let stage = tone().stage;
+        // Over the lower part of the page, or low in the full-screen player.
+        let offset = if stage {
+            vec2(-60.0, -28.0)
+        } else {
+            vec2(page.center().x - screen.center().x, page.bottom() - 20.0 - screen.bottom())
+        };
+        let (fill, ink) = if stage { (stage::ACCENT, Color32::WHITE) } else { (TEXT, INK) };
+        let age = at.elapsed().as_secs_f32();
+        let shown = if stage { 1.0 } else { (age / 0.15).min((SHOWN - age) / 0.25).clamp(0.0, 1.0) };
         egui::Area::new(Id::unique("toast"))
             .order(egui::Order::Tooltip)
-            .anchor(Align2::CENTER_BOTTOM, vec2(-60.0, -28.0))
+            .anchor(Align2::CENTER_BOTTOM, offset)
             .interactable(false)
             .show(ctx, |ui| {
-                Frame::new().fill(ACCENT).corner_radius(8).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
+                ui.set_opacity(shown);
+                let round = if stage { 8 } else { R_CARD };
+                Frame::new().fill(fill).corner_radius(round).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
                     ui.set_max_width(screen.width() * 0.5);
-                    ui.label(egui::RichText::new(msg).font(semi(14.0)).color(ON_ACCENT));
+                    ui.label(wrap_galley(ui, msg, semi(14.0), ink, screen.width() * 0.5, 3));
                 });
             });
-        ctx.request_repaint_after(Duration::from_millis(500));
+        ctx.request_repaint_after(Duration::from_millis(if shown < 1.0 { 16 } else { 250 }));
+    }
+
+    /// Colours for this frame: the full-screen player has its own, the rest follows the music.
+    fn colour(&mut self, ctx: &egui::Context, stage: bool) {
+        let t = if stage {
+            stage::TONES
+        } else {
+            let last = || self.home.as_ref().and_then(|h| h.recent.first());
+            let cover = self.pb.track.as_ref().or_else(last).and_then(|t| t.image(64));
+            self.tint.follow(ctx, cover.as_deref())
+        };
+        if t != tone() {
+            set_tone(t);
+            color_style(ctx);
+        }
     }
 }
 
@@ -750,6 +928,7 @@ impl eframe::App for App {
         self.auto_update(&ctx);
         self.fit = Fit::of(ctx.content_rect().width());
         let ready = matches!(self.phase, Phase::Ready);
+        self.colour(&ctx, ready && self.immersive);
         if ready && self.immersive {
             self.shortcuts(&ctx);
             self.want_lyrics();
@@ -757,78 +936,20 @@ impl eframe::App for App {
             if !self.fullscreen {
                 resize_edges(&ctx);
             }
-            self.toasts(&ctx);
+            self.toasts(&ctx, ctx.content_rect());
             self.apply();
             self.send_fullscreen(&ctx);
             return;
         }
-        egui::Panel::top("titlebar")
-            .show_separator_line(false)
-            .resizable(false)
-            .exact_size(if ready { HEADER_H } else { TITLE_H })
-            .frame(Frame::NONE)
-            .show(ui, |ui| if ready { self.header(ui) } else { title_bar(ui, 0.0) });
         resize_edges(&ctx);
-        match self.phase {
-            Phase::Starting => {
-                egui::CentralPanel::no_frame().show(ui, |ui| {
-                    let r = ui.max_rect();
-                    ui.painter().rect_filled(r, 0.0, BG);
-                    logo(ui, r.center(), 26.0);
-                });
-                return;
-            }
-            Phase::Setup { .. } => {
-                self.setup_screen(ui);
-                return;
-            }
-            Phase::Login { .. } => {
-                self.login_screen(ui);
-                return;
-            }
-            Phase::Ready => {}
-        }
-        self.shortcuts(&ctx);
-        self.want_lyrics();
-
-        // Hover effects pause while the wheel moves content (see `hover_ok`).
-        let now = ctx.input(|i| i.time);
-        // Touchpads can send a trickle of tiny scroll events while fingers rest on them, so only
-        // real movement counts, and moving the pointer brings hover back at once.
-        let (scrolled, moved) = ctx.input(|i| (i.smooth_scroll_delta.length() > 1.0, i.pointer.delta() != Vec2::ZERO));
-        if scrolled {
-            self.last_scroll = now;
-        } else if moved {
-            self.last_scroll = f64::NEG_INFINITY;
-        }
-        let scrolling = now - self.last_scroll < 0.15;
-        ctx.data_mut(|d| d.insert_temp(Id::unique("resona-scrolling"), scrolling));
-        if scrolling {
-            ctx.request_repaint_after(Duration::from_millis(160));
-        }
-
-        egui::Panel::left("sidebar")
-            .show_separator_line(false)
-            .resizable(false)
-            .exact_size(self.side_w())
-            .frame(Frame::new().fill(SIDEBAR))
-            .show(ui, |ui| self.sidebar(ui));
-        if self.fit == Fit::Bar {
-            egui::Panel::bottom("player-bar")
-                .show_separator_line(false)
-                .resizable(false)
-                .exact_size(PLAYER_BAR_H)
-                .frame(Frame::new().fill(PANEL))
-                .show(ui, |ui| self.player_bar(ui));
+        if ready {
+            self.shortcuts(&ctx);
+            self.want_lyrics();
+            egui::CentralPanel::no_frame().show(ui, |ui| self.shell(ui));
         } else {
-            egui::Panel::right("player")
-                .show_separator_line(false)
-                .resizable(false)
-                .exact_size(PLAYER_W)
-                .frame(Frame::new().fill(BG).inner_margin(Margin { left: 0, right: 20, top: 2, bottom: 20 }))
-                .show(ui, |ui| self.player_panel(ui));
+            egui::CentralPanel::no_frame().show(ui, |ui| self.sign_in(ui));
         }
-        egui::CentralPanel::no_frame().frame(Frame::new().fill(BG)).show(ui, |ui| self.main_area(ui));
+        focus_ring(&ctx);
 
         // Preview only: an open context menu, to check its size.
         if std::env::var("RESONA_PREVIEW_MENU").is_ok() {
@@ -847,13 +968,12 @@ impl eframe::App for App {
                 menu_item(ui, ic::COPY, "Copy link");
             });
         }
-        self.toasts(&ctx);
         self.apply();
         self.send_fullscreen(&ctx);
     }
 
     fn clear_color(&self, _v: &egui::Visuals) -> [f32; 4] {
-        BG.to_normalized_gamma_f32()
+        tone().frame[0].to_normalized_gamma_f32()
     }
 
     fn on_exit(&mut self) {
@@ -870,11 +990,9 @@ mod tests {
     fn the_page_always_has_room() {
         for w in (480..2600).step_by(10) {
             let w = w as f32;
-            let page = match Fit::of(w) {
-                Fit::Full => w - SIDEBAR_W - PLAYER_W,
-                Fit::Rail => w - SIDEBAR_RAIL - PLAYER_W,
-                Fit::Bar => w - SIDEBAR_RAIL,
-            };
+            let fit = Fit::of(w);
+            let full = Rect::from_min_size(Pos2::ZERO, vec2(w, 720.0));
+            let page = Places::of(full, fit != Fit::Full, fit != Fit::Slim).page.width();
             assert!(page >= 400.0, "{page} left at {w}");
         }
     }

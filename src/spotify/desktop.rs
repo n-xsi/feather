@@ -370,7 +370,7 @@ impl Desktop {
             let card = Card {
                 key: format!("playlist:{}", uri_id(uri)),
                 title: l.name,
-                subtitle: if l.owner == "spotify" { "Playlist · Spotify".into() } else { "Playlist".into() },
+                subtitle: if l.owner == "spotify" { "Playlist by Spotify".into() } else { "Playlist".into() },
                 image: pick_picture(&l.pictures, &["default", "large", "xlarge", "small"]),
                 track: None,
             };
@@ -394,7 +394,7 @@ impl Desktop {
                     Card {
                         key: format!("album:{id}"),
                         title: al.name.clone(),
-                        subtitle: if by.is_empty() { kind } else { format!("{kind} · {by}") },
+                        subtitle: if by.is_empty() { kind } else { format!("{kind} by {by}") },
                         image: model::pick_image(&al.images, 300),
                         track: None,
                     }
@@ -404,7 +404,7 @@ impl Desktop {
                     Card {
                         key: format!("track:{id}"),
                         title: t.name.clone(),
-                        subtitle: format!("Song · {}", t.artist_line()),
+                        subtitle: format!("Song by {}", t.artist_line()),
                         image: t.image(300),
                         track: Some(t),
                     }
@@ -925,9 +925,9 @@ mod tests {
         assert_eq!(keys(1), ["track:tr1"]);
         assert_eq!(keys(2), ["playlist:mix1", "playlist:mix2"]);
         let al = &shelves[0].cards[0];
-        assert_eq!((al.title.as_str(), al.subtitle.as_str()), ("First Light", "Single · Nova Lane"));
+        assert_eq!((al.title.as_str(), al.subtitle.as_str()), ("First Light", "Single by Nova Lane"));
         assert_eq!(al.image.as_deref(), Some(format!("https://i.scdn.co/image/{}", "03".repeat(20)).as_str()));
-        assert_eq!(shelves[2].cards[0].subtitle, "Playlist · Spotify");
+        assert_eq!(shelves[2].cards[0].subtitle, "Playlist by Spotify");
         assert_eq!(shelves[2].cards[1].subtitle, "Playlist");
         let t = shelves[1].cards[0].track.as_ref().unwrap();
         assert_eq!((t.uri.as_str(), t.duration_ms), ("spotify:track:tr1", 181_000));

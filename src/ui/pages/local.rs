@@ -73,121 +73,49 @@ impl App {
         self.poll_folder_pick();
         let dirs = self.local_dirs();
         let tracks = self.local.clone();
-        ui.add_space(6.0);
-        overline(ui, ui.cursor().min, "ON THIS PC");
-        ui.add_space(24.0);
-        ui.label(egui::RichText::new("Local files").font(heavy(40.0)).color(TEXT));
-        let dur: u64 = tracks.iter().map(|t| t.duration_ms).sum();
-        let mut meta = if !self.local_loaded {
-            "Looking for music…".to_owned()
-        } else {
-            format!("{} song{}", tracks.len(), if tracks.len() == 1 { "" } else { "s" })
-        };
-        if dur > 0 {
-            meta.push_str(&format!(", {}", model::fmt_total(dur)));
-        }
-        meta.push_str(&format!("  ·  {} folder{}", dirs.len(), if dirs.len() == 1 { "" } else { "s" }));
-        if self.local_scanning && self.local_loaded {
-            meta.push_str("  ·  Rescanning…");
-        }
-        ui.label(egui::RichText::new(meta).font(semi(14.0)).color(DIM));
-        ui.add_space(20.0);
+        page_title(ui, "Local files");
 
-        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.0), Sense::hover());
-        self.hero_buttons(ui, row.min, "local", &tracks, "Play");
-        let mut x = row.left() + 124.0 + 34.0 + 22.0 + 20.0;
+        let at = ui.cursor().min;
+        let w = ui.available_width();
+        let none = tracks.is_empty();
+        let x = if none { at.x } else { self.play_buttons(ui, at, "local", &tracks) + 14.0 };
         let picking = self.folder_pick.is_some();
-        if soft_btn(
-            ui,
-            &mut x,
-            row.center().y,
-            ic::ADD,
-            if picking { "Choose a folder…" } else { "Add folder" },
-            "local-add",
-        )
-        .clicked()
-        {
-            self.pick_folder();
-        }
-        if soft_btn(ui, &mut x, row.center().y, ic::SYNC, "Rescan", "local-rescan").clicked() && !self.local_scanning {
-            self.scan_local();
-        }
-        if self.folder_pick.is_some() {
-            ui.ctx().request_repaint_after(Duration::from_millis(200));
-        }
-        ui.add_space(18.0);
-
-        // Folders, each opening in the file manager; the cross stops looking there.
-        small_label(ui, "FOLDERS");
-        let mut remove = None;
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-            if dirs.is_empty() {
-                ui.label(egui::RichText::new("No folders yet. Add one to see its music here.").color(DIMMER));
+        let tools = Rect::from_min_max(pos2(x, at.y), at + vec2(w, 44.0));
+        let row = egui::UiBuilder::new().max_rect(tools).layout(egui::Layout::left_to_right(egui::Align::Center));
+        ui.scope_builder(row, |ui| {
+            let look = if none { Look::Main } else { Look::Soft };
+            if btn(ui, if picking { "Choose a folder" } else { "Add folder" }, look, !picking).clicked() {
+                self.pick_folder();
             }
-            for d in &dirs {
-                let name =
-                    Path::new(d).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| d.clone());
-                let g = ui.painter().layout_no_wrap(name, semi(13.0), TEXT);
-                let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 74.0, 34.0), Sense::hover());
-                let open = ui
-                    .interact(
-                        Rect::from_min_max(r.min, pos2(r.right() - 30.0, r.bottom())),
-                        Id::unique(("dir", d)),
-                        Sense::click(),
-                    )
-                    .on_hover_cursor(CursorIcon::PointingHand)
-                    .on_hover_text(format!("{d}\nClick to open the folder"));
-                let x_r = Rect::from_center_size(pos2(r.right() - 17.0, r.center().y), vec2(24.0, 24.0));
-                let xresp = ui
-                    .interact(x_r, Id::unique(("dir-x", d)), Sense::click())
-                    .on_hover_cursor(CursorIcon::PointingHand)
-                    .on_hover_text("Stop looking in this folder (files stay on disk)");
-                ui.painter().rect_filled(r, 17, if open.hovered() || xresp.hovered() { HOVER } else { RAISED });
-                ui.painter().text(
-                    pos2(r.left() + 20.0, r.center().y),
-                    Align2::CENTER_CENTER,
-                    ic::FOLDER,
-                    icon(13.0),
-                    ACCENT_HOT,
-                );
-                ui.painter().galley(pos2(r.left() + 36.0, r.center().y - g.size().y / 2.0), g, TEXT);
-                if xresp.hovered() {
-                    ui.painter().circle_filled(x_r.center(), 11.0, ACTIVE);
-                }
-                ui.painter().text(
-                    x_r.center(),
-                    Align2::CENTER_CENTER,
-                    ic::CLOSE,
-                    icon(9.0),
-                    if xresp.hovered() { TEXT } else { DIM },
-                );
-                if open.clicked() {
-                    open_folder(std::path::Path::new(d));
-                }
-                if xresp.clicked() {
-                    remove = Some(d.clone());
-                }
+            let label = if self.local_scanning { "Scanning" } else { "Scan again" };
+            if btn(ui, label, Look::Soft, !self.local_scanning).clicked() {
+                self.scan_local();
             }
         });
-        if let Some(d) = remove {
-            self.remove_folder(&d);
+        if picking {
+            ui.ctx().request_repaint_after(Duration::from_millis(200));
         }
-        ui.add_space(22.0);
+        ui.advance_cursor_after_rect(Rect::from_min_size(at, vec2(w, 44.0)));
+        ui.add_space(20.0);
+        self.folder_rows(ui, &dirs);
+        ui.add_space(24.0);
 
-        if self.local_loaded && tracks.is_empty() {
-            ui.label(
-                egui::RichText::new("No music found yet. Add a folder with MP3, FLAC, M4A, OGG or WAV files.")
-                    .font(body(14.0))
-                    .color(DIM),
-            );
+        if tracks.is_empty() {
+            if self.local_loaded {
+                empty(ui, "No music found yet", "Add a folder with MP3, FLAC, M4A, OGG or WAV files.");
+            } else {
+                bone_rows(ui, 5);
+            }
             return;
         }
-        if !tracks.is_empty() {
-            let w = ui.available_width().min(360.0);
-            search_field(ui, &mut self.local_q, "Filter by title, artist or album", w, 34.0, false);
+        let dur: u64 = tracks.iter().map(|t| t.duration_ms).sum();
+        ui.horizontal(|ui| {
+            search_field(ui, &mut self.local_q, "local", "Filter", w.min(260.0), 36.0, false);
             ui.add_space(14.0);
-        }
+            let total = format!("{}, {}", plural(tracks.len(), "song"), model::fmt_total(dur));
+            ui.label(egui::RichText::new(total).font(body(14.0)).color(tone().dim));
+        });
+        ui.add_space(14.0);
         let q = self.local_q.trim().to_lowercase();
         let shown: Vec<Track> = if q.is_empty() {
             tracks
@@ -202,24 +130,37 @@ impl App {
                 .collect()
         };
         if shown.is_empty() {
-            if !q.is_empty() {
-                ui.label(egui::RichText::new("Nothing matches.").color(DIMMER));
-            }
-            return;
+            return empty(ui, "Nothing matches", "");
         }
-        Frame::new()
-            .fill(PANEL)
-            .corner_radius(R_PANEL)
-            .inner_margin(Margin { left: 10, right: 10, top: 8, bottom: 10 })
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                self.track_list(
-                    ui,
-                    "local",
-                    &shown,
-                    ListOpts { album: true, art: true, header: true, numbers: true, edit: false },
-                );
-            });
+        self.track_list(ui, "local", &shown, ListOpts { album: true, art: true, ..Default::default() });
+    }
+
+    /// The folders looked in. Each opens in the file manager; its cross stops looking there.
+    fn folder_rows(&mut self, ui: &mut Ui, dirs: &[String]) {
+        let mut remove = None;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for d in dirs {
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(640.0), 38.0), Sense::hover());
+            let id = Id::unique(("dir", d));
+            let resp = ui.interact(r, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+            describe(&resp, d);
+            let hov = hover_ok(ui) && ui.rect_contains_pointer(r);
+            hover_fill(ui, r, id, hov, R_CTRL, tone().hover);
+            let cy = r.center().y;
+            ui.painter().text(pos2(r.left() + 20.0, cy), Align2::CENTER_CENTER, ic::FOLDER, icon(15.0), tone().dim);
+            let g = line_galley(ui, d, body(14.0), TEXT, r.width() - 90.0);
+            ui.painter().galley(pos2(r.left() + 42.0, cy - g.size().y / 2.0), g, TEXT);
+            let c = pos2(r.right() - 20.0, cy);
+            let tip = "Stop looking in this folder. Its files stay where they are.";
+            if hov && icon_btn(ui, c, 28.0, ic::CLOSE, 9.5, false, tip, id.with("x")).clicked() {
+                remove = Some(d.clone());
+            } else if resp.on_hover_text("Open this folder").clicked() {
+                open_folder(Path::new(d));
+            }
+        }
+        if let Some(d) = remove {
+            self.remove_folder(&d);
+        }
     }
 }
 
@@ -243,16 +184,4 @@ pub(crate) fn show_in_folder(p: &std::path::Path) {
     if let Some(dir) = p.parent() {
         open_folder(dir);
     }
-}
-
-/// Quiet rounded button with an icon, placed at `x` (advanced past it).
-pub(crate) fn soft_btn(ui: &mut Ui, x: &mut f32, cy: f32, glyph: &str, label: &str, id: &str) -> Response {
-    let g = ui.painter().layout_no_wrap(label.into(), semi(13.5), TEXT);
-    let r = Rect::from_min_size(pos2(*x, cy - 20.0), vec2(g.size().x + 52.0, 40.0));
-    let resp = ui.interact(r, Id::unique(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-    ui.painter().rect_filled(r, 20, if resp.hovered() { HOVER } else { RAISED });
-    ui.painter().text(pos2(r.left() + 22.0, cy), Align2::CENTER_CENTER, glyph, icon(12.0), ACCENT_HOT);
-    ui.painter().galley(pos2(r.left() + 38.0, cy - g.size().y / 2.0), g, TEXT);
-    *x = r.right() + 10.0;
-    resp
 }

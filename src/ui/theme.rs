@@ -1,56 +1,132 @@
-//! Resona palette and egui style: charcoal surfaces,
-//! rounded panels, a periwinkle accent. Flat fills; the only gradients are the fades
-//! that blend hero artwork into the background.
+//! Resona's look: its colours, typefaces and egui's own style.
+//!
+//! Colour comes from the music. The window takes a dark tint from the cover that's playing, its
+//! surfaces are greys with a trace of the same hue, and one light tone of it marks what's playing
+//! (see `tint`). Nothing else is coloured. The full-screen player has a look of its own (`stage`).
 
-use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke};
-use std::sync::Arc;
+use eframe::egui::{
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke,
+    epaint::text::VariationCoords,
+};
+use std::{cell::Cell, sync::Arc};
 
-pub const BG: Color32 = Color32::from_rgb(0x13, 0x13, 0x17); // main canvas
-pub const SIDEBAR: Color32 = Color32::from_rgb(0x18, 0x18, 0x1D);
-pub const PANEL: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x24); // cards and panels
-pub const RAISED: Color32 = Color32::from_rgb(0x26, 0x26, 0x2D); // fields, placeholders
-pub const HOVER: Color32 = Color32::from_rgb(0x2C, 0x2C, 0x34);
-pub const ACTIVE: Color32 = Color32::from_rgb(0x34, 0x34, 0x3E);
-pub const LINE: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x33);
-pub const LINE_STRONG: Color32 = Color32::from_rgb(0x3D, 0x3D, 0x48);
 pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF6);
-pub const DIM: Color32 = Color32::from_rgb(0x9B, 0x9B, 0xA8);
-pub const DIMMER: Color32 = Color32::from_rgb(0x66, 0x66, 0x72);
-pub const ACCENT: Color32 = Color32::from_rgb(0x5F, 0x6C, 0xF6);
-pub const ACCENT_HOT: Color32 = Color32::from_rgb(0x75, 0x81, 0xFF);
-pub const ON_ACCENT: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
-pub const DANGER: Color32 = Color32::from_rgb(0xE5, 0x64, 0x6A);
-pub const GOOD: Color32 = Color32::from_rgb(0x6F, 0xD3, 0x9A);
+/// On light buttons, which are `TEXT` coloured.
+pub const INK: Color32 = Color32::from_rgb(0x16, 0x16, 0x18);
+pub const DANGER: Color32 = Color32::from_rgb(0xF0, 0x86, 0x7E);
 
-pub const R_PANEL: u8 = 10;
-/// Width of the player column on the right, including its outer margin.
-pub const PLAYER_W: f32 = 344.0;
-/// Height of the player as a bar, in narrow windows.
-pub const PLAYER_BAR_H: f32 = 76.0;
-pub const R_CARD: u8 = 8;
-pub const R_ART: u8 = 6;
+/// The colours of the moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tones {
+    /// Behind everything, from the window's top left corner to its bottom right.
+    pub frame: [Color32; 2],
+    /// The page and the player bar, which lie on the frame.
+    pub page: Color32,
+    /// A row of the page under the pointer.
+    pub hover: Color32,
+    /// Fields, menus and the selected place.
+    pub raised: Color32,
+    /// `raised`, under the pointer.
+    pub lifted: Color32,
+    pub line: Color32,
+    /// Second lines and resting icons.
+    pub dim: Color32,
+    /// Hints, and labels over groups.
+    pub faint: Color32,
+    /// Only for what's playing.
+    pub live: Color32,
+    /// The full-screen player is drawing, with its own typefaces.
+    pub stage: bool,
+}
 
-pub fn icons() -> FontFamily {
-    FontFamily::Name("icons".into())
+/// The full-screen player's look, which doesn't follow the rest of the interface.
+pub mod stage {
+    use super::{Color32, Tones};
+
+    pub const BG: Color32 = Color32::from_rgb(0x13, 0x13, 0x17);
+    pub const PANEL: Color32 = Color32::from_rgb(0x1E, 0x1E, 0x24);
+    pub const LINE_STRONG: Color32 = Color32::from_rgb(0x3D, 0x3D, 0x48);
+    pub const ACCENT: Color32 = Color32::from_rgb(0x5F, 0x6C, 0xF6);
+    pub const ACCENT_HOT: Color32 = Color32::from_rgb(0x75, 0x81, 0xFF);
+
+    pub const TONES: Tones = Tones {
+        frame: [BG, BG],
+        page: PANEL,
+        hover: Color32::from_rgb(0x2C, 0x2C, 0x34),
+        raised: Color32::from_rgb(0x26, 0x26, 0x2D),
+        lifted: Color32::from_rgb(0x34, 0x34, 0x3E),
+        line: Color32::from_rgb(0x2B, 0x2B, 0x33),
+        dim: Color32::from_rgb(0x9B, 0x9B, 0xA8),
+        faint: Color32::from_rgb(0x66, 0x66, 0x72),
+        live: ACCENT_HOT,
+        stage: true,
+    };
 }
-pub fn semibold() -> FontFamily {
-    FontFamily::Name("semibold".into())
+
+thread_local! {
+    static NOW: Cell<Tones> = const { Cell::new(stage::TONES) };
 }
-pub fn bold() -> FontFamily {
-    FontFamily::Name("bold".into())
+
+/// The colours to draw with.
+pub fn tone() -> Tones {
+    NOW.get()
+}
+
+pub fn set_tone(t: Tones) {
+    NOW.set(t);
+}
+
+/// Corners, by what they're on: the page and the player bar, covers and cards, buttons and
+/// fields, small covers in lists.
+pub const R_PAGE: u8 = 18;
+pub const R_CARD: u8 = 12;
+pub const R_CTRL: u8 = 10;
+pub const R_ART: u8 = 7;
+
+/// Space between the window's edge, the page and the player bar.
+pub const GAP: f32 = 10.0;
+pub const SIDEBAR_W: f32 = 216.0;
+/// The sidebar folded to icons and covers.
+pub const SIDEBAR_RAIL: f32 = 68.0;
+/// The right column: what's next, and places to go back to.
+pub const COLUMN_W: f32 = 276.0;
+pub const PLAYER_H: f32 = 84.0;
+/// The most a page's content spreads out, however wide the window.
+pub const PAGE_MAX: f32 = 1720.0;
+/// The page's top row, which stays while the page scrolls under it.
+pub const TOP_H: f32 = 72.0;
+
+fn named(name: &str) -> FontFamily {
+    FontFamily::Name(name.into())
 }
 
 pub fn body(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Proportional)
+    FontId::new(size, if tone().stage { named("stage") } else { FontFamily::Proportional })
 }
 pub fn semi(size: f32) -> FontId {
-    FontId::new(size, semibold())
+    FontId::new(size, named(if tone().stage { "stage-semibold" } else { "semibold" }))
 }
 pub fn heavy(size: f32) -> FontId {
-    FontId::new(size, bold())
+    FontId::new(size, named(if tone().stage { "stage-bold" } else { "bold" }))
 }
 pub fn icon(size: f32) -> FontId {
-    FontId::new(size, icons())
+    FontId::new(size, named("icons"))
+}
+/// For times: every digit is equally wide.
+pub fn digits(size: f32) -> FontId {
+    FontId::new(size, named("digits"))
+}
+
+/// For text while it's typed. A text field needs its text in reading order, so nothing can put
+/// right-to-left words in their places there (see `bidi`): they get a font that has it all.
+pub fn typed(text: &str, size: f32) -> FontId {
+    if crate::ui::bidi::has_rtl(text) { FontId::new(size, named("rtl")) } else { body(size) }
+}
+
+/// `font` for a right-to-left word. In regular weight the full-screen player's font won't do: Segoe
+/// UI Variable has two letters of Hebrew, and words with those would come from two fonts.
+pub fn for_rtl(font: &FontId) -> FontId {
+    if font.family == named("stage") { FontId::new(font.size, named("rtl")) } else { font.clone() }
 }
 
 /// Segoe Fluent Icons code points.
@@ -95,7 +171,6 @@ pub mod ic {
     pub const EXIT_FULLSCREEN: &str = "\u{E73F}";
     pub const PIN: &str = "\u{E718}";
     pub const FOLDER: &str = "\u{E8B7}";
-    pub const SYNC: &str = "\u{E72C}";
     pub const UNPIN: &str = "\u{E77A}";
     pub const SORT: &str = "\u{E8CB}";
     pub const FILTER: &str = "\u{E71C}";
@@ -103,8 +178,6 @@ pub mod ic {
     pub const COPY: &str = "\u{E8C8}";
     pub const PANE_CLOSE: &str = "\u{E89F}";
     pub const PANE_OPEN: &str = "\u{E8A0}";
-    pub const VIEW_COMPACT: &str = "\u{E8FD}";
-    pub const VIEW_COVERS: &str = "\u{E80A}";
 }
 
 /// Maps a font file rather than reading it: only the parts actually drawn are ever loaded, and
@@ -130,6 +203,8 @@ struct Faces {
     fallback: Vec<String>,
     /// The same in bold, where it's installed.
     fallback_bold: Vec<String>,
+    /// Those with Arabic and Hebrew letters, and the spaces to go with them.
+    rtl: Vec<String>,
     semibold: Option<String>,
     bold: Option<String>,
     icons: Option<String>,
@@ -141,7 +216,9 @@ fn windows_faces(defs: &mut FontDefinitions) -> Faces {
         load_file(defs, key, std::path::Path::new(&format!("C:\\Windows\\Fonts\\{file}")), 0).then(|| key.to_owned())
     };
     let mut f = Faces::default();
-    f.text.extend([load("segvar", "SegUIVar.ttf"), load("segoe", "segoeui.ttf")].into_iter().flatten());
+    let segoe = load("segoe", "segoeui.ttf");
+    f.text.extend(load("segvar", "SegUIVar.ttf").into_iter().chain(segoe.clone()));
+    f.rtl.extend(segoe);
     f.fallback.extend(
         [
             load("sym", "seguisym.ttf"),
@@ -169,8 +246,13 @@ fn windows_faces(defs: &mut FontDefinitions) -> Faces {
     f
 }
 
-/// Fonts that ship with Resona where the Segoe fonts don't exist (Linux): Inter for text, and
-/// Resona's icon font (Phosphor icons at the Segoe code points `ic` uses; see assets/linux).
+/// Resona's typeface, in one file for every weight, and its digits for times (see assets/fonts).
+const FIGTREE: &[u8] = include_bytes!("../../assets/fonts/Figtree.ttf");
+const FIGTREE_DIGITS: &[u8] = include_bytes!("../../assets/fonts/Figtree-digits.ttf");
+
+/// Fonts that ship with Resona where the Segoe fonts don't exist (Linux): Inter for the full-screen
+/// player and for what Figtree can't write, and Resona's icon font (Phosphor icons at the Segoe
+/// code points `ic` uses; see assets/linux).
 #[cfg(not(windows))]
 fn bundled(name: &str) -> Option<&'static [u8]> {
     Some(match name {
@@ -223,6 +305,9 @@ fn portable_faces(defs: &mut FontDefinitions) -> Faces {
         }
         let key = format!("fc-{lang}");
         if load_file(defs, &key, &path, index) {
+            if matches!(lang, "ar" | "he") {
+                f.rtl.push(key.clone());
+            }
             f.fallback.push(key);
         }
     }
@@ -234,28 +319,74 @@ pub fn install_fonts(ctx: &egui::Context) {
     let portable = cfg!(not(windows)) || std::env::var_os("RESONA_BUNDLED_FONTS").is_some();
     let faces = if portable { portable_faces(&mut defs) } else { windows_faces(&mut defs) };
 
-    // Semibold, bold and icons are families of their own, each falling back to the text faces.
+    // The system's faces: what the full-screen player is set in, and what writes everything
+    // Figtree has no letters for. Semibold, bold and icons are families of their own, each
+    // falling back to the text faces.
     let prop = defs.families.entry(FontFamily::Proportional).or_default();
     for (i, k) in faces.text.iter().enumerate() {
         prop.insert(i, k.clone());
     }
     prop.extend(faces.fallback.iter().cloned());
-    let prop_list = prop.clone();
-
+    let system = prop.clone();
     let with_head = |head: &Option<String>, then: &[String]| {
         let mut v: Vec<String> = head.iter().chain(then).cloned().collect();
-        v.extend(prop_list.iter().cloned());
+        v.extend(system.iter().cloned());
         v
     };
-    defs.families.insert(semibold(), with_head(&faces.semibold, &[]));
-    defs.families.insert(bold(), with_head(&faces.bold, &faces.fallback_bold));
-    defs.families.insert(icons(), with_head(&faces.icons, &[]));
+    let semibold = with_head(&faces.semibold, &[]);
+    let bold = with_head(&faces.bold, &faces.fallback_bold);
 
+    let mut figtree = |key: &str, bytes: &'static [u8], weight: f32| {
+        let mut data = FontData::from_static(bytes);
+        data.tweak.coords = VariationCoords::new([(b"wght", weight)]);
+        defs.font_data.insert(key.to_owned(), Arc::new(data));
+        key.to_owned()
+    };
+    let text = figtree("figtree", FIGTREE, 430.0);
+    // What Figtree leaves goes to a font with whole alphabets first (see `for_rtl`).
+    let mut rest = system.clone();
+    if !portable {
+        rest.retain(|k| !faces.rtl.contains(k));
+        rest.splice(0..0, faces.rtl.iter().cloned());
+    }
+    let families = [
+        ("digits", vec![figtree("figtree-digits", FIGTREE_DIGITS, 460.0), text.clone()], &rest),
+        ("semibold", vec![figtree("figtree-semibold", FIGTREE, 560.0)], &semibold),
+        ("bold", vec![figtree("figtree-bold", FIGTREE, 660.0)], &bold),
+        ("stage", vec![], &system),
+        ("stage-semibold", vec![], &semibold),
+        ("stage-bold", vec![], &bold),
+        ("rtl", faces.rtl.clone(), &system),
+        ("icons", faces.icons.iter().cloned().collect(), &system),
+    ];
+    for (name, mut faces, then) in families {
+        faces.extend(then.iter().cloned());
+        defs.families.insert(named(name), faces);
+    }
+    rest.insert(0, text);
+    defs.families.insert(FontFamily::Proportional, rest);
     ctx.set_fonts(defs);
 }
 
+/// egui's own style, for what isn't drawn by hand: menus, tooltips, text fields, scroll bars.
 pub fn install_style(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
+    ctx.all_styles_mut(|style| {
+        let s = &mut style.spacing;
+        s.item_spacing = egui::vec2(8.0, 6.0);
+        s.button_padding = egui::vec2(12.0, 6.0);
+        // Menus wrap long rows at this width; rows themselves are sized to their text.
+        s.menu_width = 280.0;
+        s.scroll.bar_width = 8.0;
+        s.scroll.floating = true;
+    });
+    color_style(ctx);
+}
+
+/// Give egui's style the colours of the moment.
+pub fn color_style(ctx: &egui::Context) {
+    let t = tone();
+    let r_menu = CornerRadius::same(if t.stage { 8 } else { R_CARD });
     ctx.all_styles_mut(|style| {
         use egui::TextStyle::*;
         style.text_styles = [
@@ -266,32 +397,37 @@ pub fn install_style(ctx: &egui::Context) {
             (Monospace, FontId::monospace(13.0)),
         ]
         .into();
+        style.spacing.menu_margin = Margin::same(if t.stage { 5 } else { 6 });
 
         let v = &mut style.visuals;
         v.dark_mode = true;
         v.override_text_color = Some(TEXT);
-        v.panel_fill = BG;
-        v.window_corner_radius = CornerRadius::same(R_CARD);
-        v.window_fill = RAISED;
-        v.window_stroke = Stroke::new(1.0, LINE);
-        v.window_corner_radius = CornerRadius::same(R_CARD);
-        v.menu_corner_radius = CornerRadius::same(R_CARD);
-        v.extreme_bg_color = RAISED;
-        v.faint_bg_color = PANEL;
-        v.hyperlink_color = ACCENT;
-        v.selection.bg_fill = ACCENT.linear_multiply(0.35);
-        v.selection.stroke = Stroke::new(1.0, ACCENT);
+        v.panel_fill = t.frame[0];
+        v.window_fill = t.raised;
+        v.window_stroke = Stroke::new(1.0, if t.stage { t.line } else { t.lifted });
+        v.window_corner_radius = r_menu;
+        v.menu_corner_radius = r_menu;
+        v.extreme_bg_color = t.raised;
+        v.faint_bg_color = t.page;
+        v.hyperlink_color = TEXT;
+        v.selection.bg_fill = t.live.linear_multiply(0.35);
+        v.selection.stroke = Stroke::new(1.0, t.live);
         v.slider_trailing_fill = true;
         v.window_shadow = egui::Shadow::NONE;
-        v.popup_shadow = egui::Shadow::NONE;
+        // Menus lie over the page, and need to be told apart from it.
+        v.popup_shadow = if t.stage {
+            egui::Shadow::NONE
+        } else {
+            egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(90) }
+        };
 
         let w = &mut v.widgets;
         for (wv, fill) in [
-            (&mut w.noninteractive, PANEL),
-            (&mut w.inactive, RAISED),
-            (&mut w.hovered, HOVER),
-            (&mut w.active, ACTIVE),
-            (&mut w.open, ACTIVE),
+            (&mut w.noninteractive, t.page),
+            (&mut w.inactive, t.raised),
+            (&mut w.hovered, t.hover),
+            (&mut w.active, t.lifted),
+            (&mut w.open, t.lifted),
         ] {
             wv.bg_fill = fill;
             wv.weak_bg_fill = fill;
@@ -299,19 +435,10 @@ pub fn install_style(ctx: &egui::Context) {
             wv.bg_stroke = Stroke::NONE;
             wv.expansion = 0.0;
         }
-        w.noninteractive.fg_stroke = Stroke::new(1.0, DIM);
-        w.noninteractive.bg_stroke = Stroke::new(1.0, LINE);
-        w.inactive.fg_stroke = Stroke::new(1.0, DIM);
+        w.noninteractive.fg_stroke = Stroke::new(1.0, t.dim);
+        w.noninteractive.bg_stroke = Stroke::new(1.0, t.line);
+        w.inactive.fg_stroke = Stroke::new(1.0, t.dim);
         w.hovered.fg_stroke = Stroke::new(1.0, TEXT);
         w.active.fg_stroke = Stroke::new(1.0, TEXT);
-
-        let s = &mut style.spacing;
-        s.item_spacing = egui::vec2(8.0, 6.0);
-        s.button_padding = egui::vec2(12.0, 6.0);
-        s.menu_margin = Margin::same(5);
-        // Menus wrap long rows at this width; rows themselves are sized to their text.
-        s.menu_width = 280.0;
-        s.scroll.bar_width = 8.0;
-        s.scroll.floating = true;
     });
 }

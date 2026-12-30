@@ -63,6 +63,7 @@ Name: desktopicon; Description: "Create a &desktop shortcut"
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "resona.exe"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\assets\fonts\LICENSE-*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\resona.exe"

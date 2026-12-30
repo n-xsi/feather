@@ -23,22 +23,15 @@ impl App {
         }
     }
 
+    /// Just the lyrics: which song they belong to is in the player bar.
     pub(crate) fn page_lyrics(&mut self, ui: &mut Ui) {
-        if let Some(t) = self.pb.track.clone() {
-            ui.add_space(6.0);
-            overline(ui, ui.cursor().min, "LYRICS");
-            ui.add_space(22.0);
-            let g =
-                line_galley(ui, &format!("{}  ·  {}", t.name, t.artist_line()), semi(15.0), DIM, ui.available_width());
-            let (r, _) = ui.allocate_exact_size(g.size(), Sense::hover());
-            ui.painter().galley(r.min, g, DIM);
-            ui.add_space(6.0);
-        }
         // The rest of the page, exactly: the sheet scrolls itself.
-        let h = (ui.clip_rect().bottom() - ui.cursor().top() - 60.0).max(240.0);
+        let h = (ui.clip_rect().bottom() - ui.cursor().top() - 52.0).max(200.0);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-        self.lyrics_sheet(ui, r, 30.0, Backdrop::Flat(BG), true);
-        self.lyrics_credit(ui, pos2(r.left(), r.bottom() + 8.0));
+        // Larger in larger windows, in even steps so letters aren't redrawn while resizing.
+        let size = (r.width() * 0.042).min(h * 0.075).clamp(24.0, 44.0);
+        self.lyrics_sheet(ui, r, (size / 2.0).round() * 2.0, Backdrop::Flat(tone().page), true);
+        self.lyrics_credit(ui, pos2(r.left(), r.bottom() + 14.0));
     }
 
     /// The palette on screen right now (mid-crossfade counts as the newer one once past half).
@@ -105,7 +98,7 @@ impl App {
 
         // The transport needs its room: narrow windows give it more of the width, and the narrowest
         // all of it (the Lyrics page still has them).
-        let narrow = self.fit == Fit::Bar;
+        let narrow = self.fit == Fit::Slim;
         let lyrics_on = self.immersive_lyrics && track.is_some() && full.width() >= 600.0;
         let (left, right) = if lyrics_on {
             let split = full.left() + full.width() * if narrow { 0.54 } else { 0.46 };
@@ -192,7 +185,7 @@ impl App {
         let frac = if dur > 0 { self.pb.position_now() as f32 / dur as f32 } else { 0.0 };
         let shown = self.seek_drag.unwrap_or(frac);
         let bar = Rect::from_min_max(pos2(l, at.y - 8.0), pos2(r, at.y + 8.0));
-        let (sresp, sf) = slider(ui, bar, shown, Id::unique("fs-seek"), false);
+        let (sresp, sf) = fs_slider(ui, bar, shown, Id::unique("fs-seek"));
         self.rest.held |= sresp.hovered() || sresp.dragged();
         if dur > 0 {
             if let Some(f) = sf {
@@ -226,7 +219,7 @@ impl App {
             let col = if lit { TEXT } else { Color32::from_white_alpha(120) };
             ui.painter().text(c, Align2::CENTER_CENTER, glyph, icon(17.0), col);
             if on == Some(true) {
-                ui.painter().circle_filled(c + vec2(0.0, 17.0), 2.0, ACCENT_HOT);
+                ui.painter().circle_filled(c + vec2(0.0, 17.0), 2.0, stage::ACCENT_HOT);
             }
             held |= resp.hovered();
             resp.clicked()
@@ -251,7 +244,7 @@ impl App {
         let pr = Rect::from_center_size(pos2(cx, y), vec2(62.0, 62.0));
         let presp = ui.interact(pr, Id::unique("fs-play"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         ui.painter().circle_filled(pr.center(), if presp.hovered() { 32.0 } else { 31.0 }, Color32::WHITE);
-        play_glyph(ui.painter(), pr.center(), 15.0, self.pb.playing, BG);
+        play_glyph(ui.painter(), pr.center(), 15.0, self.pb.playing, stage::BG);
         if presp.clicked() {
             self.acts.push(Act::Cmd(Cmd::TogglePause));
         }
@@ -334,7 +327,7 @@ impl App {
         let cy = full.top() + 40.0;
         let mut x = full.right() - 40.0;
         if !self.fullscreen {
-            window_buttons(ui, full.right() - 14.0, cy, Color32::from_white_alpha(36));
+            window_buttons(ui, full.right() - 14.0, cy, tone().dim, Color32::from_white_alpha(36));
             x = full.right() - 14.0 - 3.0 * 42.0 - 34.0;
         }
         let mut held = false;
@@ -345,7 +338,7 @@ impl App {
                 .on_hover_cursor(CursorIcon::PointingHand)
                 .on_hover_text(tip);
             ui.painter().rect_filled(r, 20, Color32::from_white_alpha(if resp.hovered() { 40 } else { 16 }));
-            let col = if on { ACCENT_HOT } else { TEXT };
+            let col = if on { stage::ACCENT_HOT } else { TEXT };
             ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, icon(14.0), col);
             held |= resp.hovered();
             resp.clicked()
@@ -376,7 +369,7 @@ impl App {
                 .on_hover_text(format!("Playing on {name}. Click to play on this PC."));
             ui.painter().rect_filled(r, 20, Color32::from_white_alpha(if resp.hovered() { 40 } else { 16 }));
             let kind = self.pb.remote.as_ref().map_or("", |d| d.kind.as_str());
-            paint_device(ui.painter(), pos2(r.left() + 26.0, cy), 15.0, kind, ACCENT_HOT);
+            paint_device(ui.painter(), pos2(r.left() + 26.0, cy), 15.0, kind, stage::ACCENT_HOT);
             ui.painter().galley(pos2(r.left() + 42.0, cy - g.size().y / 2.0), g, TEXT);
             held |= resp.hovered();
             if resp.clicked() {
@@ -385,6 +378,30 @@ impl App {
         }
         self.rest.held |= held;
     }
+}
+
+/// The full-screen player's progress bar, with a knob. Returns the response and, while the pointer
+/// is pressed on it, the fraction under the pointer.
+fn fs_slider(ui: &mut Ui, rect: Rect, frac: f32, id: Id) -> (Response, Option<f32>) {
+    let resp = ui.interact(rect, id, Sense::click_and_drag()).on_hover_cursor(CursorIcon::PointingHand);
+    let mut out = None;
+    if resp.is_pointer_button_down_on() || resp.dragged() || resp.clicked() || resp.drag_stopped() {
+        if let Some(p) = resp.interact_pointer_pos().or(ui.ctx().pointer_latest_pos()) {
+            out = Some(((p.x - rect.left()) / rect.width()).clamp(0.0, 1.0));
+        }
+    }
+    let f = out.unwrap_or(frac).clamp(0.0, 1.0);
+    let hot = resp.hovered() || resp.dragged();
+    let line = Rect::from_center_size(rect.center(), vec2(rect.width(), 4.0));
+    let fill = if hot { stage::ACCENT_HOT } else { stage::ACCENT };
+    let p = ui.painter();
+    p.rect_filled(line, 2, stage::LINE_STRONG);
+    let filled = Rect::from_min_size(line.min, vec2(line.width() * f, line.height()));
+    p.rect_filled(filled, 2, fill);
+    let kc = pos2(filled.right(), line.center().y);
+    p.circle_filled(kc, if hot { 7.0 } else { 6.0 }, if hot { Color32::WHITE } else { fill });
+    p.circle_filled(kc, if hot { 3.0 } else { 2.5 }, stage::PANEL);
+    (resp, out)
 }
 
 /// When the full-screen controls are up. They leave once the pointer has been still for a second

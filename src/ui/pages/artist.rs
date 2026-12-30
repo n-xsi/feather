@@ -47,8 +47,17 @@ pub(crate) struct ArtistView {
 }
 
 /// Release groups as Spotify names them, with their headings.
+/// Blurred copies of an artist's banner or photo.
+#[derive(Clone)]
+pub(crate) struct Wash {
+    light: egui::TextureHandle,
+    heavy: egui::TextureHandle,
+    /// How bright the picture is as a whole: 0 for most, 1 for ones that are nearly white.
+    bright: f32,
+}
+
 const GROUPS: [(&str, &str); 4] =
-    [("album", "Albums"), ("single", "Singles & EPs"), ("compilation", "Compilations"), ("appears_on", "Appears on")];
+    [("album", "Albums"), ("single", "Singles and EPs"), ("compilation", "Compilations"), ("appears_on", "Appears on")];
 
 impl ArtistView {
     /// Open artist `id` on a tab (songs, discography; anything else is the overview).
@@ -66,40 +75,36 @@ impl App {
     pub(crate) fn page_artist(&mut self, ui: &mut Ui, id: &str) {
         let key = format!("artist:{id}");
         let Some(a) = self.artists.remove(&key) else {
-            ui.add_space(40.0);
-            ui.label(egui::RichText::new("Loading…").color(DIMMER));
-            return;
+            return bones(ui);
         };
         if self.artist_view.id != id {
             self.artist_view = ArtistView { id: id.to_owned(), ..Default::default() };
         }
         self.artist_header(ui, &a, &key);
-        ui.add_space(24.0);
+        ui.add_space(26.0);
 
-        let tabs = [
+        let views = [
             (ArtistTab::Overview, "Overview"),
             (ArtistTab::Songs, "All songs"),
             (ArtistTab::Discography, "Discography"),
         ];
-        let cur = tabs.iter().position(|(t, _)| *t == self.artist_view.tab).unwrap_or(0);
-        let labels: Vec<&str> = tabs.iter().map(|(_, l)| *l).collect();
-        let tabs_top = ui.cursor().top();
+        let cur = views.iter().position(|(t, _)| *t == self.artist_view.tab).unwrap_or(0);
         if std::mem::take(&mut self.artist_view.scroll_to_tabs) {
-            let r = Rect::from_min_size(pos2(ui.cursor().left(), tabs_top - 16.0), vec2(1.0, 34.0));
+            // To just below the page's top row.
+            let r = Rect::from_min_size(ui.cursor().min - vec2(0.0, TOP_H + 4.0), vec2(1.0, 36.0));
             ui.scroll_to_rect(r, Some(egui::Align::Min));
         }
-        if let Some(i) = chip_row(ui, &labels, cur, "artist-tab") {
-            self.artist_view.tab = tabs[i].0;
+        if let Some(i) = tabs(ui, &views.map(|(_, l)| l), cur, "artist-tab") {
+            self.artist_view.tab = views[i].0;
             self.artist_view.group = None;
         }
-        ui.add_space(26.0);
+        ui.add_space(24.0);
 
         match self.artist_view.tab {
             ArtistTab::Overview => self.artist_overview(ui, &a, &key),
             ArtistTab::Songs => self.artist_all_songs(ui, &a),
             ArtistTab::Discography => self.artist_discography(ui, &a),
         }
-        ui.add_space(24.0);
         self.artists.insert(key, a);
     }
 
@@ -112,29 +117,40 @@ impl App {
     /// their portrait, name and buttons. Without a banner, their photo's colours take its place.
     fn artist_header(&mut self, ui: &mut Ui, a: &ArtistPage, key: &str) {
         let w = ui.available_width();
-        let d = (w * 0.22).clamp(96.0, 188.0);
+        let d = (w * 0.22).clamp(96.0, 188.0).floor();
         let gap = if w >= 700.0 { 30.0 } else { 20.0 };
         let tw = w - d - gap;
-        // On one line when it fits, else one fact per line.
-        let facts = Self::artist_facts(a);
-        let one = facts.join("  •  ");
-        let facts = if text_width(ui, &one, semi(14.0)) <= tw { one } else { facts.join("\n") };
-        let facts = ui.painter().layout(facts, semi(14.0), Color32::from_white_alpha(200), tw);
-        let fs = fit_title(ui, &a.artist.name, tw, 72.0);
+        // Side by side, on as many lines as that takes.
+        let mut facts = Vec::new();
+        let mut end = Vec2::ZERO;
+        for f in Self::artist_facts(a) {
+            let g = ui.painter().layout(f, semi(14.0), Color32::from_white_alpha(215), tw);
+            let size = g.size();
+            if end.x > 0.0 && end.x + size.x > tw {
+                end = vec2(0.0, end.y + size.y + 2.0);
+            }
+            facts.push((end, g));
+            end.x += size.x + 22.0;
+        }
+        let facts_h = facts.last().map_or(0.0, |(at, g)| at.y + g.size().y);
+        let fs = fit_title(ui, &a.artist.name, tw, 64.0);
         let title_h = line_galley(ui, &a.artist.name, heavy(fs), TEXT, tw).size().y;
-        let block = title_h + 6.0 + facts.size().y + 20.0 + 44.0;
+        let block = title_h + 6.0 + facts_h + 20.0 + 44.0;
         let photo = model::pick_image(&a.artist.images, 640);
-        // Most of the banner shows above the portrait.
-        let above = if a.extra.banner.is_some() { d * 0.85 } else { 36.0 };
+        let banner = a.extra.banner.is_some();
+        // Most of the banner shows above the portrait; the page's top row lies over it.
+        let above = if banner { (d * 0.85 - 50.0).max(36.0) } else { 14.0 };
         let hero_h = block.max(d);
-        let (rect, _) = ui.allocate_exact_size(vec2(w, above + hero_h + 8.0), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(vec2(w, above + hero_h + 4.0), Sense::hover());
         let hero = Rect::from_min_size(pos2(rect.left(), rect.top() + above), vec2(w, hero_h));
 
         let page = ui.clip_rect();
         let back = Rect::from_min_max(
-            pos2(page.left(), rect.top() - 4.0),
-            pos2(page.right(), hero.bottom() + if a.extra.banner.is_some() { 48.0 } else { 90.0 }),
+            pos2(page.left(), rect.top() - TOP_H - 6.0),
+            pos2(page.right(), hero.bottom() + if banner { 48.0 } else { 90.0 }),
         );
+        // The row gets its background as the name reaches it.
+        self.clear_top = (hero.top() - back.top() - TOP_H).max(1.0);
         if ui.is_rect_visible(back) {
             let t = (hero.top() - back.top()) / back.height();
             self.banner(ui, back, t, a.extra.banner.as_deref(), photo.as_deref());
@@ -148,16 +164,19 @@ impl App {
         art(ui, pr, photo.as_deref(), (d / 2.0) as u8, ic::PERSON);
         let left = pr.right() + gap;
         let mut y = hero.center().y - block / 2.0;
-        hero_title(ui, pos2(left, y), &a.artist.name, tw, 72.0);
+        title(ui, pos2(left, y), &a.artist.name, fs, tw, 1);
         y += title_h + 6.0;
-        let fh = facts.size().y;
-        ui.painter().galley(pos2(left, y), facts, TEXT);
-        y += fh + 20.0;
+        for (at, g) in facts {
+            ui.painter().galley(pos2(left, y) + at, g, TEXT);
+        }
+        y += facts_h + 20.0;
 
-        self.hero_buttons(ui, pos2(left, y), key, &a.top, "Play");
-        let r = Rect::from_min_size(pos2(left + 124.0 + 34.0 * 2.0 + 12.0, y), vec2(104.0, 44.0));
+        let x = self.play_buttons(ui, pos2(left, y), key, &a.top) + 10.0;
+        let r = Rect::from_min_size(pos2(x, y), vec2(button_w(ui, Mark::None, "All songs") + 8.0, 44.0));
         // (The All songs tab is right below when there's no room for it here.)
-        if r.right() <= hero.right() && ghost_pill(ui, r, "All songs", Id::unique(("artist-all", key))).clicked() {
+        if r.right() <= hero.right()
+            && button(ui, r, Mark::None, "All songs", Look::Soft, Id::unique(("artist-all", key))).clicked()
+        {
             self.artist_view.tab = ArtistTab::Songs;
             self.artist_view.scroll_to_tabs = true;
         }
@@ -171,12 +190,14 @@ impl App {
         let from = |t0: f32, t1: f32| move |y: f32| smooth((y - t0) / (t1 - t0).max(0.01));
         let white = Rect::from_min_max(egui::epaint::WHITE_UV, egui::epaint::WHITE_UV);
         let shade = |alpha: &dyn Fn(f32) -> f32| {
-            strips(p, rect, egui::TextureId::default(), white, BG, alpha);
+            strips(p, rect, egui::TextureId::default(), white, tone().page, alpha);
         };
         let Some(url) = url else {
-            let Some([_, wash]) = photo.and_then(|u| self.wash(ui, u, 48.0, [0.02, 0.16])) else { return };
-            strips(p, rect, wash.id(), cover_uv(wash.resolution_vec2(), rect), Color32::WHITE, |_| 1.0);
-            shade(&|y| egui::lerp(0.42..=1.0, smooth(y)));
+            let Some(wash) = photo.and_then(|u| self.wash(ui, u, 48.0, [0.02, 0.16])) else { return };
+            let heavy = &wash.heavy;
+            strips(p, rect, heavy.id(), cover_uv(heavy.resolution_vec2(), rect), Color32::WHITE, |_| 1.0);
+            let least = egui::lerp(0.42..=0.80, wash.bright);
+            shade(&|y| egui::lerp(least..=1.0, smooth(y)));
             return;
         };
         let Some((tex, shown)) = art_texture(ui, url, rect.width()) else { return };
@@ -187,18 +208,23 @@ impl App {
         };
         let soft = self.wash(ui, url, 256.0, [0.012, 0.05]);
         strips(p, rect, tex.id, crop(tex.size), Color32::WHITE, |_| shown);
-        if let Some([light, heavy]) = soft {
+        let bright = soft.as_ref().map_or(0.5, |w| w.bright);
+        if let Some(Wash { light, heavy, .. }) = soft {
             let (a, b) = (from(t - 0.12, t + 0.12), from(t + 0.1, t + 0.4));
             strips(p, rect, light.id(), crop(light.resolution_vec2()), Color32::WHITE, |y| a(y) * shown);
             strips(p, rect, heavy.id(), crop(heavy.resolution_vec2()), Color32::WHITE, |y| b(y) * shown);
         }
         let (deep, gone) = (from(0.1, t + 0.2), from(t + 0.15, 1.0));
-        shade(&|y| egui::lerp(egui::lerp(0.18..=0.62, deep(y))..=1.0, gone(y)));
+        let most = egui::lerp(0.62..=0.80, bright);
+        shade(&|y| egui::lerp(egui::lerp(0.18..=most, deep(y))..=1.0, gone(y)));
+        // The buttons at the top need some dark behind them.
+        let top = Rect::from_min_size(rect.min, vec2(rect.width(), TOP_H + 60.0));
+        fade(p, top, Color32::from_black_alpha(egui::lerp(60.0..=150.0, bright) as u8), false, false);
     }
 
     /// Two blurred copies of a picture, made from a version `px` wide: lightly and heavily blurred
     /// (`sigma`, as fractions of its width). `None` while it loads.
-    fn wash(&mut self, ui: &Ui, url: &str, px: f32, sigma: [f32; 2]) -> Option<[egui::TextureHandle; 2]> {
+    fn wash(&mut self, ui: &Ui, url: &str, px: f32, sigma: [f32; 2]) -> Option<Wash> {
         if let Some((_, w)) = self.washes.iter().find(|(u, _)| u == url) {
             return Some(w.clone());
         }
@@ -207,7 +233,11 @@ impl App {
         else {
             return None;
         };
-        let w = sigma.map(|s| ui.ctx().load_texture("wash", blurred(&image, s), egui::TextureOptions::LINEAR));
+        let [light, heavy] =
+            sigma.map(|s| ui.ctx().load_texture("wash", blurred(&image, s), egui::TextureOptions::LINEAR));
+        let sum: f32 = image.pixels().iter().map(|c| c.intensity()).sum();
+        let bright = smooth((sum / image.pixels().len().max(1) as f32 - 0.30) / 0.45);
+        let w = Wash { light, heavy, bright };
         // A few are kept, for going back and forth between artists.
         if self.washes.len() >= 6 {
             drop(self.washes.remove(0));
@@ -227,7 +257,7 @@ impl App {
             .collect();
         if out.is_empty() {
             out.extend(a.artist.genres.iter().take(2).map(|g| capitalize(g)));
-            for (group, one, many) in [("album", "album", "albums"), ("single", "single or EP", "singles & EPs")] {
+            for (group, one, many) in [("album", "album", "albums"), ("single", "single or EP", "singles and EPs")] {
                 let n = a.albums.iter().filter(|al| al.album_group == group).count();
                 if n > 0 {
                     out.push(format!("{n} {}", if n == 1 { one } else { many }));
@@ -248,33 +278,28 @@ impl App {
     fn artist_overview(&mut self, ui: &mut Ui, a: &ArtistPage, key: &str) {
         let w = ui.available_width();
         let latest = Self::own_releases(a).max_by(|x, y| x.release_date.cmp(&y.release_date)).cloned();
-        let n = if self.artist_view.more { 10 } else { 5 };
-        let top: Vec<Track> = a.top.iter().take(n).cloned().collect();
 
+        let by = [model::ArtistRef { id: a.artist.id.clone(), name: a.artist.name.clone() }];
         let popular = |s: &mut Self, ui: &mut Ui| {
-            section_head(ui, "Popular", None);
-            if top.is_empty() {
-                ui.label(egui::RichText::new("No songs found.").font(body(13.0)).color(DIMMER));
-                return;
+            let more = s.artist_view.more;
+            let label = (a.top.len() > 5).then_some(if more { "Show less" } else { "Show more" });
+            if section_head(ui, "Popular", label) {
+                s.artist_view.more = !more;
+            }
+            if a.top.is_empty() {
+                return empty(ui, "No songs found", "");
             }
             s.track_list(
                 ui,
                 key,
-                &top,
-                ListOpts { album: false, art: true, header: false, numbers: true, edit: false },
+                &a.top,
+                ListOpts { art: true, first: if more { 10 } else { 5 }, by: &by, ..Default::default() },
             );
-            if a.top.len() > 5 {
-                ui.add_space(6.0);
-                let label = if s.artist_view.more { "Show less" } else { "Show more" };
-                if link(ui, label).clicked() {
-                    s.artist_view.more = !s.artist_view.more;
-                }
-            }
         };
         match &latest {
             Some(al) if w >= 640.0 => {
-                let gap = 32.0;
-                let rw = (w * 0.3).clamp(200.0, 280.0);
+                let gap = 36.0;
+                let rw = (w * 0.28).clamp(190.0, 260.0).floor();
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     ui.allocate_ui_with_layout(
@@ -308,7 +333,7 @@ impl App {
         if !liked.is_empty() {
             section_head(ui, "In your Liked Songs", None);
             self.track_cards(ui, &format!("artist-liked:{}", a.artist.id), &liked);
-            ui.add_space(24.0);
+            ui.add_space(28.0);
         }
         let (fit, _, _) = Self::shelf_layout(ui);
         for (g, title) in GROUPS {
@@ -323,7 +348,7 @@ impl App {
                 self.artist_view.scroll_to_tabs = true;
             }
             self.shelf(ui, &items, |s, ui, rect, _i, al| s.release_card(ui, rect, al));
-            ui.add_space(24.0);
+            ui.add_space(28.0);
         }
     }
 
@@ -338,19 +363,18 @@ impl App {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(520.0), 104.0), Sense::hover());
         let id = Id::unique(("latest-row", &al.id));
         let resp = ui.interact(r, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        let hov = hover_ok(ui) && resp.hovered();
-        ui.painter().rect_filled(r, R_CARD, if hov { RAISED } else { PANEL });
-        let a = Rect::from_min_size(r.min, vec2(r.height(), r.height()));
-        art(ui, a, model::pick_image(&al.images, 120).as_deref(), R_CARD, ic::NOTE);
+        describe(&resp, &al.name);
+        let hov = hover_ok(ui) && ui.rect_contains_pointer(r);
+        let t = hover_t(ui, id, hov);
+        ui.painter().rect_filled(r, R_CARD, lerp_color(tone().hover, tone().raised, t));
+        let a = Rect::from_min_size(r.min + vec2(10.0, 10.0), vec2(84.0, 84.0));
+        art(ui, a, model::pick_image(&al.images, 120).as_deref(), R_ART, ic::ALBUM);
         let tx = a.right() + 16.0;
         let tw = r.right() - tx - 64.0;
+        let (y1, y2) = two_lines(r.center().y, 16.0, 13.0);
         let g = line_galley(ui, &al.name, semi(16.0), TEXT, tw);
-        let gh = g.size().y;
-        ui.painter().galley(pos2(tx, r.center().y - gh - 2.0), g, TEXT);
-        let kind =
-            if al.album_type == "single" && al.total_tracks > 3 { "EP".into() } else { capitalize(&al.album_type) };
-        let sub = [al.year().to_owned(), kind].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
-        ui.painter().text(pos2(tx, r.center().y + 4.0), Align2::LEFT_TOP, sub, body(13.0), DIM);
+        ui.painter().galley(pos2(tx, y1), g, TEXT);
+        ui.painter().text(pos2(tx, y2), Align2::LEFT_TOP, release_line(al), body(13.0), tone().dim);
         let key = format!("album:{}", al.id);
         let here = self.is_ctx(&key);
         let playing = here && self.pb.playing;
@@ -368,12 +392,6 @@ impl App {
     pub(crate) fn release_card(&mut self, ui: &mut Ui, rect: Rect, al: &Album) {
         let key = format!("album:{}", al.id);
         let here = self.is_ctx(&key);
-        let kind = match (al.album_group.as_str(), al.album_type.as_str()) {
-            ("appears_on", _) => al.artists.first().map(|a| a.name.clone()).unwrap_or_default(),
-            (_, "single") if al.total_tracks > 3 => "EP".into(),
-            (_, t) => capitalize(t),
-        };
-        let sub = [al.year().to_owned(), kind].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
         let img = model::pick_image(&al.images, 300);
         let r = self.card(
             ui,
@@ -382,7 +400,7 @@ impl App {
             img.as_deref(),
             false,
             &al.name,
-            &sub,
+            &release_line(al),
             Some((key, here)),
         );
         if r.clicked() {
@@ -396,19 +414,10 @@ impl App {
             if self.artist_songs_requested.insert(id.clone()) {
                 self.be.send(Cmd::ArtistSongs(id));
             }
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::hover());
-            let t = ui.input(|i| i.time);
-            spinner(ui.painter(), pos2(r.left() + 12.0, r.center().y), 9.0, t, ACCENT_HOT);
-            let n = a.albums.len();
-            ui.painter().text(
-                pos2(r.left() + 34.0, r.center().y),
-                Align2::LEFT_CENTER,
-                format!("Gathering every song from {n} releases…"),
-                body(14.0),
-                DIM,
-            );
-            ui.ctx().request_repaint_after(Duration::from_millis(30));
-            return;
+            let what = format!("Gathering the songs of {}", plural(a.albums.len(), "release"));
+            ui.label(egui::RichText::new(what).font(body(14.0)).color(tone().dim));
+            ui.add_space(12.0);
+            return bone_rows(ui, 6);
         };
 
         let q = self.artist_view.filter.trim().to_lowercase();
@@ -430,46 +439,32 @@ impl App {
 
         let key = format!("artist-songs:{id}");
         ui.horizontal(|ui| {
-            ui.set_min_height(40.0);
-            let (r, _) = ui.allocate_exact_size(vec2(124.0, 40.0), Sense::hover());
-            if accent_pill(ui, r, "Play all", Id::unique(("artist-play-all", &id))).clicked() && !list.is_empty() {
+            ui.set_min_height(36.0);
+            if btn(ui, "Play all", Look::Soft, !list.is_empty()).clicked() {
                 self.acts.push(Act::Play { key: key.clone(), tracks: list.clone(), index: 0 });
             }
-            ui.add_space(14.0);
+            ui.add_space(8.0);
             let count = if q.is_empty() {
-                format!("{} songs", songs.len())
+                plural(songs.len(), "song")
             } else {
-                format!("{} of {} songs", list.len(), songs.len())
+                format!("{} of {}", list.len(), plural(songs.len(), "song"))
             };
-            ui.label(egui::RichText::new(count).font(semi(14.0)).color(DIM));
+            if ui.available_width() > 460.0 {
+                ui.label(egui::RichText::new(count).font(body(14.0)).color(tone().dim));
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                egui::ComboBox::from_id_salt("artist-sort")
-                    .width(130.0)
-                    .selected_text(self.artist_view.sort.label())
-                    .show_ui(ui, |ui| {
-                        for s in SongSort::ALL {
-                            ui.selectable_value(&mut self.artist_view.sort, s, s.label());
-                        }
-                    });
-                ui.add_space(8.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.artist_view.filter)
-                        .hint_text("Filter songs or albums")
-                        .desired_width(220.0)
-                        .margin(Margin::symmetric(10, 8)),
-                );
+                choice(ui, &mut self.artist_view.sort, &SongSort::ALL.map(|s| (s, s.label())));
+                let w = ui.available_width().min(240.0);
+                let hint = "Filter songs or albums";
+                search_field(ui, &mut self.artist_view.filter, "artist-songs", hint, w, 36.0, false);
             });
         });
-        ui.add_space(12.0);
+        ui.add_space(14.0);
         if list.is_empty() {
-            ui.label(egui::RichText::new("No songs match.").font(body(13.0)).color(DIMMER));
+            empty(ui, "No songs match", "");
         } else {
-            self.track_list(
-                ui,
-                &key,
-                &list,
-                ListOpts { album: true, art: true, header: true, numbers: true, edit: false },
-            );
+            let by = [model::ArtistRef { id: a.artist.id.clone(), name: a.artist.name.clone() }];
+            self.track_list(ui, &key, &list, ListOpts { album: true, art: true, by: &by, ..Default::default() });
         }
         self.artist_songs.insert(id, songs);
     }
@@ -477,22 +472,44 @@ impl App {
     fn artist_discography(&mut self, ui: &mut Ui, a: &ArtistPage) {
         let present: Vec<(&'static str, &'static str)> =
             GROUPS.into_iter().filter(|(g, _)| a.albums.iter().any(|al| al.album_group == *g)).collect();
-        let mut labels = vec!["All"];
-        labels.extend(present.iter().map(|(_, l)| *l));
-        let cur = self.artist_view.group.and_then(|g| present.iter().position(|(x, _)| *x == g)).map_or(0, |i| i + 1);
-        if let Some(i) = chip_row(ui, &labels, cur, "artist-group") {
-            self.artist_view.group = if i == 0 { None } else { Some(present[i - 1].0) };
+        let mut kinds: Vec<(Option<&'static str>, &str)> = vec![(None, "Everything")];
+        kinds.extend(present.iter().map(|(g, l)| (Some(*g), *l)));
+        if kinds.len() > 2 {
+            choice(ui, &mut self.artist_view.group, &kinds);
+            ui.add_space(18.0);
         }
-        ui.add_space(20.0);
         let mut items: Vec<Album> =
             a.albums.iter().filter(|al| self.artist_view.group.is_none_or(|g| al.album_group == g)).cloned().collect();
         items.sort_by(|x, y| y.release_date.cmp(&x.release_date));
         if items.is_empty() {
-            ui.label(egui::RichText::new("No releases found.").font(body(13.0)).color(DIMMER));
-            return;
+            return empty(ui, "No releases found", "");
         }
         self.card_grid(ui, &items, |s, ui, rect, _i, al| s.release_card(ui, rect, al));
     }
+}
+
+/// What's said under a release's name: its kind and year. (The artist is already known, unless
+/// it's someone else's.)
+fn release_line(al: &Album) -> String {
+    let kind = match (al.album_group.as_str(), al.album_type.as_str()) {
+        ("appears_on", _) => al.artists.first().map(|a| a.name.clone()).unwrap_or_default(),
+        (_, "single") if al.total_tracks > 3 => "EP".into(),
+        (_, t) => capitalize(t),
+    };
+    [kind.as_str(), al.year()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
+/// The page's shapes while it loads.
+fn bones(ui: &mut Ui) {
+    let w = ui.available_width();
+    let o = ui.cursor().min + vec2(0.0, 14.0);
+    let d = (w * 0.22).clamp(96.0, 188.0).floor();
+    bone(ui, Rect::from_min_size(o, vec2(d, d)), (d / 2.0) as u8);
+    let x = d + if w >= 700.0 { 30.0 } else { 20.0 };
+    bone(ui, Rect::from_min_size(o + vec2(x, d * 0.2), vec2(w * 0.32, 40.0)), 10);
+    bone(ui, Rect::from_min_size(o + vec2(x, d * 0.2 + 56.0), vec2(w * 0.2, 14.0)), 7);
+    ui.add_space(d + 100.0);
+    bone_rows(ui, 5);
 }
 
 /// 1234567 -> "1,234,567"
@@ -508,35 +525,19 @@ fn thousands(n: u64) -> String {
     out
 }
 
-/// The main colour of a cover or photo, once its small copy has loaded (kept per URL).
-pub(crate) fn art_tint(ui: &Ui, url: &str) -> Option<Color32> {
-    let id = Id::unique(("art-tint", url));
-    if let Some(c) = ui.data(|d| d.get_temp::<Color32>(id)) {
-        return Some(c);
-    }
-    let Ok(egui::load::ImagePoll::Ready { image }) =
-        ui.ctx().try_load_image(&crate::art::art_uri(url, 48.0), egui::SizeHint::default())
-    else {
-        return None;
-    };
-    let p = palette_of(&image)[0];
-    let c = Color32::from_rgb((p[0] * 255.0) as u8, (p[1] * 255.0) as u8, (p[2] * 255.0) as u8);
-    ui.data_mut(|d| d.insert_temp(id, c));
-    Some(c)
-}
-
 /// A section heading, with an optional link on the right; true when the link is clicked.
 pub(crate) fn section_head(ui: &mut Ui, title: &str, link_text: Option<&str>) -> bool {
+    let w = ui.available_width();
+    let g = line_galley(ui, title, heavy(20.0), TEXT, w - if link_text.is_some() { 120.0 } else { 0.0 });
+    let (r, _) = ui.allocate_exact_size(vec2(w, 30.0), Sense::hover());
+    ui.painter().galley(pos2(r.left(), r.center().y - g.size().y / 2.0), g, TEXT);
     let mut clicked = false;
-    ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(title).font(heavy(20.0)).color(TEXT));
-        if let Some(t) = link_text {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                clicked = link(ui, t).clicked();
-            });
-        }
-    });
-    ui.add_space(12.0);
+    if let Some(t) = link_text {
+        let lw = text_width(ui, t, semi(13.0));
+        let at = Rect::from_min_size(pos2(r.right() - lw, r.center().y - 7.0), vec2(lw, 16.0));
+        clicked = ui.scope_builder(egui::UiBuilder::new().max_rect(at), |ui| link(ui, t).clicked()).inner;
+    }
+    ui.add_space(8.0);
     clicked
 }
 

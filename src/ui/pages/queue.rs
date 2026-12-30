@@ -12,8 +12,6 @@ enum Slot {
     Auto(usize),
 }
 
-const ROW_H: f32 = 56.0;
-
 impl App {
     pub(crate) fn page_queue(&mut self, ui: &mut Ui) {
         let queue = self.pb.queue.clone();
@@ -22,29 +20,14 @@ impl App {
         let from = self.pb.context.as_deref().map(|k| self.context_title(k)).unwrap_or_default();
         let rest = self.pb.rest_total.max(upcoming.len());
 
-        ui.add_space(6.0);
-        overline(ui, ui.cursor().min, "PLAYBACK");
-        ui.add_space(24.0);
-        ui.label(egui::RichText::new("Queue").font(heavy(40.0)).color(TEXT));
-        let mut meta = vec![plural(queue.len(), "song") + " queued"];
-        if rest > 0 {
-            meta.push(if from.is_empty() { format!("{rest} more") } else { format!("{rest} more from {from}") });
-        }
-        ui.label(egui::RichText::new(meta.join("  ·  ")).font(semi(14.0)).color(DIM));
-        ui.add_space(26.0);
-
+        ui.spacing_mut().item_spacing.y = 0.0;
+        page_title(ui, "Queue");
         let Some(now) = self.pb.track.clone() else {
-            ui.label(
-                egui::RichText::new("Nothing is playing. Play something, and what comes next shows up here.")
-                    .font(body(14.0))
-                    .color(DIM),
-            );
-            return;
+            return empty(ui, "Nothing is playing", "Play something, and what comes next shows up here.");
         };
-
         section_head(ui, "Now playing", None);
-        self.queue_line(ui, &now, Slot::Now, None, false);
-        ui.add_space(26.0);
+        self.queue_line(ui, &now, Slot::Now);
+        ui.add_space(30.0);
 
         let clear = if queue.is_empty() { None } else { Some("Clear queue") };
         if section_head(ui, "In your queue", clear) {
@@ -52,21 +35,13 @@ impl App {
             self.acts.push(Act::Cmd(Cmd::ClearQueue));
         }
         if queue.is_empty() {
-            ui.label(
-                egui::RichText::new(
-                    "Songs you queue play next, before the rest of the list. Right-click any song and choose \
-                     Add to queue or Play next, or use the + on a row below.",
-                )
-                .font(body(13.0))
-                .color(DIMMER),
-            );
+            let how = "Songs you queue play before the rest of the list. Right-click any song to add it.";
+            ui.label(egui::RichText::new(how).font(body(14.0)).color(tone().dim));
         } else {
-            ui.label(egui::RichText::new("Drag songs to reorder them.").font(body(12.5)).color(DIMMER));
-            ui.add_space(6.0);
             let mut rows = Vec::with_capacity(queue.len());
             let mut started = None;
             for (i, t) in queue.iter().enumerate() {
-                let r = self.queue_line(ui, t, Slot::Queued(i), Some(i + 1), true);
+                let r = self.queue_line(ui, t, Slot::Queued(i));
                 if r.drag_started() {
                     started = Some(i);
                 }
@@ -76,27 +51,25 @@ impl App {
                 self.move_queued(a, b);
             }
         }
-        ui.add_space(26.0);
+        ui.add_space(30.0);
 
         if !upcoming.is_empty() {
-            let title = if from.is_empty() { "Next up".to_owned() } else { format!("Next from {from}") };
+            let title = if from.is_empty() { "After that".to_owned() } else { format!("From {from}") };
             section_head(ui, &title, None);
             for (j, t) in upcoming.iter().enumerate() {
-                self.queue_line(ui, t, Slot::Next(j), Some(j + 1), false);
+                self.queue_line(ui, t, Slot::Next(j));
             }
             if rest > upcoming.len() {
-                ui.add_space(8.0);
-                ui.label(
-                    egui::RichText::new(format!("and {} more", rest - upcoming.len())).font(body(13.0)).color(DIMMER),
-                );
+                ui.add_space(10.0);
+                let more = format!("And {} after these", plural(rest - upcoming.len(), "song"));
+                ui.label(egui::RichText::new(more).font(body(13.5)).color(tone().dim));
             }
-            ui.add_space(26.0);
+            ui.add_space(30.0);
         }
-
         if !autoplay.is_empty() && (self.pb.radio || upcoming.is_empty()) {
-            section_head(ui, "Autoplay: similar songs", None);
+            section_head(ui, "Similar songs", None);
             for (k, t) in autoplay.iter().enumerate() {
-                self.queue_line(ui, t, Slot::Auto(k), None, false);
+                self.queue_line(ui, t, Slot::Auto(k));
             }
         }
     }
@@ -110,211 +83,119 @@ impl App {
         self.acts.push(Act::Cmd(Cmd::QueueMoveTo(from, to)));
     }
 
-    /// One row of the queue page: drag handle (for queued songs), number, art, title and
-    /// artists, album, length, and buttons for what can be done with it.
-    fn queue_line(&mut self, ui: &mut Ui, t: &Track, slot: Slot, num: Option<usize>, drag: bool) -> Response {
-        let w = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::hover());
+    fn queue_line(&mut self, ui: &mut Ui, t: &Track, slot: Slot) -> Response {
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
         let id = Id::unique(("queue-line", format!("{slot:?}")));
-        let sense = if drag { Sense::click_and_drag() } else { Sense::click() };
-        let resp = ui.interact(rect, id, sense);
+        let queued = matches!(slot, Slot::Queued(_));
+        let resp = ui.interact(rect, id, if queued { Sense::click_and_drag() } else { Sense::click() });
         if !ui.is_rect_visible(rect) {
             return resp;
         }
-        let hov = (hover_ok(ui) && ui.rect_contains_pointer(rect)) || resp.context_menu_opened() || resp.dragged();
-        if hov {
-            ui.painter().rect_filled(rect, 6, HOVER);
+        let menu = id.with("menu");
+        let menu_open = resp.context_menu_opened() || egui::Popup::is_id_open(ui.ctx(), menu);
+        let look = RowLook {
+            lead: match slot {
+                Slot::Now => String::new(),
+                Slot::Queued(i) | Slot::Next(i) | Slot::Auto(i) => (i + 1).to_string(),
+            },
+            art: true,
+            side: album_of(t),
+            liked: self.liked(t, ""),
+            now: (slot == Slot::Now).then_some(self.pb.playing),
+            off: false,
+            grip: queued,
+            known: false,
+            cross: match slot {
+                Slot::Queued(_) => Some("Remove from queue"),
+                Slot::Next(_) => Some("Skip this one"),
+                _ => None,
+            },
+            lit: (hover_ok(ui) && ui.rect_contains_pointer(rect)) || menu_open || resp.dragged(),
+        };
+        let hits = self.song_row(ui, rect, id, t, look);
+        if hits.play || resp.double_clicked() {
+            self.acts.push(match slot {
+                Slot::Now => Act::Cmd(Cmd::TogglePause),
+                Slot::Queued(i) => Act::Cmd(Cmd::JumpQueue(i)),
+                Slot::Next(j) => Act::Cmd(Cmd::JumpNext(j)),
+                Slot::Auto(_) => Act::Play { key: "radio".into(), tracks: vec![t.clone()], index: 0 },
+            });
         }
-        if drag && hov {
-            ui.ctx().set_cursor_icon(if resp.dragged() { CursorIcon::Grabbing } else { CursorIcon::Grab });
+        if hits.cross {
+            self.drop_line(slot);
         }
-        let cy = rect.center().y;
-        let now = slot == Slot::Now;
-        let mut x = rect.left() + 10.0;
-
-        if drag {
-            drag_dots(ui.painter(), pos2(x + 6.0, cy), if hov { DIM } else { DIMMER });
-        }
-        x += 20.0;
-        let nc = pos2(x + 10.0, cy);
-        if now && self.pb.playing {
-            eq_bars(ui.painter(), nc, ui.ctx().input(|i| i.time));
-            ui.ctx().request_repaint_after(Duration::from_millis(80));
-        } else if let Some(n) = num {
-            ui.painter().text(nc, Align2::CENTER_CENTER, n.to_string(), body(12.5), DIM);
-        }
-        x += 30.0;
-        let a = Rect::from_min_size(pos2(x, cy - 20.0), vec2(40.0, 40.0));
-        art(ui, a, t.image(64).as_deref(), 4, ic::NOTE);
-        x += 52.0;
-
-        let buttons_w = 100.0;
-        let len_w = 0.0;
-        let album_w = if w > 760.0 { ((w - x + rect.left() - buttons_w - len_w) * 0.36).min(300.0) } else { 0.0 };
-        let tw = rect.right() - buttons_w - len_w - album_w - x - 12.0;
-        let tcol = if now { ACCENT_HOT } else { TEXT };
-        let g = line_galley(ui, &t.name, semi(14.0), tcol, tw);
-        ui.painter().galley(pos2(x, cy - 19.0), g, tcol);
-        self.artist_links(ui, &t.artists, pos2(x, cy + 1.0), tw, body(12.5), DIM, hov, id);
-
-        if album_w > 0.0 {
-            if let Some(al) = &t.album {
-                let ax = rect.right() - buttons_w - len_w - album_w;
-                let r = ui.interact(
-                    Rect::from_min_size(pos2(ax, cy - 10.0), vec2(album_w - 16.0, 20.0)),
-                    id.with("album"),
-                    Sense::click(),
-                );
-                let col = if r.hovered() { TEXT } else { DIM };
-                let g = line_galley(ui, &al.name, body(13.0), col, album_w - 16.0);
-                let gr = Rect::from_min_size(pos2(ax, cy - g.size().y / 2.0), g.size());
-                ui.painter().galley(gr.min, g, col);
-                if r.hovered() {
-                    ui.painter().hline(gr.x_range(), gr.bottom(), Stroke::new(1.0, TEXT));
-                }
-                if r.clicked() && !al.id.is_empty() {
-                    self.acts.push(Act::Go(Route::Album(al.id.clone())));
-                }
-                let _ = r.on_hover_cursor(CursorIcon::PointingHand);
-            }
-        }
-        // The length, or while the row is hovered, buttons (right to left).
-        let show_buttons = hov && !resp.dragged() && slot != Slot::Now;
-        if !show_buttons {
-            ui.painter().text(
-                pos2(rect.right() - 16.0, cy),
-                Align2::RIGHT_CENTER,
-                model::fmt_ms(t.duration_ms),
-                semi(12.5),
-                DIM,
-            );
-        }
-        if show_buttons {
-            let mut bx = rect.right() - 22.0;
-            let mut btn = |ui: &mut Ui, glyph: &str, tip: &str, salt: &str| {
-                let r = row_icon(ui, pos2(bx, cy), glyph, id.with(salt), tip);
-                bx -= 30.0;
-                r.clicked()
-            };
-            match slot {
-                Slot::Now => {}
-                Slot::Queued(i) => {
-                    if btn(ui, ic::CLOSE, "Remove from queue", "x") {
-                        self.pb.queue.remove(i);
-                        self.acts.push(Act::Cmd(Cmd::Dequeue(i)));
-                    }
-                    if i > 0 && btn(ui, ic::UP, "Move to top", "top") {
-                        self.move_queued(i, 0);
-                    }
-                    if btn(ui, ic::PLAY, "Play now", "play") {
-                        self.acts.push(Act::Cmd(Cmd::JumpQueue(i)));
-                    }
-                }
-                Slot::Next(j) => {
-                    if btn(ui, ic::CLOSE, "Skip this one", "x") {
-                        self.acts.push(Act::Cmd(Cmd::RemoveNext(j)));
-                    }
-                    if btn(ui, ic::ADD, "Move to your queue, to play next", "q") {
-                        self.acts.push(Act::Cmd(Cmd::NextToQueue(j)));
-                    }
-                    if btn(ui, ic::PLAY, "Play now", "play") {
-                        self.acts.push(Act::Cmd(Cmd::JumpNext(j)));
-                    }
-                }
-                Slot::Auto(_) => {
-                    if btn(ui, ic::ADD, "Add to queue", "q") {
-                        self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
-                    }
-                    if btn(ui, ic::PLAY, "Play now", "play") {
-                        self.acts.push(Act::Play { key: "radio".into(), tracks: vec![t.clone()], index: 0 });
-                    }
-                }
-            }
-        }
-
-        if resp.double_clicked() {
-            match slot {
-                Slot::Now => self.acts.push(Act::Cmd(Cmd::TogglePause)),
-                Slot::Queued(i) => self.acts.push(Act::Cmd(Cmd::JumpQueue(i))),
-                Slot::Next(j) => self.acts.push(Act::Cmd(Cmd::JumpNext(j))),
-                Slot::Auto(_) => self.acts.push(Act::Play { key: "radio".into(), tracks: vec![t.clone()], index: 0 }),
-            }
-        }
-        let n_queued = self.pb.queue.len();
-        resp.context_menu(|ui| {
-            match slot {
-                Slot::Now => {}
-                Slot::Queued(i) => {
-                    if menu_item(ui, ic::PLAY, "Play now").clicked() {
-                        self.acts.push(Act::Cmd(Cmd::JumpQueue(i)));
-                        ui.close();
-                    }
-                    if i > 0 && menu_item(ui, ic::UP, "Move to top").clicked() {
-                        self.move_queued(i, 0);
-                        ui.close();
-                    }
-                    if i > 0 && menu_item(ui, ic::UP, "Move up").clicked() {
-                        self.move_queued(i, i - 1);
-                        ui.close();
-                    }
-                    if i + 1 < n_queued && menu_item(ui, ic::DOWN, "Move down").clicked() {
-                        self.move_queued(i, i + 1);
-                        ui.close();
-                    }
-                    if i + 1 < n_queued && menu_item(ui, ic::DOWN, "Move to bottom").clicked() {
-                        self.move_queued(i, n_queued - 1);
-                        ui.close();
-                    }
-                    if menu_item(ui, ic::CLOSE, "Remove from queue").clicked() {
-                        self.pb.queue.remove(i);
-                        self.acts.push(Act::Cmd(Cmd::Dequeue(i)));
-                        ui.close();
-                    }
-                }
-                Slot::Next(j) => {
-                    if menu_item(ui, ic::PLAY, "Play now").clicked() {
-                        self.acts.push(Act::Cmd(Cmd::JumpNext(j)));
-                        ui.close();
-                    }
-                    if menu_item(ui, ic::QUEUE, "Move to your queue").clicked() {
-                        self.acts.push(Act::Cmd(Cmd::NextToQueue(j)));
-                        ui.close();
-                    }
-                    if menu_item(ui, ic::CLOSE, "Skip this one").clicked() {
-                        self.acts.push(Act::Cmd(Cmd::RemoveNext(j)));
-                        ui.close();
-                    }
-                }
-                Slot::Auto(_) => {
-                    if menu_item(ui, ic::PLAY, "Play now").clicked() {
-                        self.acts.push(Act::Play { key: "radio".into(), tracks: vec![t.clone()], index: 0 });
-                        ui.close();
-                    }
-                    if menu_item(ui, ic::ADD, "Add to queue").clicked() {
-                        self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
-                        ui.close();
-                    }
-                }
-            }
-            self.go_menu_items(ui, t);
-        });
+        egui::Popup::menu(&hits.more).id(menu).show(|ui| self.queue_menu(ui, t, slot));
+        resp.context_menu(|ui| self.queue_menu(ui, t, slot));
         resp
     }
 
-    /// "Go to artist" and "Go to album" menu entries.
-    fn go_menu_items(&mut self, ui: &mut Ui, t: &Track) {
-        if let Some(a) = t.artists.first().filter(|a| !a.id.is_empty()) {
-            if menu_item(ui, ic::PERSON, "Go to artist").clicked() {
-                self.acts.push(Act::Go(Route::Artist(a.id.clone())));
-                ui.close();
+    /// Take a song out of what plays next.
+    fn drop_line(&mut self, slot: Slot) {
+        match slot {
+            Slot::Queued(i) if i < self.pb.queue.len() => {
+                self.pb.queue.remove(i);
+                self.acts.push(Act::Cmd(Cmd::Dequeue(i)));
+            }
+            Slot::Next(j) => self.acts.push(Act::Cmd(Cmd::RemoveNext(j))),
+            _ => {}
+        }
+    }
+
+    fn queue_menu(&mut self, ui: &mut Ui, t: &Track, slot: Slot) {
+        let last = self.pb.queue.len().saturating_sub(1);
+        let mut done = false;
+        let mut item = |ui: &mut Ui, glyph: &str, label: &str| {
+            let hit = menu_item(ui, glyph, label).clicked();
+            done |= hit;
+            hit
+        };
+        match slot {
+            Slot::Now => {}
+            Slot::Queued(i) => {
+                if item(ui, ic::PLAY, "Play now") {
+                    self.acts.push(Act::Cmd(Cmd::JumpQueue(i)));
+                }
+                if i > 0 && item(ui, ic::UP, "Move to top") {
+                    self.move_queued(i, 0);
+                }
+                if i > 0 && item(ui, ic::UP, "Move up") {
+                    self.move_queued(i, i - 1);
+                }
+                if i < last && item(ui, ic::DOWN, "Move down") {
+                    self.move_queued(i, i + 1);
+                }
+                if i < last && item(ui, ic::DOWN, "Move to bottom") {
+                    self.move_queued(i, last);
+                }
+                if item(ui, ic::CLOSE, "Remove from queue") {
+                    self.drop_line(slot);
+                }
+            }
+            Slot::Next(j) => {
+                if item(ui, ic::PLAY, "Play now") {
+                    self.acts.push(Act::Cmd(Cmd::JumpNext(j)));
+                }
+                if item(ui, ic::QUEUE, "Move to your queue") {
+                    self.acts.push(Act::Cmd(Cmd::NextToQueue(j)));
+                }
+                if item(ui, ic::CLOSE, "Skip this one") {
+                    self.drop_line(slot);
+                }
+            }
+            Slot::Auto(_) => {
+                if item(ui, ic::PLAY, "Play now") {
+                    self.acts.push(Act::Play { key: "radio".into(), tracks: vec![t.clone()], index: 0 });
+                }
+                if item(ui, ic::ADD, "Add to queue") {
+                    self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
+                }
             }
         }
-        if let Some(al) = t.album.as_ref().filter(|a| !a.id.is_empty()) {
-            if menu_item(ui, ic::ALBUM, "Go to album").clicked() {
-                self.acts.push(Act::Go(Route::Album(al.id.clone())));
-                ui.close();
-            }
+        if done {
+            ui.close();
         }
+        self.go_menu_items(ui, t);
+        self.like_menu_item(ui, t, "");
     }
 
     pub(crate) fn page_history(&mut self, ui: &mut Ui) {
@@ -322,21 +203,12 @@ impl App {
             self.history_asked = true;
             self.be.send(Cmd::History);
         }
-        ui.add_space(6.0);
-        overline(ui, ui.cursor().min, "YOUR MUSIC");
-        ui.add_space(24.0);
-        ui.label(egui::RichText::new("Recently played").font(heavy(40.0)).color(TEXT));
-        let today = chrono::Local::now().date_naive();
-        let n_today = self.history.iter().filter(|p| local_time(p.at).is_some_and(|d| d.date_naive() == today)).count();
-        let mins: u64 = self.history.iter().map(|p| p.track.duration_ms).sum::<u64>() / 60_000;
-        let meta = format!(
-            "{}  ·  {} today  ·  {} of listening",
-            plural(self.history.len(), "play"),
-            n_today,
-            if mins >= 120 { format!("{} hours", mins / 60) } else { format!("{mins} minutes") }
-        );
-        ui.label(egui::RichText::new(meta).font(semi(14.0)).color(DIM));
-        ui.add_space(18.0);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        page_title(ui, "Recently played");
+        if self.history.is_empty() {
+            let how = "Songs show up here after 30 seconds of playing. The list stays on this PC.";
+            return empty(ui, "No songs yet", how);
+        }
 
         let q = self.history_filter.trim().to_lowercase();
         let list: Vec<&Played> = self
@@ -356,62 +228,37 @@ impl App {
 
         let mut clear = false;
         ui.horizontal(|ui| {
-            ui.set_min_height(40.0);
-            let (r, _) = ui.allocate_exact_size(vec2(124.0, 40.0), Sense::hover());
-            if accent_pill(ui, r, "Play all", Id::unique("history-play")).clicked() && !tracks.is_empty() {
+            ui.set_min_height(36.0);
+            if btn(ui, "Play all", Look::Soft, !tracks.is_empty()).clicked() {
                 self.acts.push(Act::Play { key: "history".into(), tracks: tracks.clone(), index: 0 });
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !self.history.is_empty() {
-                    let armed_id = Id::unique("history-clear-armed");
-                    let now = ui.input(|i| i.time);
-                    let armed = ui.data(|d| d.get_temp::<f64>(armed_id)).is_some_and(|t| now - t < 4.0);
-                    let label = if armed { "Click again to clear" } else { "Clear history" };
-                    let g = ui.painter().layout_no_wrap(label.into(), semi(13.0), TEXT);
-                    let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 36.0, 34.0), Sense::hover());
-                    if ghost_pill(ui, r, label, Id::unique("history-clear")).clicked() {
-                        if armed {
-                            clear = true;
-                            ui.data_mut(|d| d.remove::<f64>(armed_id));
-                        } else {
-                            ui.data_mut(|d| d.insert_temp(armed_id, now));
-                        }
-                    }
-                    if armed {
-                        ui.ctx().request_repaint_after(Duration::from_millis(500));
-                    }
-                    ui.add_space(10.0);
+                // Clearing takes a second click, within a few seconds.
+                let armed_id = Id::unique("history-clear-armed");
+                let now = ui.input(|i| i.time);
+                let armed = ui.data(|d| d.get_temp::<f64>(armed_id)).is_some_and(|t| now - t < 4.0);
+                let label = if armed { "Click again to clear" } else { "Clear history" };
+                if btn(ui, label, Look::Soft, true).clicked() {
+                    clear = armed;
+                    ui.data_mut(|d| d.insert_temp(armed_id, if armed { f64::NEG_INFINITY } else { now }));
                 }
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.history_filter)
-                        .hint_text("Filter songs, artists or albums")
-                        .desired_width(240.0)
-                        .margin(Margin::symmetric(10, 8)),
-                );
+                if armed {
+                    ui.ctx().request_repaint_after(Duration::from_millis(500));
+                }
+                let w = ui.available_width().min(240.0);
+                search_field(ui, &mut self.history_filter, "history", "Filter", w, 36.0, false);
             });
         });
         if clear {
             self.history.clear();
             self.be.send(Cmd::ClearHistory);
         }
-        ui.add_space(14.0);
-
-        if self.history.is_empty() {
-            ui.label(
-                egui::RichText::new(
-                    "Songs you play show up here once they've played for 30 seconds. Your history stays on \
-                     this PC.",
-                )
-                .font(body(14.0))
-                .color(DIM),
-            );
-            return;
-        }
+        ui.add_space(22.0);
         if tracks.is_empty() {
-            ui.label(egui::RichText::new("Nothing matches.").font(body(13.0)).color(DIMMER));
-            return;
+            return empty(ui, "Nothing matches", "");
         }
 
+        let today = chrono::Local::now().date_naive();
         let mut day = None;
         for i in 0..tracks.len() {
             let when = local_time(ats[i]);
@@ -419,121 +266,70 @@ impl App {
             if d != day || i == 0 {
                 day = d;
                 if i > 0 {
-                    ui.add_space(14.0);
+                    ui.add_space(26.0);
                 }
-                let label = d.map(|d| day_label(d, today)).unwrap_or_default();
-                ui.label(egui::RichText::new(label).font(heavy(18.0)).color(TEXT));
-                ui.add_space(6.0);
+                section_head(ui, &d.map(|d| day_label(d, today)).unwrap_or_default(), None);
             }
             let time = when.map(|w| w.format("%H:%M").to_string()).unwrap_or_default();
-            self.history_line(ui, &tracks, i, &time, contexts[i].as_deref(), ats[i]);
+            self.history_line(ui, &tracks, i, time, contexts[i].as_deref(), ats[i]);
         }
     }
 
-    fn history_line(&mut self, ui: &mut Ui, tracks: &[Track], i: usize, time: &str, ctx: Option<&str>, at: u64) {
+    fn history_line(&mut self, ui: &mut Ui, tracks: &[Track], i: usize, time: String, ctx: Option<&str>, at: u64) {
         let t = &tracks[i];
-        let w = ui.available_width();
-        let (rect, _) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
         if !ui.is_rect_visible(rect) {
             return;
         }
         let id = Id::unique(("history-line", at, i));
         let resp = ui.interact(rect, id, Sense::click());
-        let hov = (hover_ok(ui) && ui.rect_contains_pointer(rect)) || resp.context_menu_opened();
-        if hov {
-            ui.painter().rect_filled(rect, 6, HOVER);
-        }
-        let cy = rect.center().y;
-        let cur = self.cur_uri().as_deref() == Some(t.uri.as_str());
-        ui.painter().text(pos2(rect.left() + 12.0, cy), Align2::LEFT_CENTER, time, body(12.5), DIM);
-        let mut x = rect.left() + 64.0;
-        let a = Rect::from_min_size(pos2(x, cy - 20.0), vec2(40.0, 40.0));
-        art(ui, a, t.image(64).as_deref(), 4, ic::NOTE);
-        x += 52.0;
-
-        let right_w = 130.0;
-        let from_w = if w > 760.0 { ((w - x + rect.left() - right_w) * 0.36).min(300.0) } else { 0.0 };
-        let tw = rect.right() - right_w - from_w - x - 12.0;
-        let tcol = if cur { ACCENT_HOT } else { TEXT };
-        let g = line_galley(ui, &t.name, semi(14.0), tcol, tw);
-        ui.painter().galley(pos2(x, cy - 19.0), g, tcol);
-        self.artist_links(ui, &t.artists, pos2(x, cy + 1.0), tw, body(12.5), DIM, hov, id);
-
+        let menu = id.with("menu");
+        let menu_open = resp.context_menu_opened() || egui::Popup::is_id_open(ui.ctx(), menu);
         // Where it was played from, or its album.
-        if from_w > 0.0 {
-            let fx = rect.right() - right_w - from_w;
-            let title = ctx.map(|k| self.context_title(k)).filter(|s| !s.is_empty());
-            let (label, route) = match (&title, ctx) {
-                (Some(s), Some(k)) => (s.clone(), Route::from_key(k)),
-                _ => match &t.album {
-                    Some(al) if !al.id.is_empty() => (al.name.clone(), Some(Route::Album(al.id.clone()))),
-                    _ => (String::new(), None),
-                },
-            };
-            if !label.is_empty() {
-                let r = ui.interact(
-                    Rect::from_min_size(pos2(fx, cy - 10.0), vec2(from_w - 16.0, 20.0)),
-                    id.with("from"),
-                    Sense::click(),
-                );
-                let col = if r.hovered() { TEXT } else { DIM };
-                let g = line_galley(ui, &label, body(13.0), col, from_w - 16.0);
-                let gr = Rect::from_min_size(pos2(fx, cy - g.size().y / 2.0), g.size());
-                ui.painter().galley(gr.min, g, col);
-                if r.hovered() && route.is_some() {
-                    ui.painter().hline(gr.x_range(), gr.bottom(), Stroke::new(1.0, TEXT));
-                }
-                if let Some(rt) = route {
-                    if r.clicked() {
-                        self.acts.push(Act::Go(rt));
-                    }
-                    let _ = r.on_hover_cursor(CursorIcon::PointingHand);
-                }
-            }
+        let from = ctx.map(|k| (self.context_title(k), Route::from_key(k))).filter(|(s, _)| !s.is_empty());
+        let now = (self.cur_uri().as_deref() == Some(t.uri.as_str())).then_some(self.pb.playing);
+        let look = RowLook {
+            lead: time,
+            art: true,
+            side: from.or_else(|| album_of(t)),
+            liked: self.liked(t, ""),
+            now,
+            lit: (hover_ok(ui) && ui.rect_contains_pointer(rect)) || menu_open,
+            ..Default::default()
+        };
+        let hits = self.song_row(ui, rect, id, t, look);
+        if hits.play || resp.double_clicked() {
+            self.acts.push(if now.is_some() && hits.play {
+                Act::Cmd(Cmd::TogglePause)
+            } else {
+                Act::Play { key: "history".into(), tracks: tracks.to_vec(), index: i }
+            });
         }
+        egui::Popup::menu(&hits.more).id(menu).show(|ui| self.history_menu(ui, tracks, i, at));
+        resp.context_menu(|ui| self.history_menu(ui, tracks, i, at));
+    }
 
-        if hov {
-            let q = row_icon(ui, pos2(rect.right() - 22.0, cy), ic::ADD, id.with("q"), "Add to queue");
-            if q.clicked() {
-                self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
-            }
-            let p = row_icon(ui, pos2(rect.right() - 52.0, cy), ic::PLAY, id.with("p"), "Play");
-            if p.clicked() {
-                self.acts.push(Act::Play { key: "history".into(), tracks: tracks.to_vec(), index: i });
-            }
-        } else {
-            ui.painter().text(
-                pos2(rect.right() - 16.0, cy),
-                Align2::RIGHT_CENTER,
-                model::fmt_ms(t.duration_ms),
-                semi(12.5),
-                DIM,
-            );
-        }
-
-        if resp.double_clicked() {
+    fn history_menu(&mut self, ui: &mut Ui, tracks: &[Track], i: usize, at: u64) {
+        let t = &tracks[i];
+        if menu_item(ui, ic::PLAY, "Play").clicked() {
             self.acts.push(Act::Play { key: "history".into(), tracks: tracks.to_vec(), index: i });
+            ui.close();
         }
-        resp.context_menu(|ui| {
-            if menu_item(ui, ic::PLAY, "Play").clicked() {
-                self.acts.push(Act::Play { key: "history".into(), tracks: tracks.to_vec(), index: i });
-                ui.close();
-            }
-            if menu_item(ui, ic::QUEUE, "Play next").clicked() {
-                self.acts.push(Act::Cmd(Cmd::PlayNext(t.clone())));
-                ui.close();
-            }
-            if menu_item(ui, ic::ADD, "Add to queue").clicked() {
-                self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
-                ui.close();
-            }
-            self.go_menu_items(ui, t);
-            if menu_item(ui, ic::CLOSE, "Remove from history").clicked() {
-                self.history.retain(|p| p.at != at);
-                self.be.send(Cmd::ForgetPlay(at));
-                ui.close();
-            }
-        });
+        if menu_item(ui, ic::QUEUE, "Play next").clicked() {
+            self.acts.push(Act::Cmd(Cmd::PlayNext(t.clone())));
+            ui.close();
+        }
+        if menu_item(ui, ic::ADD, "Add to queue").clicked() {
+            self.acts.push(Act::Cmd(Cmd::Enqueue(t.clone())));
+            ui.close();
+        }
+        self.go_menu_items(ui, t);
+        self.like_menu_item(ui, t, "");
+        if menu_item(ui, ic::CLOSE, "Remove from history").clicked() {
+            self.history.retain(|p| p.at != at);
+            self.be.send(Cmd::ForgetPlay(at));
+            ui.close();
+        }
     }
 }
 
@@ -563,10 +359,10 @@ pub(crate) fn reorder(ui: &mut Ui, rows: &[Rect], started: Option<usize>, salt: 
     if to != from {
         let y = if slot == 0 { rows[0].top() } else { rows[slot - 1].bottom() };
         let x = rows[0].x_range();
-        ui.painter().hline(x.min + 6.0..=x.max - 6.0, y, Stroke::new(2.0, ACCENT_HOT));
-        ui.painter().circle_filled(pos2(x.min + 6.0, y), 4.0, ACCENT_HOT);
+        ui.painter().hline(x.min + 6.0..=x.max - 6.0, y, Stroke::new(2.0, TEXT));
+        ui.painter().circle_filled(pos2(x.min + 6.0, y), 4.0, TEXT);
     }
-    ui.painter().rect_stroke(rows[from], 6, Stroke::new(1.0, LINE_STRONG), egui::StrokeKind::Inside);
+    ui.painter().rect_stroke(rows[from], R_CTRL, Stroke::new(1.0, tone().faint), egui::StrokeKind::Inside);
     // Scroll while dragging near the top or bottom edge.
     if let Some(p) = pointer {
         let clip = ui.clip_rect();
@@ -584,10 +380,6 @@ pub(crate) fn reorder(ui: &mut Ui, rows: &[Rect], started: Option<usize>, salt: 
     }
     ui.ctx().request_repaint();
     None
-}
-
-fn plural(n: usize, w: &str) -> String {
-    format!("{n} {w}{}", if n == 1 { "" } else { "s" })
 }
 
 fn local_time(at: u64) -> Option<chrono::DateTime<chrono::Local>> {
