@@ -2,17 +2,17 @@
 import type { Entry } from '~~/server/api/changelog.get'
 
 const { data: entries } = await useFetch<Entry[]>('/api/changelog', { key: 'changelog' })
-useHead({ title: 'Changelog · Resona' })
+useHead({ title: 'Changelog, Resona' })
 </script>
 
 <template>
   <div class="wrap page">
     <h1>Changelog</h1>
-    <p class="dim intro">
-      What changed in each version. Resona tells you when a new one is out. Downloads for every
-      version are on <a href="https://github.com/n-xsi/resona/releases">GitHub</a>.
+    <p class="lede">
+      What changed in each version. Resona tells you when a new one is out. Downloads for every version are on
+      <a href="https://github.com/n-xsi/resona/releases">GitHub</a>.
     </p>
-    <article v-for="e in entries" :id="`v${e.version}`" :key="e.version" class="entry">
+    <article v-for="e in entries" :id="`v${e.version}`" :key="e.version">
       <h2>
         <a :href="`#v${e.version}`">{{ e.version }}</a>
       </h2>
@@ -22,74 +22,47 @@ useHead({ title: 'Changelog · Resona' })
 </template>
 
 <style scoped>
-.page {
-  padding-top: clamp(72px, 9vw, 120px);
-  max-width: 900px;
-}
-
-h1 {
-  font-size: clamp(48px, 7vw, 80px);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  margin: 0 0 20px;
-}
-
-.intro {
-  max-width: 52ch;
-  font-size: 19px;
-  margin-bottom: 56px;
-}
-
-.intro a {
-  color: var(--accent-hot);
-}
-
-.entry {
+/* The version stays beside its notes while they scroll by. */
+article {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 24px;
-  padding: 28px 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: 9rem minmax(0, 1fr);
+  margin-top: 4rem;
+  scroll-margin-top: 1rem;
 }
 
-.entry h2 {
-  font-size: 22px;
+h2 {
+  position: sticky;
+  top: 6.5rem;
+  align-self: start;
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 
-.entry h2 a {
+h2 a {
   text-decoration: none;
 }
 
-.entry h2 a:hover {
-  color: var(--accent-hot);
+h2 a:hover {
+  text-decoration: underline;
 }
 
 .notes {
+  max-width: 68ch;
   color: var(--dim);
 }
 
-.notes :deep(ul) {
-  margin: 0;
-  padding-left: 18px;
+.notes :deep(li + li) {
+  margin-top: 0.8rem;
 }
 
-.notes :deep(li) {
-  margin-bottom: 10px;
-}
-
-.notes :deep(li::marker) {
-  color: var(--dimmer);
-}
-
-.notes :deep(strong) {
-  color: var(--text);
-  font-weight: 600;
-}
-
-@media (max-width: 640px) {
-  .entry {
-    grid-template-columns: 1fr;
-    gap: 8px;
+@media (max-width: 760px) {
+  article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin-top: 3rem;
+  }
+  h2 {
+    position: static;
   }
 }
 </style>

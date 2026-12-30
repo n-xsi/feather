@@ -1,23 +1,75 @@
-/* Resona's palette, from the app (src/ui/theme.rs). Flat fills; depth only from real shadows. */
-:root {
-  --bg: #131317;
-  --sidebar: #18181d;
-  --panel: #1e1e24;
-  --raised: #26262d;
-  --hover: #2c2c34;
-  --line: #2b2b33;
-  --line-strong: #3d3d48;
-  --text: #f3f3f6;
-  --dim: #a3a3b0;
-  --dimmer: #74747f;
-  --accent: #5f6cf6;
-  --accent-hot: #7581ff;
+/* Resona's look on the web, after the app's (src/ui/theme.rs, src/ui/tint.rs): colour comes from
+   the cover in view, buttons are neutral, and nothing has a border or a glow. */
 
-  --r-panel: 12px;
-  --font: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+/* The tint. a and b are the cover's hue in OKLab, shorter the greyer the cover is; k is how
+   colourful it is, 0 to 1. useTint.ts sets them. They start as the first picture's. */
+@property --a {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.783;
+}
+@property --b {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.621;
+}
+@property --k {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+:root {
+  --a: 0.783;
+  --b: 0.621;
+  --k: 1;
+
+  /* The tones, for browsers without oklab(): the first picture's. */
+  --frame: #22110c;
+  --page: #271c19;
+  --hover: #312421;
+  --raised: #382b27;
+  --lifted: #453631;
+  --other: #80716c;
+  --faint: #988a86;
+  --dim: #b7a9a4;
+  --live: #fea387;
+  --groove: #dc8e76;
+
+  --text: #f3f3f6;
+  --ink: #161618;
+
+  /* Corners by role: pictures of the window and panels, buttons and fields, keys. */
+  --r-panel: 14px;
+  --r-ctrl: 10px;
+  --r-key: 6px;
+
+  --font: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
-  --wide: 1200px;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --wide: max(1320px, min(66vw, 1680px));
+  --gutter: clamp(20px, 4vw, 60px);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fade: 0.8s cubic-bezier(0.4, 0, 0.6, 1);
+
+  transition:
+    --a var(--fade),
+    --b var(--fade),
+    --k var(--fade);
+}
+
+@supports (color: oklab(0 0 0)) {
+  :root {
+    --frame: oklab(0.2 calc(var(--a) * 0.03) calc(var(--b) * 0.03));
+    --page: oklab(0.24 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --hover: oklab(0.275 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
+    --raised: oklab(0.302 calc(var(--a) * 0.021) calc(var(--b) * 0.021));
+    --lifted: oklab(0.347 calc(var(--a) * 0.023) calc(var(--b) * 0.023));
+    --other: oklab(0.56 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
+    --faint: oklab(0.645 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --dim: oklab(0.745 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --live: oklab(calc(0.93 - 0.13 * var(--k)) calc(var(--a) * 0.115) calc(var(--b) * 0.115));
+    --groove: color-mix(in srgb, var(--live), var(--page) 16%);
+  }
 }
 
 *,
@@ -27,26 +79,22 @@
 }
 
 html {
-  background: var(--bg);
+  background: var(--page);
   color: var(--text);
-  font-family: var(--font);
-  font-size: 17px;
-  line-height: 1.6;
+  font: 400 clamp(100%, 90% + 0.18vw, 118.75%) / 1.6 var(--font);
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 96px;
-  scrollbar-color: var(--line-strong) var(--bg);
-  caret-color: var(--accent-hot);
-  font-feature-settings: 'ss01' 0;
+  scroll-padding-top: 6.5rem;
+  scrollbar-color: var(--lifted) var(--page);
 }
 
 body {
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
-img {
+img,
+video {
   display: block;
   max-width: 100%;
   height: auto;
@@ -55,38 +103,47 @@ img {
 a {
   color: inherit;
   text-decoration-thickness: 1px;
+  text-decoration-color: var(--faint);
   text-underline-offset: 0.22em;
 }
 
+a:hover {
+  text-decoration-color: currentColor;
+}
+
 ::selection {
-  background: var(--accent);
-  color: #fff;
+  background: var(--live);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-hot);
+  outline: 2px solid var(--text);
   outline-offset: 3px;
-  border-radius: 6px;
+  border-radius: var(--r-key);
+}
+
+main:focus {
+  outline: none;
 }
 
 h1,
 h2,
 h3 {
-  font-weight: 700;
   margin: 0;
+  font-weight: 650;
   text-wrap: balance;
 }
 
 h2 {
-  font-size: clamp(34px, 4.2vw, 54px);
-  line-height: 1.04;
-  letter-spacing: -0.032em;
+  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.022em;
 }
 
 h3 {
-  font-size: 19px;
-  line-height: 1.3;
-  letter-spacing: -0.012em;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
 }
 
 p {
@@ -94,101 +151,24 @@ p {
   text-wrap: pretty;
 }
 
-.wrap {
-  width: 100%;
-  max-width: var(--wide);
-  margin: 0 auto;
-  padding: 0 32px;
+ul,
+ol,
+dl,
+dd,
+pre,
+figure {
+  margin: 0;
+  padding: 0;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
+ul,
+ol {
+  list-style: none;
 }
 
-.section {
-  padding-top: clamp(112px, 14vw, 176px);
-}
-
-.lede {
-  max-width: 52ch;
-  margin-top: 20px;
-  color: var(--dim);
-  font-size: 19px;
-  line-height: 1.55;
-}
-
-/* Pills, as in the app: filled accent for the main action, a ring for the rest. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 28px;
-  border-radius: 999px;
-  font: 600 16px var(--font);
-  letter-spacing: -0.005em;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  border: 0;
-  transition:
-    background-color 0.2s var(--ease-out),
-    box-shadow 0.2s var(--ease-out),
-    transform 0.2s var(--ease-out);
-}
-
-.pill:active {
-  transform: translateY(1px);
-}
-
-.pill-accent {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 8px 24px -10px rgba(95, 108, 246, 0.7);
-}
-
-.pill-accent:hover {
-  background: var(--accent-hot);
-}
-
-.pill-ghost {
-  background: transparent;
+strong {
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.pill-ghost:hover {
-  box-shadow: inset 0 0 0 1px var(--dim);
-}
-
-.pill-small {
-  height: 38px;
-  padding: 0 18px;
-  font-size: 14.5px;
-}
-
-.pill svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-}
-
-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--raised);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 0 #0b0b0e,
-    0 2px 0 var(--line);
-  font: 600 13px var(--font);
-  color: var(--text);
+  font-weight: 600;
 }
 
 code {
@@ -196,25 +176,90 @@ code {
   font-size: 0.88em;
 }
 
+.wrap {
+  width: min(100% - 2 * var(--gutter), var(--wide));
+  margin-inline: auto;
+}
+
+.section {
+  margin-top: clamp(5.5rem, 4rem + 5vw, 9.5rem);
+}
+
+/* The paragraph under a heading. */
+.lede {
+  max-width: 56ch;
+  margin-top: 1rem;
+  color: var(--dim);
+  font-size: 1.125rem;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Said by screen readers, not shown. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  height: 3rem;
+  padding: 0 1.3rem;
+  border-radius: var(--r-ctrl);
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.2s var(--ease),
+    scale 0.2s var(--ease);
+}
+
+.btn:hover {
+  background: var(--lifted);
+}
+
+.btn:active {
+  scale: 0.98;
+}
+
+.btn-main {
+  background: var(--text);
+  color: var(--ink);
+}
+
+.btn-main:hover {
+  background: #fff;
+}
+
+/* The Changelog and Arch pages. */
+.page {
+  padding-top: clamp(2rem, 4vw, 4.5rem);
+}
+
+.page h1 {
+  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  :root {
     transition: none !important;
     animation: none !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-@media (max-width: 640px) {
-  html {
-    font-size: 16px;
-  }
-  .wrap {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-  .lede {
-    font-size: 17px;
   }
 }

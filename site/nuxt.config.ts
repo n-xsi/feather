@@ -2,7 +2,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   devtools: { enabled: false },
-  css: ['@fontsource-variable/schibsted-grotesk/wght.css', '~/assets/main.css'],
+  css: ['@fontsource-variable/figtree/wght.css', '~/assets/main.css'],
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
@@ -10,15 +10,18 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'color-scheme', content: 'dark' },
-        { name: 'theme-color', content: '#131317' },
+        { name: 'theme-color', content: '#271c19' },
         {
           name: 'description',
           content:
             'Resona is a small, native Spotify client for Windows and Linux, with synced lyrics, local files, a real queue and listening history. Free and open source.',
         },
         { property: 'og:title', content: 'Resona' },
-        { property: 'og:description', content: 'A light, native Spotify client for Windows and Linux.' },
+        { property: 'og:description', content: 'A small, native Spotify client for Windows and Linux.' },
         { property: 'og:image', content: 'https://resona.nxsi.dev/og.png' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: 'Resona’s home page, tinted red by the cover that’s playing' },
         { property: 'og:url', content: 'https://resona.nxsi.dev/' },
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
