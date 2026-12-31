@@ -1,17 +1,17 @@
 <script setup lang="ts">
 // The app's home page, and covers to play: each gives the window, and this page, its colours.
 const songs: { tint: Tint; title: string; artist: string }[] = [
-  { tint: 'red', title: 'Paper Lanterns', artist: 'Kite Season' },
-  { tint: 'gold', title: 'Silent Engines', artist: 'Nova Lane' },
-  { tint: 'green', title: 'Weightless', artist: 'Iris Vale' },
-  { tint: 'blue', title: 'Velvet Static', artist: 'Static Gardens' },
-  { tint: 'grey', title: 'Afterglow Avenue', artist: 'Marlow Bay' },
+  { tint: 'grey', title: 'kiss me', artist: 'Ariana Grande' },
+  { tint: 'red', title: 'Illegal', artist: 'PinkPantheress' },
+  { tint: 'gold', title: 'Chicago', artist: 'Michael Jackson' },
+  { tint: 'green', title: 'Happiness', artist: 'Rex Orange County' },
+  { tint: 'blue', title: 'BIRDS OF A FEATHER', artist: 'Billie Eilish' },
 ]
 
 const root = ref<HTMLElement | null>(null)
-const picked = ref<Tint>('red')
+const picked = ref<Tint>('grey')
 // The picture follows once it has loaded. The others start loading when someone reaches for the covers.
-const shown = ref<Tint>('red')
+const shown = ref<Tint>('grey')
 const all = ref(false)
 useTint(root, () => shown.value)
 
@@ -25,20 +25,18 @@ watch(picked, async (tint) => {
 
 <template>
   <section ref="root" class="wrap">
-    <div class="pan">
-      <div class="shots">
-        <template v-for="s in songs" :key="s.tint">
-          <AppShot
-            v-if="all || s.tint === 'red'"
-            :name="`home-${s.tint}`"
-            :data-tint="s.tint"
-            :class="{ on: shown === s.tint }"
-            :first="s.tint === 'red'"
-            :alt="`Resona’s home page while ${s.title} plays: the library on the left, songs on repeat and recent albums in the middle, what plays next on the right and the player along the bottom.`"
-          />
-        </template>
-      </div>
-    </div>
+    <ShotStack class="window">
+      <template v-for="s in songs" :key="s.tint">
+        <AppShot
+          v-if="all || s.tint === 'grey'"
+          :name="`home-${s.tint}`"
+          :data-tint="s.tint"
+          :class="{ on: shown === s.tint }"
+          :first="s.tint === 'grey'"
+          :alt="`Feather’s home page while ${s.title} plays: the library on the left, songs on repeat and Spotify’s mixes in the middle, what plays next on the right and the player along the bottom.`"
+        />
+      </template>
+    </ShotStack>
 
     <div class="under">
       <div>
@@ -57,38 +55,18 @@ watch(picked, async (tint) => {
 </template>
 
 <style scoped>
-.shots {
-  display: grid;
-  aspect-ratio: 1440 / 900;
-  border-radius: var(--r-panel);
-  background: var(--frame);
-  overflow: hidden;
-}
-
-/* The next picture fades in over the last one, as long as the page's colours take. */
-.shots img {
-  grid-area: 1 / 1;
-  width: 100%;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0s 0.8s,
-    visibility 0s 0.8s;
-}
-
-.shots img.on {
-  z-index: 1;
-  opacity: 1;
-  visibility: visible;
-  transition: opacity var(--fade);
+/* As long as the page's colours take to change. */
+.window {
+  --time: 0.8s;
+  --curve: cubic-bezier(0.4, 0, 0.6, 1);
 }
 
 .under {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2rem 4rem;
-  margin-top: 2.25rem;
+  gap: 1.5rem 3rem;
+  margin-top: 1.6rem;
 }
 
 .under .lede {
@@ -98,7 +76,7 @@ watch(picked, async (tint) => {
 fieldset {
   display: flex;
   flex: none;
-  gap: 0.85rem;
+  gap: 0.7rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -118,8 +96,8 @@ input {
 }
 
 label img {
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 3.4rem;
+  height: 3.4rem;
   border-radius: 8px;
   outline: 2px solid transparent;
   outline-offset: 3px;
@@ -144,30 +122,14 @@ input:focus-visible + img {
   outline-width: 4px;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 860px) {
   .under {
     flex-direction: column;
     align-items: flex-start;
   }
 }
 
-/* On a phone the window is wider than the screen, to be readable: it slides sideways. */
 @media (max-width: 640px) {
-  .pan {
-    margin-inline: calc(-1 * var(--gutter));
-    padding-inline: var(--gutter);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .shots {
-    width: 760px;
-  }
-  .under {
-    margin-top: 1.5rem;
-  }
-  fieldset {
-    gap: 0.7rem;
-  }
   label img {
     width: 3.5rem;
     height: 3.5rem;

@@ -1,0 +1,73 @@
+/* Feather's look on the web, after the app's (src/ui/theme, src/ui/tint.rs): black, white and grey
+   until a cover brings its colour. Buttons are neutral, and nothing has a border or a glow. */
+
+/* The tint. a and b are the cover's hue in OKLab, shorter the greyer the cover is; k is how
+   colourful it is, 0 to 1. useTint.ts sets them. */
+@property --a {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --b {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --k {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --a: 0;
+  --b: 0;
+  --k: 0;
+
+  /* The tones without a tint, which is all that browsers without oklab() get. */
+  --frame: #161616;
+  --page: #1f1f1f;
+  --hover: #282828;
+  --raised: #2e2e2e;
+  --lifted: #3a3a3a;
+  --other: #747474;
+  --faint: #8d8d8d;
+  --dim: #acacac;
+  --live: #e8e8e8;
+
+  --text: #f3f3f6;
+  --ink: #161618;
+
+  /* Corners by role: pictures of the window and panels, buttons and fields, keys. */
+  --r-panel: 14px;
+  --r-ctrl: 10px;
+  --r-key: 6px;
+
+  --font: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  /* Pictures of the window are as wide as the page and 5/8 as high: this leaves room around them. */
+  --wide: clamp(960px, 120svh, 1120px);
+  --gutter: clamp(20px, 4vw, 60px);
+  --column-gap: clamp(2.5rem, 6vw, 5.5rem);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fade: 0.8s cubic-bezier(0.4, 0, 0.6, 1);
+
+  transition:
+    --a var(--fade),
+    --b var(--fade),
+    --k var(--fade);
+}
+
+@supports (color: oklab(0 0 0)) {
+  :root {
+    --frame: oklab(0.2 calc(var(--a) * 0.03) calc(var(--b) * 0.03));
+    --page: oklab(0.24 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --hover: oklab(0.275 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
+    --raised: oklab(0.302 calc(var(--a) * 0.021) calc(var(--b) * 0.021));
+    --lifted: oklab(0.347 calc(var(--a) * 0.023) calc(var(--b) * 0.023));
+    --other: oklab(0.56 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
+    --faint: oklab(0.645 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --dim: oklab(0.745 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
+    --live: oklab(calc(0.93 - 0.13 * var(--k)) calc(var(--a) * 0.115) calc(var(--b) * 0.115));
+  }
+}

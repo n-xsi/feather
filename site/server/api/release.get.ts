@@ -12,15 +12,14 @@ export interface Release {
 }
 
 export default defineEventHandler(async (): Promise<Release> => {
-  const page = `https://github.com/${REPO}/releases/latest`
+  const page = `${REPO_URL}/releases/latest`
   try {
-    const r: any = await $fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'resona-site' },
-    })
+    const r = await release('latest')
     const asset = (end: string) => r.assets?.find((a: any) => a.name.endsWith(end))
     const setup = asset('-setup.exe')
-    const zip = asset('-windows-x64.zip')
-    const linux = asset('-linux-x86_64.zip')
+    // The second names are what releases before 0.6.0 have. Later ones have both: old copies update from those.
+    const zip = asset('-windows.zip') ?? asset('-windows-x64.zip')
+    const linux = asset('-linux.zip') ?? asset('-linux-x86_64.zip')
     return {
       version: String(r.tag_name).replace(/^v/, ''),
       date: r.published_at,

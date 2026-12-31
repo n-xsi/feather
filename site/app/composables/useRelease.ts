@@ -13,8 +13,7 @@ export function useDownload(rel: Ref<Release | undefined>) {
   })
   return computed(() => ({
     label: linux.value ? 'Download for Linux' : 'Download for Windows',
-    url:
-      (linux.value ? rel.value?.linuxUrl : rel.value?.setupUrl) ?? 'https://github.com/n-xsi/resona/releases/latest',
+    url: (linux.value ? rel.value?.linuxUrl : rel.value?.setupUrl) ?? `${REPO_URL}/releases/latest`,
   }))
 }
 

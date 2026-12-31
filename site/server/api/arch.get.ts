@@ -1,4 +1,4 @@
-// The files in Resona's pacman repository (the "arch" release), looked up when the site is built.
+// The files in Feather's pacman repository (the "arch" release), looked up when the site is built.
 
 export interface RepoFile {
   name: string
@@ -8,10 +8,10 @@ export interface RepoFile {
 
 export default defineEventHandler(async (): Promise<RepoFile[]> => {
   try {
-    const r: any = await $fetch(`https://api.github.com/repos/${REPO}/releases/tags/arch`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'resona-site' },
-    })
+    const r = await release('tags/arch')
     return (r.assets ?? [])
+      // The same index under its old name, for whoever added the repository before 0.6.0.
+      .filter((a: any) => !a.name.startsWith('resona.'))
       .map((a: any) => ({ name: a.name, size: a.size, updated: a.updated_at }))
       .sort((a: RepoFile, b: RepoFile) => a.name.localeCompare(b.name))
   } catch {

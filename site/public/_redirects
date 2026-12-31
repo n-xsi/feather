@@ -1,5 +1,6 @@
-# Resona's pacman repository: Server = https://resona.nxsi.dev/arch/$arch
+# Feather's pacman repository: Server = https://feather.nxsi.dev/arch/$arch
+# (or resona.nxsi.dev, the site's address before 0.6.0, for whoever added it then).
 # The files live on the "arch" GitHub release; pacman follows the redirect.
 /arch/x86_64/    /arch    302
 /arch/x86_64     /arch    302
-/arch/x86_64/*   https://github.com/n-xsi/resona/releases/download/arch/:splat    302
+/arch/x86_64/*   https://github.com/n-xsi/feather/releases/download/arch/:splat    302

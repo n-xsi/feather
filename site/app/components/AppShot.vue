@@ -5,9 +5,9 @@ defineProps<{ name: string; alt: string; first?: boolean }>()
 
 <template>
   <img
-    :src="`/shots/${name}-1320.webp`"
-    :srcset="`/shots/${name}-1320.webp 1320w, /shots/${name}-2160.webp 2160w`"
-    sizes="(min-width: 2000px) 66vw, (min-width: 1435px) 1320px, (min-width: 641px) 92vw, 760px"
+    :src="`/shots/${name}-1120.webp`"
+    :srcset="`/shots/${name}-1120.webp 1120w, /shots/${name}-2160.webp 2160w`"
+    sizes="(min-width: 1220px) 1120px, (min-width: 641px) 92vw, 640px"
     width="2160"
     height="1350"
     :alt="alt"

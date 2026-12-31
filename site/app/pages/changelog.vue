@@ -2,15 +2,15 @@
 import type { Entry } from '~~/server/api/changelog.get'
 
 const { data: entries } = await useFetch<Entry[]>('/api/changelog', { key: 'changelog' })
-useHead({ title: 'Changelog, Resona' })
+useHead({ title: 'Changelog, Feather' })
 </script>
 
 <template>
   <div class="wrap page">
     <h1>Changelog</h1>
     <p class="lede">
-      What changed in each version. Resona tells you when a new one is out. Downloads for every version are on
-      <a href="https://github.com/n-xsi/resona/releases">GitHub</a>.
+      What changed in each version. Feather tells you when a new one is out. Downloads for every version are on
+      <a :href="`${REPO_URL}/releases`">GitHub</a>.
     </p>
     <article v-for="e in entries" :id="`v${e.version}`" :key="e.version">
       <h2>
@@ -26,16 +26,16 @@ useHead({ title: 'Changelog, Resona' })
 article {
   display: grid;
   grid-template-columns: 9rem minmax(0, 1fr);
-  margin-top: 4rem;
+  margin-top: 3rem;
   scroll-margin-top: 1rem;
 }
 
 h2 {
   position: sticky;
-  top: 6.5rem;
+  top: 5.5rem;
   align-self: start;
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-size: 1.25rem;
+  line-height: 1.3;
 }
 
 h2 a {
@@ -52,14 +52,14 @@ h2 a:hover {
 }
 
 .notes :deep(li + li) {
-  margin-top: 0.8rem;
+  margin-top: 0.6rem;
 }
 
 @media (max-width: 760px) {
   article {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
-    margin-top: 3rem;
+    margin-top: 2.5rem;
   }
   h2 {
     position: static;

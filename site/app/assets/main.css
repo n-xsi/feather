@@ -1,76 +1,4 @@
-/* Resona's look on the web, after the app's (src/ui/theme.rs, src/ui/tint.rs): colour comes from
-   the cover in view, buttons are neutral, and nothing has a border or a glow. */
-
-/* The tint. a and b are the cover's hue in OKLab, shorter the greyer the cover is; k is how
-   colourful it is, 0 to 1. useTint.ts sets them. They start as the first picture's. */
-@property --a {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0.783;
-}
-@property --b {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 0.621;
-}
-@property --k {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 1;
-}
-
-:root {
-  --a: 0.783;
-  --b: 0.621;
-  --k: 1;
-
-  /* The tones, for browsers without oklab(): the first picture's. */
-  --frame: #22110c;
-  --page: #271c19;
-  --hover: #312421;
-  --raised: #382b27;
-  --lifted: #453631;
-  --other: #80716c;
-  --faint: #988a86;
-  --dim: #b7a9a4;
-  --live: #fea387;
-  --groove: #dc8e76;
-
-  --text: #f3f3f6;
-  --ink: #161618;
-
-  /* Corners by role: pictures of the window and panels, buttons and fields, keys. */
-  --r-panel: 14px;
-  --r-ctrl: 10px;
-  --r-key: 6px;
-
-  --font: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
-  --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
-  --wide: max(1320px, min(66vw, 1680px));
-  --gutter: clamp(20px, 4vw, 60px);
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --fade: 0.8s cubic-bezier(0.4, 0, 0.6, 1);
-
-  transition:
-    --a var(--fade),
-    --b var(--fade),
-    --k var(--fade);
-}
-
-@supports (color: oklab(0 0 0)) {
-  :root {
-    --frame: oklab(0.2 calc(var(--a) * 0.03) calc(var(--b) * 0.03));
-    --page: oklab(0.24 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --hover: oklab(0.275 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
-    --raised: oklab(0.302 calc(var(--a) * 0.021) calc(var(--b) * 0.021));
-    --lifted: oklab(0.347 calc(var(--a) * 0.023) calc(var(--b) * 0.023));
-    --other: oklab(0.56 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
-    --faint: oklab(0.645 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --dim: oklab(0.745 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --live: oklab(calc(0.93 - 0.13 * var(--k)) calc(var(--a) * 0.115) calc(var(--b) * 0.115));
-    --groove: color-mix(in srgb, var(--live), var(--page) 16%);
-  }
-}
+/* What every page shares: plain elements first, then the classes. The colours and sizes are in theme.css. */
 
 *,
 *::before,
@@ -81,9 +9,9 @@
 html {
   background: var(--page);
   color: var(--text);
-  font: 400 clamp(100%, 90% + 0.18vw, 118.75%) / 1.6 var(--font);
+  font: 400 93.75% / 1.6 var(--font);
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 6.5rem;
+  scroll-padding-top: 5.5rem;
   scrollbar-color: var(--lifted) var(--page);
 }
 
@@ -111,6 +39,10 @@ a:hover {
   text-decoration-color: currentColor;
 }
 
+button {
+  font: inherit;
+}
+
 ::selection {
   background: var(--live);
   color: var(--ink);
@@ -135,19 +67,23 @@ h3 {
 }
 
 h2 {
-  font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -0.022em;
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.018em;
 }
 
 h3 {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   line-height: 1.35;
   letter-spacing: -0.008em;
 }
 
 p {
   margin: 0;
+}
+
+p,
+dd {
   text-wrap: pretty;
 }
 
@@ -182,15 +118,15 @@ code {
 }
 
 .section {
-  margin-top: clamp(5.5rem, 4rem + 5vw, 9.5rem);
+  margin-top: clamp(4.5rem, 3.5rem + 3vw, 6.5rem);
 }
 
 /* The paragraph under a heading. */
 .lede {
-  max-width: 56ch;
-  margin-top: 1rem;
+  max-width: 60ch;
+  margin-top: 0.6rem;
   color: var(--dim);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 .num {
@@ -212,12 +148,14 @@ code {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  height: 3rem;
-  padding: 0 1.3rem;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
   border-radius: var(--r-ctrl);
   background: var(--raised);
   color: var(--text);
+  font-size: 0.94rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -243,15 +181,54 @@ code {
   background: #fff;
 }
 
+/* Titles, each with a text. */
+.terms dt {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
+}
+
+.terms dd {
+  color: var(--dim);
+}
+
+/* Numbered steps, each with a heading of its own. */
+.steps {
+  display: grid;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding-left: 2.25rem;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  color: var(--faint);
+  font-weight: 650;
+}
+
 /* The Changelog and Arch pages. */
 .page {
-  padding-top: clamp(2rem, 4vw, 4.5rem);
+  padding-top: clamp(1.5rem, 3vw, 3rem);
 }
 
 .page h1 {
-  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem);
-  line-height: 1.08;
-  letter-spacing: -0.028em;
+  font-size: clamp(1.875rem, 1.5rem + 1.2vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+/* A phone is held closer, but its text still needs to be this large. */
+@media (max-width: 640px) {
+  html {
+    font-size: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
