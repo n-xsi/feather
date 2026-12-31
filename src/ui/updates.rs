@@ -1,62 +1,81 @@
-//! Updates in the interface: the periodic check, the settings rows and the top-bar button.
+//! Updates in the interface: looking for them, the button in the page's top row and the settings.
 
-use crate::config::UpdateMode;
-use crate::ui::*;
-use crate::update::{self, State};
+use crate::{
+    config::UpdateMode,
+    ui::{
+        open::open_link,
+        prelude::*,
+        settings::{SettingsTab, setting_row},
+    },
+    update::{self, State, Updater},
+};
 
 /// How often a running Resona looks for a new version.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
+pub struct Updates {
+    pub updater: Updater,
+    /// When to look for a new version next (unless updates are off).
+    next_check: Instant,
+}
+
+impl Updates {
+    pub fn new(ctx: egui::Context) -> Self {
+        // Starting comes first.
+        Updates { updater: Updater::new(ctx), next_check: Instant::now() + Duration::from_secs(8) }
+    }
+}
+
 impl App {
     /// Check for a new version a few seconds after start, then every few hours.
-    pub(crate) fn auto_update(&mut self, ctx: &egui::Context) {
+    pub fn auto_update(&mut self, ctx: &egui::Context) {
         let mode = self.settings.updates;
         if mode == UpdateMode::Off {
             return;
         }
         let now = Instant::now();
-        if now >= self.next_update_check {
-            self.next_update_check = now + CHECK_EVERY;
-            self.updater.check(mode == UpdateMode::Auto);
+        if now >= self.updates.next_check {
+            self.updates.next_check = now + CHECK_EVERY;
+            self.updates.updater.check(mode == UpdateMode::Auto);
         }
-        ctx.request_repaint_after(self.next_update_check.saturating_duration_since(now));
+        ctx.request_repaint_after(self.updates.next_check.saturating_duration_since(now));
     }
 
     /// Start the new version and close this one.
-    pub(crate) fn restart_to_update(&mut self, ctx: &egui::Context) {
+    fn restart_to_update(&mut self, ctx: &egui::Context) {
         match update::restart() {
             Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            Err(e) => self.toasts.push((format!("Couldn't restart Resona: {e}"), Instant::now())),
+            Err(e) => self.toast(format!("Couldn't restart Resona: {e}")),
         }
     }
 
     /// A button in the page's top row once there's something to do about an update. It ends at
     /// `right`, and says all of it if there's `room`; returns where the row's next thing ends.
-    pub(crate) fn update_badge(&mut self, ui: &mut Ui, right: Pos2, room: bool) -> f32 {
+    pub fn update_badge(&mut self, ui: &mut Ui, right: Pos2, room: bool) -> f32 {
         let restart = if room { "Restart to update" } else { "Restart" };
-        let (label, tip) = match self.updater.state() {
+        let (label, tip) = match self.updates.updater.state() {
             State::Ready(_) => (restart, "A new version is installed. Restart Resona to use it."),
             State::Available(_) => ("Update", "A new version of Resona is out."),
             _ => return right.x,
         };
-        let w = button_w(ui, Mark::None, label);
+        let w = button_w(ui, Lead::Nothing, label);
         let r = Rect::from_min_size(pos2(right.x - w, right.y - 18.0), vec2(w, 36.0));
-        let resp = button(ui, r, Mark::None, label, Look::Soft, Id::unique("update-badge"));
+        let resp = button(ui, r, Lead::Nothing, label, Look::Soft, Id::unique("update-badge"));
         if resp.on_hover_text(tip).clicked() {
-            if matches!(self.updater.state(), State::Ready(_)) {
+            if matches!(self.updates.updater.state(), State::Ready(_)) {
                 let ctx = ui.ctx().clone();
                 self.restart_to_update(&ctx);
             } else {
-                self.settings_tab = SettingsTab::Updates;
-                self.acts.push(Act::Go(Route::Settings));
+                self.settings_page.tab = SettingsTab::Updates;
+                self.open(Route::Settings);
             }
         }
         r.left() - 6.0
     }
 
     /// The "Updates" rows on the settings page. Changes to the mode go into `s`.
-    pub(crate) fn update_settings(&mut self, ui: &mut Ui, s: &mut config::Settings) {
-        let state = self.updater.state();
+    pub fn update_settings(&mut self, ui: &mut Ui, s: &mut Settings) {
+        let state = self.updates.updater.state();
         let desc = match &state {
             State::Disabled(why) => (*why).to_owned(),
             State::Idle => "New versions come from Resona's releases on GitHub.".into(),
@@ -80,16 +99,16 @@ impl App {
             }
             State::Available(r) => {
                 if btn(ui, &format!("Install {}", r.version), Look::Main, true).clicked() {
-                    self.updater.install();
+                    self.updates.updater.install();
                 }
                 if btn(ui, "What's new", Look::Soft, true).clicked() {
-                    ui.ctx().open_url(egui::OpenUrl::new_tab(&r.url));
+                    open_link(ui, &r.url);
                 }
             }
             _ => {
                 if btn(ui, "Check now", Look::Soft, !state.busy()).clicked() {
-                    self.updater.check(false);
-                    self.next_update_check = Instant::now() + CHECK_EVERY;
+                    self.updates.updater.check(false);
+                    self.updates.next_check = Instant::now() + CHECK_EVERY;
                 }
             }
         });

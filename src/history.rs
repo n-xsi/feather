@@ -54,7 +54,7 @@ pub fn merge(list: &mut Vec<Played>, more: Vec<Played>) -> bool {
         }
     }
     if added {
-        list.sort_by(|a, b| b.at.cmp(&a.at));
+        list.sort_by_key(|p| std::cmp::Reverse(p.at));
         list.truncate(MAX);
     }
     added

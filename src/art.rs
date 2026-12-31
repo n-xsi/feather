@@ -10,202 +10,204 @@
 
 use crate::config::{hash_name, image_dir, trim_dir};
 use eframe::egui::{
-    self, ColorImage, SizeHint,
+    self, ColorImage, Context, SizeHint,
     load::{ImageLoadResult, ImageLoader, ImagePoll, LoadError},
-    mutex::Mutex,
 };
-use std::{collections::HashMap, sync::Arc, task::Poll};
+use std::{
+    collections::HashMap,
+    fs,
+    sync::{Arc, Condvar, LazyLock, Mutex},
+    task::Poll,
+    thread,
+    time::{Duration, Instant},
+};
 
-type Entry = Poll<Result<Arc<ColorImage>, String>>;
+/// How many covers load at the same time.
+const WORKERS: usize = 4;
+/// Most space for covers on the disk, in bytes.
+const DISK_SPACE: u64 = 400 * 1024 * 1024;
 
 /// When each art URI was last drawn.
-fn last_used() -> &'static std::sync::Mutex<HashMap<String, std::time::Instant>> {
-    static USED: std::sync::OnceLock<std::sync::Mutex<HashMap<String, std::time::Instant>>> =
-        std::sync::OnceLock::new();
-    USED.get_or_init(Default::default)
-}
+static LAST_USED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
 
-/// Note that `uri` is on screen (or about to be).
-pub fn touch(uri: &str) {
-    let now = std::time::Instant::now();
-    let mut m = last_used().lock().unwrap();
-    match m.get_mut(uri) {
-        Some(t) => *t = now,
-        None => {
-            m.insert(uri.to_owned(), now);
-        }
-    }
-}
-
-/// Free the textures of art not drawn in the last `max_age` (their GPU memory, and egui's
-/// bookkeeping). Cheap; call it every few seconds.
-pub fn evict_unused(ctx: &egui::Context, max_age: std::time::Duration) {
-    let now = std::time::Instant::now();
-    let old: Vec<String> = {
-        let mut m = last_used().lock().unwrap();
-        let old: Vec<String> =
-            m.iter().filter(|(_, t)| now.duration_since(**t) > max_age).map(|(u, _)| u.clone()).collect();
-        for u in &old {
-            m.remove(u);
-        }
-        old
-    };
-    for u in &old {
-        ctx.forget_image(u);
-    }
-    if !old.is_empty() {
-        log::debug!("art: freed {} covers", old.len());
-    }
-}
-
-struct Jobs {
-    queue: std::sync::Mutex<Vec<String>>,
-    ready: std::sync::Condvar,
-}
-
-pub struct ArtLoader {
-    cache: Arc<Mutex<HashMap<String, Entry>>>,
-    jobs: Arc<Jobs>,
-}
-
-/// URI for drawing `url` at `points` wide: the pixel size is rounded up to a few buckets so
-/// the same cover isn't decoded at many sizes.
+/// URI for drawing `url` at `px` wide: the size is rounded up to a few buckets so the same cover
+/// isn't decoded at many sizes.
 pub fn art_uri(url: &str, px: f32) -> String {
     let sizes = [48u32, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536];
     let px = sizes.into_iter().find(|b| *b as f32 >= px).unwrap_or(2048);
     format!("{url}#resona={px}")
 }
 
-impl ArtLoader {
-    pub const ID: &'static str = egui::generate_loader_id!(ArtLoader);
-    const WORKERS: usize = 4;
+/// Note that `uri` is on screen (or about to be).
+pub fn touch(uri: &str) {
+    let now = Instant::now();
+    let mut used = LAST_USED.lock().unwrap();
+    match used.get_mut(uri) {
+        Some(t) => *t = now,
+        None => {
+            used.insert(uri.to_owned(), now);
+        }
+    }
+}
 
-    pub fn install(ctx: &egui::Context) {
-        let _ = std::fs::create_dir_all(image_dir());
-        // Keep cover art under 400 MB; runs off the UI thread.
-        std::thread::spawn(|| trim_dir(&image_dir(), 400 * 1024 * 1024));
-        let loader = ArtLoader {
-            cache: Default::default(),
-            jobs: Arc::new(Jobs { queue: std::sync::Mutex::new(Vec::new()), ready: std::sync::Condvar::new() }),
-        };
-        for _ in 0..Self::WORKERS {
-            let jobs = loader.jobs.clone();
-            let cache = loader.cache.clone();
-            let ctx = ctx.clone();
-            std::thread::spawn(move || {
-                loop {
-                    let uri = {
-                        let mut q = jobs.queue.lock().unwrap();
-                        loop {
-                            if let Some(u) = q.pop() {
-                                break u;
-                            }
-                            q = jobs.ready.wait(q).unwrap();
-                        }
-                    };
-                    let result = load_art(&uri);
-                    if let Some(e) = cache.lock().get_mut(&uri) {
-                        *e = Poll::Ready(result);
-                    }
-                    ctx.request_repaint();
-                }
-            });
+/// Free the textures of art not drawn in the last `max_age` (their GPU memory, and egui's
+/// bookkeeping). Cheap; call it every few seconds.
+pub fn evict_unused(ctx: &Context, max_age: Duration) {
+    let now = Instant::now();
+    let old: Vec<String> = {
+        let mut used = LAST_USED.lock().unwrap();
+        used.extract_if(|_, t| now.duration_since(*t) > max_age).map(|(uri, _)| uri).collect()
+    };
+    for uri in &old {
+        ctx.forget_image(uri);
+    }
+    if !old.is_empty() {
+        log::debug!("art: freed {} covers", old.len());
+    }
+}
+
+/// A cover that's loading, or what came of it.
+type Entry = Poll<Result<Arc<ColorImage>, String>>;
+type Covers = Arc<Mutex<HashMap<String, Entry>>>;
+
+/// URIs to load, the newest last.
+#[derive(Default)]
+struct Jobs {
+    queue: Mutex<Vec<String>>,
+    added: Condvar,
+}
+
+impl Jobs {
+    fn add(&self, uri: &str) {
+        self.queue.lock().unwrap().push(uri.to_owned());
+        self.added.notify_one();
+    }
+
+    /// The next one to load, once there is one.
+    fn take(&self) -> String {
+        let mut queue = self.queue.lock().unwrap();
+        loop {
+            match queue.pop() {
+                Some(uri) => return uri,
+                None => queue = self.added.wait(queue).unwrap(),
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct ArtLoader {
+    covers: Covers,
+    jobs: Arc<Jobs>,
+}
+
+impl ArtLoader {
+    pub fn install(ctx: &Context) {
+        let _ = fs::create_dir_all(image_dir());
+        thread::spawn(|| trim_dir(&image_dir(), DISK_SPACE));
+        let loader = ArtLoader::default();
+        for _ in 0..WORKERS {
+            let (covers, jobs, ctx) = (loader.covers.clone(), loader.jobs.clone(), ctx.clone());
+            thread::spawn(move || work(&covers, &jobs, &ctx));
         }
         ctx.add_image_loader(Arc::new(loader));
     }
 }
 
-fn original_bytes(url: &str) -> Result<Vec<u8>, String> {
-    if let Some(path) = url.strip_prefix("file://") {
-        return std::fs::read(path).map_err(|e| e.to_string());
-    }
-    let path = image_dir().join(hash_name(url));
-    if let Ok(bytes) = std::fs::read(&path) {
-        return Ok(bytes);
-    }
-    match ehttp::fetch_blocking(&ehttp::Request::get(url)) {
-        Ok(r) if r.ok => {
-            let _ = std::fs::write(&path, &r.bytes);
-            Ok(r.bytes)
+/// Loads one cover after the other.
+fn work(covers: &Covers, jobs: &Jobs, ctx: &Context) {
+    loop {
+        let uri = jobs.take();
+        let result = load_art(&uri);
+        if let Some(entry) = covers.lock().unwrap().get_mut(&uri) {
+            *entry = Poll::Ready(result);
         }
-        Ok(r) => Err(format!("{} {}", r.status, r.status_text)),
-        Err(e) => Err(e),
+        ctx.request_repaint();
     }
 }
 
 fn load_art(uri: &str) -> Result<Arc<ColorImage>, String> {
     let (url, px) = match uri.rsplit_once("#resona=") {
-        Some((u, n)) => (u, n.parse::<u32>().ok()),
+        Some((url, px)) => (url, px.parse::<u32>().ok()),
         None => (uri, None),
     };
-    let bytes = original_bytes(url)?;
-    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
-    let img = match px {
-        Some(px) if img.width().max(img.height()) > px + px / 8 => {
-            let (w, h) = (img.width() as f32, img.height() as f32);
-            let s = px as f32 / w.max(h);
-            img.resize_exact(
-                ((w * s).round() as u32).max(1),
-                ((h * s).round() as u32).max(1),
-                image::imageops::FilterType::CatmullRom,
-            )
-        }
-        _ => img,
-    };
+    let mut img = image::load_from_memory(&original(url)?).map_err(|e| e.to_string())?;
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    if let Some(px) = px
+        && img.width().max(img.height()) > px + px / 8
+    {
+        let scale = px as f32 / w.max(h);
+        let scaled = |side: f32| ((side * scale).round() as u32).max(1);
+        img = img.resize_exact(scaled(w), scaled(h), image::imageops::FilterType::CatmullRom);
+    }
     let rgba = img.to_rgba8();
     let size = [rgba.width() as usize, rgba.height() as usize];
     Ok(Arc::new(ColorImage::from_rgba_unmultiplied(size, rgba.as_raw())))
 }
 
+/// The picture as it is at `url`: a file, or from the disk cache, or downloaded into that.
+fn original(url: &str) -> Result<Vec<u8>, String> {
+    if let Some(path) = url.strip_prefix("file://") {
+        return fs::read(path).map_err(|e| e.to_string());
+    }
+    let path = image_dir().join(hash_name(url));
+    if let Ok(bytes) = fs::read(&path) {
+        return Ok(bytes);
+    }
+    let r = ehttp::fetch_blocking(&ehttp::Request::get(url))?;
+    if !r.ok {
+        return Err(format!("{} {}", r.status, r.status_text));
+    }
+    let _ = fs::write(&path, &r.bytes);
+    Ok(r.bytes)
+}
+
 impl ImageLoader for ArtLoader {
     fn id(&self) -> &str {
-        Self::ID
+        egui::generate_loader_id!(ArtLoader)
     }
 
-    fn load(&self, _ctx: &egui::Context, uri: &str, _: SizeHint) -> ImageLoadResult {
-        if !(uri.starts_with("https://") || uri.starts_with("http://") || uri.starts_with("file://")) {
+    fn load(&self, _: &Context, uri: &str, _: SizeHint) -> ImageLoadResult {
+        if !["https://", "http://", "file://"].iter().any(|start| uri.starts_with(start)) {
             return Err(LoadError::NotSupported);
         }
-        let mut cache = self.cache.lock();
-        if let Some(entry) = cache.get(uri) {
-            return match entry {
-                // Handed over once: egui turns it into a texture (or the caller keeps what it
-                // needs), so the pixels aren't kept here too. Asked again, it's decoded again.
-                Poll::Ready(Ok(_)) => match cache.remove(uri) {
-                    Some(Poll::Ready(Ok(image))) => Ok(ImagePoll::Ready { image }),
-                    _ => Ok(ImagePoll::Pending { size: None }),
-                },
-                Poll::Ready(Err(e)) => Err(LoadError::Loading(e.clone())),
-                Poll::Pending => Ok(ImagePoll::Pending { size: None }),
-            };
+        let mut covers = self.covers.lock().unwrap();
+        match covers.get(uri) {
+            // Handed over once: egui turns it into a texture (or the caller keeps what it needs), so
+            // the pixels aren't kept here too. Asked again, it's decoded again.
+            Some(Poll::Ready(Ok(image))) => {
+                let image = image.clone();
+                covers.remove(uri);
+                return Ok(ImagePoll::Ready { image });
+            }
+            Some(Poll::Ready(Err(e))) => return Err(LoadError::Loading(e.clone())),
+            Some(Poll::Pending) => {}
+            None => {
+                covers.insert(uri.to_owned(), Poll::Pending);
+                self.jobs.add(uri);
+            }
         }
-        cache.insert(uri.to_owned(), Poll::Pending);
-        drop(cache);
-        self.jobs.queue.lock().unwrap().push(uri.to_owned());
-        self.jobs.ready.notify_one();
         Ok(ImagePoll::Pending { size: None })
     }
 
     fn forget(&self, uri: &str) {
-        self.cache.lock().remove(uri);
+        self.covers.lock().unwrap().remove(uri);
     }
 
     fn forget_all(&self) {
-        self.cache.lock().clear();
+        self.covers.lock().unwrap().clear();
     }
 
     fn byte_size(&self) -> usize {
-        self.cache
-            .lock()
-            .values()
-            .map(|e| match e {
-                Poll::Ready(Ok(i)) => i.pixels().len() * 4,
-                _ => 0,
-            })
-            .sum()
+        let covers = self.covers.lock().unwrap();
+        let sizes = covers.values().map(|entry| match entry {
+            Poll::Ready(Ok(image)) => image.pixels().len() * 4,
+            _ => 0,
+        });
+        sizes.sum()
     }
 
     fn has_pending(&self) -> bool {
-        self.cache.lock().values().any(|e| e.is_pending())
+        self.covers.lock().unwrap().values().any(|entry| entry.is_pending())
     }
 }

@@ -3,10 +3,10 @@
 
 /// One message's bytes.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct Msg<'a>(pub(crate) &'a [u8]);
+pub struct Msg<'a>(pub &'a [u8]);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Val<'a> {
+pub enum Val<'a> {
     Int(u64),
     Bytes(&'a [u8]),
     /// A fixed-width number; nothing Resona reads uses them.
@@ -32,7 +32,7 @@ fn take<'a>(b: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
     Some(head)
 }
 
-pub(crate) struct Fields<'a>(&'a [u8]);
+pub struct Fields<'a>(&'a [u8]);
 
 impl<'a> Iterator for Fields<'a> {
     type Item = (u32, Val<'a>);
@@ -63,35 +63,35 @@ impl<'a> Iterator for Fields<'a> {
 }
 
 impl<'a> Msg<'a> {
-    pub(crate) fn fields(self) -> Fields<'a> {
+    pub fn fields(self) -> Fields<'a> {
         Fields(self.0)
     }
 
-    pub(crate) fn all_bytes(self, n: u32) -> impl Iterator<Item = &'a [u8]> {
+    pub fn all_bytes(self, n: u32) -> impl Iterator<Item = &'a [u8]> {
         self.fields().filter_map(move |(k, v)| match v {
             Val::Bytes(b) if k == n => Some(b),
             _ => None,
         })
     }
 
-    pub(crate) fn bytes(self, n: u32) -> Option<&'a [u8]> {
+    pub fn bytes(self, n: u32) -> Option<&'a [u8]> {
         self.all_bytes(n).last()
     }
 
-    pub(crate) fn msgs(self, n: u32) -> impl Iterator<Item = Msg<'a>> {
+    pub fn msgs(self, n: u32) -> impl Iterator<Item = Msg<'a>> {
         self.all_bytes(n).map(Msg)
     }
 
-    pub(crate) fn msg(self, n: u32) -> Option<Msg<'a>> {
+    pub fn msg(self, n: u32) -> Option<Msg<'a>> {
         self.bytes(n).map(Msg)
     }
 
     /// Text, empty when missing or not text.
-    pub(crate) fn text(self, n: u32) -> String {
+    pub fn text(self, n: u32) -> String {
         self.bytes(n).and_then(|b| std::str::from_utf8(b).ok()).unwrap_or("").to_owned()
     }
 
-    pub(crate) fn int(self, n: u32) -> u64 {
+    pub fn int(self, n: u32) -> u64 {
         self.fields()
             .filter_map(|(k, v)| match v {
                 Val::Int(i) if k == n => Some(i),
@@ -102,14 +102,14 @@ impl<'a> Msg<'a> {
     }
 
     /// A zigzag-encoded number (`sint32`).
-    pub(crate) fn sint(self, n: u32) -> i64 {
+    pub fn sint(self, n: u32) -> i64 {
         let v = self.int(n);
         (v >> 1) as i64 ^ -((v & 1) as i64)
     }
 }
 
 #[derive(Default)]
-pub(crate) struct Out(pub(crate) Vec<u8>);
+pub struct Out(pub Vec<u8>);
 
 impl Out {
     fn varint(&mut self, mut v: u64) {
@@ -120,29 +120,29 @@ impl Out {
         self.0.push(v as u8);
     }
 
-    pub(crate) fn int(mut self, n: u32, v: u64) -> Self {
+    pub fn int(mut self, n: u32, v: u64) -> Self {
         self.varint((n as u64) << 3);
         self.varint(v);
         self
     }
 
-    pub(crate) fn bytes(mut self, n: u32, b: &[u8]) -> Self {
+    pub fn bytes(mut self, n: u32, b: &[u8]) -> Self {
         self.varint((n as u64) << 3 | 2);
         self.varint(b.len() as u64);
         self.0.extend_from_slice(b);
         self
     }
 
-    pub(crate) fn text(self, n: u32, s: &str) -> Self {
+    pub fn text(self, n: u32, s: &str) -> Self {
         self.bytes(n, s.as_bytes())
     }
 
-    pub(crate) fn msg(self, n: u32, m: Out) -> Self {
+    pub fn msg(self, n: u32, m: Out) -> Self {
         self.bytes(n, &m.0)
     }
 
     /// Several small numbers in one field (a packed repeated enum).
-    pub(crate) fn packed(self, n: u32, vals: &[u32]) -> Self {
+    pub fn packed(self, n: u32, vals: &[u32]) -> Self {
         let mut inner = Out::default();
         for v in vals {
             inner.varint(*v as u64);

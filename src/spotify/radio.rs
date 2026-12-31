@@ -5,15 +5,19 @@
 //! from what still is: the seed's artists (search), their genres (search), and the listener's
 //! own top tracks. They are mixed so one artist doesn't play twice in a row.
 
-use super::*;
+use super::api::{Api, urlencode};
+use crate::{
+    clock, lineup,
+    model::{self, Artist, ArtistRef, Track},
+};
 use std::collections::HashSet;
 
 /// How many songs one batch of radio adds.
-pub const BATCH: usize = 20;
+const BATCH: usize = 20;
 
 impl Api {
     /// Songs to follow `seed`, skipping URIs in `exclude`.
-    pub(crate) async fn radio(&self, seed: &Track, exclude: &HashSet<String>) -> Vec<Track> {
+    pub async fn radio(&self, seed: &Track, exclude: &HashSet<String>) -> Vec<Track> {
         let artists: Vec<&ArtistRef> = seed.artists.iter().filter(|a| !a.id.is_empty()).take(2).collect();
         let offset = (exclude.len() / BATCH * 10).min(40);
 
@@ -36,7 +40,7 @@ impl Api {
             }
         }
         for g in genres.iter().take(3) {
-            let random = (now_ms() % 5) as usize * 10;
+            let random = (clock::now_ms() % 5) as usize * 10;
             sources.push(self.search_tracks(&format!("genre:\"{g}\""), random).await);
         }
 
@@ -53,7 +57,7 @@ impl Api {
     async fn search_tracks(&self, q: &str, offset: usize) -> Vec<Track> {
         let url = format!("/search?type=track&limit=10&offset={offset}&q={}", urlencode(q));
         match self.get(&url).await {
-            Ok(v) => model::page::<Track>(v.get("tracks").unwrap_or(&Value::Null), None).items,
+            Ok(v) => model::page::<Track>(&v["tracks"], None).items,
             Err(e) => {
                 log::warn!("radio search \"{q}\" failed: {e:#}");
                 Vec::new()
@@ -64,7 +68,7 @@ impl Api {
 
 /// Take tracks from `sources` in turn, skipping the seed, anything in `exclude`, duplicates
 /// (also the same song under another release), and a song by the artist that just played.
-pub fn mix(seed: &Track, mut sources: Vec<Vec<Track>>, exclude: &HashSet<String>, max: usize) -> Vec<Track> {
+fn mix(seed: &Track, mut sources: Vec<Vec<Track>>, exclude: &HashSet<String>, max: usize) -> Vec<Track> {
     let key = |t: &Track| {
         let artist = t.artists.first().map(|a| a.name.to_lowercase()).unwrap_or_default();
         (t.name.to_lowercase(), artist)

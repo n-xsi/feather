@@ -1,6 +1,17 @@
 //! Changing the songs of a playlist: adding, removing and moving them.
 
-use super::*;
+use super::{
+    Collection, Ev,
+    api::{Api, short_err},
+};
+use crate::{
+    config,
+    model::{self, Track},
+};
+use anyhow::{Result, anyhow};
+use reqwest::Method;
+use serde_json::{Value, json};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 /// A change to a playlist's songs.
 #[derive(Clone)]
@@ -48,10 +59,10 @@ impl Edit {
     }
 }
 
-pub(crate) struct Job {
-    pub(crate) id: String,
-    pub(crate) title: String,
-    pub(crate) edit: Edit,
+pub struct Job {
+    pub id: String,
+    pub title: String,
+    pub edit: Edit,
 }
 
 /// Spotify's `insert_before` for moving a song from `from` to `to`: it counts positions as they
@@ -63,12 +74,12 @@ fn insert_before(from: usize, to: usize) -> usize {
 impl Api {
     /// Makes playlist changes in the order they come. The UI shows each one right away; once
     /// there are no more waiting, it's sent the playlists as they really are.
-    pub(crate) async fn edit_playlists(self, mut jobs: UnboundedReceiver<Job>) {
+    pub async fn edit_playlists(self, mut jobs: UnboundedReceiver<Job>) {
         let mut touched: Vec<String> = Vec::new();
         while let Some(job) = jobs.recv().await {
             if let Err(e) = self.edit_playlist(&job).await {
                 log::warn!("playlist change: {e:#}");
-                self.emit(Ev::Toast(short_err(&e)));
+                self.toast(short_err(&e));
             }
             touched.push(job.id);
             if jobs.is_empty() {
@@ -86,7 +97,6 @@ impl Api {
     async fn edit_playlist(&self, job: &Job) -> Result<()> {
         let Job { id, title, edit } = job;
         let key = format!("playlist:{id}");
-        let url = format!("/playlists/{id}/items");
         let lock = self.playlist_lock(id);
         let _held = lock.lock().await;
 
@@ -94,60 +104,58 @@ impl Api {
         // change if it was up to date before it. Adding to a playlist that was never opened
         // needs neither.
         let opened = config::load_json::<Collection>(&key).is_some();
-        let mut coll = match edit {
+        let coll = match edit {
             Edit::Add(_) if !opened => None,
             _ => Some(self.load_playlist(id).await?),
         };
+        let done = self.send_edit(id, edit, coll.as_ref()).await?;
+        match edit {
+            Edit::Add(t) => self.toast(format!("Added \"{}\" to {title}", t.name)),
+            Edit::Remove(t) => self.toast(format!("Removed \"{}\" from {title}", t.name)),
+            Edit::Move { .. } => {}
+        }
+        let Some(mut coll) = coll else { return Ok(()) };
+        if let Edit::Remove(t) = edit
+            && coll.tracks.iter().filter(|x| x.uri == t.uri).count() != 1
+        {
+            // See what Spotify made of it rather than assume every copy went.
+            self.load_playlist(id).await?;
+            return Ok(());
+        }
+        edit.apply(&mut coll);
+        // Without a new snapshot id the playlist is simply loaded again next time.
+        coll.snapshot = done["snapshot_id"].as_str().unwrap_or_default().to_owned();
+        config::save_json(&key, &coll);
+        Ok(())
+    }
 
-        let done = match (edit, &coll) {
-            (Edit::Add(t), _) => {
-                let v = self.request(reqwest::Method::POST, &url, Some(json!({ "uris": [t.uri] }))).await?;
-                self.emit(Ev::Toast(format!("Added \"{}\" to {title}", t.name)));
-                v
-            }
-            (Edit::Remove(t), _) => {
-                let body = json!({ "items": [{ "uri": t.uri }] });
-                let v = self.request(reqwest::Method::DELETE, &url, Some(body)).await?;
-                self.emit(Ev::Toast(format!("Removed \"{}\" from {title}", t.name)));
-                v
-            }
-            (Edit::Move { from, to, .. }, Some(c)) if edit.fits(c) => {
-                let (from, to) = if c.total as usize == c.tracks.len() {
-                    (*from, *to)
-                } else {
+    /// Have Spotify make the change; returns its answer. `coll` is the playlist as it is now.
+    async fn send_edit(&self, id: &str, edit: &Edit, coll: Option<&Collection>) -> Result<Value> {
+        let (method, body) = match edit {
+            Edit::Add(t) => (Method::POST, json!({ "uris": [t.uri] })),
+            Edit::Remove(t) => (Method::DELETE, json!({ "items": [{ "uri": t.uri }] })),
+            Edit::Move { from, to, .. } => {
+                let Some(c) = coll.filter(|c| edit.fits(c)) else {
+                    return Err(anyhow!("This playlist was changed somewhere else. Try again."));
+                };
+                let (mut from, mut to) = (*from, *to);
+                if c.total as usize != c.tracks.len() {
                     let at = self.playlist_positions(id).await?;
                     if at.len() != c.tracks.len() {
                         return Err(anyhow!("Couldn't work out where that song is in the playlist."));
                     }
-                    (at[*from], at[*to])
-                };
+                    (from, to) = (at[from], at[to]);
+                }
                 let body = json!({
                     "range_start": from,
                     "range_length": 1,
                     "insert_before": insert_before(from, to),
                     "snapshot_id": c.snapshot,
                 });
-                self.request(reqwest::Method::PUT, &url, Some(body)).await?
+                (Method::PUT, body)
             }
-            (Edit::Move { .. }, _) => return Err(anyhow!("This playlist was changed somewhere else. Try again.")),
         };
-
-        if let Some(c) = &mut coll {
-            let copies = match edit {
-                Edit::Remove(t) => c.tracks.iter().filter(|x| x.uri == t.uri).count(),
-                _ => 1,
-            };
-            if copies != 1 {
-                // See what Spotify made of it rather than assume every copy went.
-                self.load_playlist(id).await?;
-                return Ok(());
-            }
-            edit.apply(c);
-            // Without a new snapshot id the playlist is simply loaded again next time.
-            c.snapshot = done.get("snapshot_id").and_then(|s| s.as_str()).unwrap_or_default().to_owned();
-            config::save_json(&key, c);
-        }
-        Ok(())
+        self.request(method, &format!("/playlists/{id}/items"), Some(body)).await
     }
 
     /// The position on Spotify of each song we list. They differ when a playlist has entries
