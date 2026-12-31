@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- **Media controls on the Mac.** The media keys, Control Center and AirPods now play, pause and skip.
+  Taking an AirPod out pauses, and so do wireless headphones that disconnect.
+- **Local files play through AirPods.** On a Mac, they couldn't be played on them before.
+
 ## 0.7.0
 
 - **Feather on the Mac.** For Macs with Apple silicon and macOS 13 or newer. It comes as a disk image:

@@ -1,6 +1,6 @@
 [package]
 name = "feather"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2024"
 description = "A light, native Spotify client for Windows, macOS and Linux, with synced lyrics and local file playback"
 license = "MIT"
