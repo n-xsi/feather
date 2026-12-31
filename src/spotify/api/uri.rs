@@ -18,7 +18,7 @@ pub fn uri_id(uri: &str) -> String {
     id.split(['?', '#']).next().unwrap_or("").to_owned()
 }
 
-/// Soloist/Spotify context URI -> the key Resona uses for that page.
+/// Soloist/Spotify context URI -> the key Feather uses for that page.
 pub fn context_key(uri: &str) -> String {
     if uri.ends_with(":collection") || uri.contains(":collection:") {
         return "liked".into();

@@ -1,4 +1,4 @@
-//! What Resona plays, in the terms MPRIS uses.
+//! What Feather plays, in the terms MPRIS uses.
 
 use crate::{
     config, local,
@@ -67,7 +67,7 @@ pub(super) fn loop_status(r: Repeat) -> &'static str {
 }
 
 pub(super) fn track_id(t: Option<&Track>) -> ObjectPath<'static> {
-    let path = t.map(|t| format!("/dev/nxsi/resona/track/{}", config::hash_name(&t.uri)));
+    let path = t.map(|t| format!("/dev/nxsi/feather/track/{}", config::hash_name(&t.uri)));
     path.and_then(|p| ObjectPath::try_from(p).ok()).unwrap_or_else(|| ObjectPath::from_static_str_unchecked(NO_TRACK))
 }
 

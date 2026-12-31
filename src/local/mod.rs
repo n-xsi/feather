@@ -12,6 +12,7 @@ pub use scan::scan;
 
 use std::path::PathBuf;
 
+/// It keeps the app's name from before 0.6.0, as people's listening history has it.
 pub const PREFIX: &str = "resona-local:";
 
 pub fn is_local(uri: &str) -> bool {

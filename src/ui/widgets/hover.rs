@@ -4,7 +4,7 @@ use crate::ui::prelude::*;
 
 /// Set while nothing should light up (see `hover_ok`).
 fn paused() -> Id {
-    Id::unique("resona-no-hover")
+    Id::unique("feather-no-hover")
 }
 
 /// Keep rows and cards from lighting up under the pointer, or let them again.

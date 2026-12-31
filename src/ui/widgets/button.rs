@@ -1,6 +1,6 @@
 //! Buttons.
 
-use crate::ui::prelude::*;
+use crate::ui::{prelude::*, surface::edge};
 
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,6 +57,9 @@ fn paint_button(ui: &Ui, resp: Response, lead: Lead, label: &str, look: Look, en
     let p = ui.painter();
     let (round, size) = if rect.height() > 40.0 { (R_CARD, 14.5) } else { (R_CTRL, 13.5) };
     p.rect_filled(rect, round, fill);
+    if look == Look::Soft {
+        edge(ui, rect, round);
+    }
     let g = p.layout_no_wrap(label.to_owned(), semi(size), ink);
     let x = rect.center().x - (g.size().x + lead.width()) / 2.0;
     if let Lead::Play(playing) = lead {

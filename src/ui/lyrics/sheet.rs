@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     spotify::{Lane, LyricLine},
-    ui::{prelude::*, stage::Backdrop},
+    ui::{prelude::*, surface::Backdrop},
 };
 use std::cell::OnceCell;
 
@@ -25,9 +25,8 @@ pub struct Sheet {
     pub(super) rows: Vec<Row>,
     /// The current row.
     pub(super) cur: usize,
-    /// When it was last drawn, and where the song was (see `tick`).
+    /// When it was last drawn.
     drawn_at: f64,
-    clock: f64,
     /// Moved by hand: how far, and until when.
     browse: f32,
     pub(super) browse_until: f64,
@@ -109,14 +108,15 @@ impl App {
         live: bool,
     ) {
         let (ppp, now) = (ui.ctx().pixels_per_point(), ui.input(|i| i.time));
-        let (song_at, playing) = (self.pb.position_exact(), self.pb.playing);
+        let (clock, playing) = (self.clock.ms(), self.pb.playing);
         let (uri, serial) = (self.lyrics.asked_for.clone(), self.lyrics.serial);
         let form = Form { uri, serial, width: area.width(), size, ppp };
         // Coming back to it, or to other words of the same song, starts in place.
         let old = self.lyrics.sheet.take().filter(|s| s.made_for.is(&form));
-        let mut sheet = old.unwrap_or_else(|| Sheet::new(form, lines, song_at));
+        let mut sheet = old.unwrap_or_else(|| Sheet::new(form, lines));
 
-        let dt = sheet.keep_time(now, song_at, playing);
+        let dt = (now - sheet.drawn_at <= 1.0).then_some((now - sheet.drawn_at) as f32);
+        sheet.drawn_at = now;
         // The text is laid out larger than it's shown, and shrunk: letters that move by less than a
         // pixel a frame would flicker between sharp and soft otherwise.
         let over = (130.0 / (size * GROW * ppp)).clamp(1.0, 2.0);
@@ -132,11 +132,11 @@ impl App {
             em: size * GROW * over,
             now,
             dt,
-            clock: sheet.clock,
+            clock,
             atlas: OnceCell::new(),
         };
         if let Some(ms) = sheet.show(ui, &view) {
-            self.cmd(Cmd::Seek(ms));
+            self.seek_to(ms);
         }
         if sheet.busy {
             ui.ctx().request_repaint();
@@ -148,25 +148,16 @@ impl App {
 }
 
 impl Sheet {
-    fn new(made_for: Form, lines: &[LyricLine], clock: f64) -> Self {
+    fn new(made_for: Form, lines: &[LyricLine]) -> Self {
         Sheet {
             made_for,
             rows: rows_of(lines),
             cur: usize::MAX,
             drawn_at: f64::MIN,
-            clock,
             browse: 0.0,
             browse_until: 0.0,
             busy: false,
         }
-    }
-
-    /// Moves its clock on to this frame. Returns the seconds since the last one (see `View::dt`).
-    fn keep_time(&mut self, now: f64, song_at: f64, playing: bool) -> Option<f32> {
-        let dt = (now - self.drawn_at <= 1.0).then_some((now - self.drawn_at) as f32);
-        self.drawn_at = now;
-        self.clock = dt.map_or(song_at, |dt| tick(self.clock, song_at, dt as f64, playing));
-        dt
     }
 
     /// Moves everything on to this frame, and draws it. Returns where in the song to go, if a line
@@ -281,41 +272,4 @@ fn voices_of<'a>(ui: &Ui, v: &View, line: &'a LyricLine) -> (Vec<Voice<'a>>, f32
         voices.push(back);
     }
     (voices, h)
-}
-
-/// The clock the lyrics move by. The player reports its position now and then, a little off from
-/// where it was expected: this one makes up for that by running slightly faster or slower, so
-/// nothing on screen jumps. Returns the next time, `dt` seconds after `clock` (both in ms).
-fn tick(clock: f64, target: f64, dt: f64, playing: bool) -> f64 {
-    let step = if playing { dt * 1000.0 } else { 0.0 };
-    let off = target - (clock + step);
-    // Someone jumped to another part of the song.
-    if off.abs() > 400.0 {
-        return target;
-    }
-    clock + (step + off * (1.0 - (-dt * 3.0).exp())).clamp(step * 0.6, step * 1.6)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_clock_makes_up_for_small_errors_smoothly() {
-        // The player says it's 80 ms behind, then 90 ms ahead, of what was expected.
-        let (mut clock, mut real) = (10_000.0, 9_920.0);
-        for i in 0..600 {
-            if i == 300 {
-                real += 90.0;
-            }
-            real += 8.0;
-            let next = tick(clock, real, 0.008, true);
-            assert!((4.0..14.0).contains(&(next - clock)), "step {}", next - clock);
-            clock = next;
-        }
-        assert!((clock - real).abs() < 2.0);
-        // Seeking is immediate, and nothing moves while paused.
-        assert_eq!(tick(clock, 60_000.0, 0.008, true), 60_000.0);
-        assert_eq!(tick(5000.0, 5060.0, 0.008, false), 5000.0);
-    }
 }

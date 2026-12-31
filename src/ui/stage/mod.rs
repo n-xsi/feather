@@ -1,45 +1,38 @@
-//! The full-screen player: the cover, the controls and the lyrics, over a drifting gradient of the
-//! cover's colours. With the pointer at rest, or outside the window, only the song and the lyrics
-//! stay.
+//! The full-screen player: the cover, the controls, and the lyrics or the queue, over a drifting
+//! gradient of the cover's colours. With the pointer at rest, or outside the window, the controls
+//! leave.
 
+mod beside;
 mod corners;
 mod field;
 mod rest;
 mod transport;
 mod volume;
 
-pub use field::Backdrop;
+pub use beside::Beside;
+pub use field::Field;
 
-use crate::ui::{prelude::*, window::drag_zone};
+use crate::ui::{prelude::*, surface::Backdrop, tint::Tint, window::drag_zone};
 use field::Wash;
 use rest::Rest;
 
 /// Round enough for the cover, and the volume's panel.
 const ROUND: u8 = 12;
+/// Narrower windows only have room for the cover.
+const ROOM: f32 = 600.0;
 
+#[derive(Default)]
 pub struct Stage {
     pub open: bool,
-    /// Lyrics are shown beside the cover.
-    lyrics: bool,
+    pub beside: Beside,
     /// The window is in real full screen, which it only is with this player.
     pub fullscreen: bool,
     /// A change of that to send to the window.
     pending: Option<bool>,
     rest: Rest,
     wash: Wash,
-}
-
-impl Default for Stage {
-    fn default() -> Self {
-        Stage {
-            open: false,
-            lyrics: true,
-            fullscreen: false,
-            pending: None,
-            rest: Rest::default(),
-            wash: Wash::default(),
-        }
-    }
+    /// Its own colours, while the rest of the window stays with a theme.
+    pub tint: Tint,
 }
 
 impl Stage {
@@ -79,31 +72,29 @@ impl App {
         if !self.stage.fullscreen {
             drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), 84.0)), "fs-drag");
         }
-        if self.pb.playing {
-            ctx.request_repaint_after(Duration::from_millis(120));
-        }
         let track = self.pb.track.clone();
-        self.stage.wash.follow(&ctx, track.as_ref().and_then(|t| t.image(64)), now);
+        if self.look.changing || self.look.stage_follows {
+            self.stage.wash.follow(&ctx, track.as_ref().and_then(|t| t.image(64)), now);
+        } else {
+            self.stage.wash.stay(self.look.colors().seed().palette(), now);
+        }
         let field = self.stage.wash.field(&ctx, full, now);
         field.paint(ui.painter());
         let backdrop = Backdrop::Field(field);
 
         // 0 with the controls up, 1 with them gone. Without them the cover grows into their place.
         let away = self.stage.rest.away.x;
-        let lyrics = self.stage.lyrics && track.is_some();
-        let (left, right) = halves(full, self.fit == Fit::Slim, lyrics);
+        let beside = self.stage.beside != Beside::Nothing && track.is_some();
+        let (left, right) = halves(full, self.fit == Fit::Slim, beside);
         let cover = cover_in(left, away);
         stage_cover(ui, cover, track.as_ref());
         let below = pos2(left.center().x, cover.bottom() + 30.0);
         let end = song_names(ui, below, (cover.width() + 120.0).min(left.width() - 60.0), track.as_ref());
 
         let live = !self.stage.rest.asleep;
+        self.watch_pointer(&ctx, !live);
         if let Some(r) = right {
-            // Larger in larger windows.
-            let size = (full.height() * 0.046).min(r.width() * 0.085).clamp(24.0, 54.0);
-            self.lyrics_sheet(ui, r, size, backdrop, live);
-            let held = self.lyrics_credit(ui, pos2(r.left(), full.bottom() - 46.0));
-            self.stage.rest.held |= held;
+            self.stage_beside(ui, r, full, backdrop, live);
         }
 
         // Everything below fades and sinks away at rest.
@@ -123,10 +114,10 @@ impl App {
     }
 }
 
-/// Where the song goes, and the lyrics. The transport needs its room: narrow windows give it more
-/// of the width, and the narrowest all of it (the Lyrics page still has them).
-fn halves(full: Rect, narrow: bool, lyrics: bool) -> (Rect, Option<Rect>) {
-    if !lyrics || full.width() < 600.0 {
+/// Where the song goes, and what's beside it. The transport needs its room: narrow windows give it
+/// more of the width, and the narrowest all of it (the lyrics and the queue have pages too).
+fn halves(full: Rect, narrow: bool, beside: bool) -> (Rect, Option<Rect>) {
+    if !beside || full.width() < ROOM {
         return (full, None);
     }
     let (share, margin) = if narrow { (0.54, 24.0) } else { (0.46, 80.0) };

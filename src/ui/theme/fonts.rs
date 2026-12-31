@@ -8,9 +8,11 @@ use crate::ui::bidi;
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId, epaint::text::VariationCoords};
 use std::sync::Arc;
 
-/// Resona's typeface, in one file for every weight, and its digits for times (see assets/fonts).
+/// Feather's typeface, in one file for every weight, and its digits for times (see assets/fonts).
 const FIGTREE: &[u8] = include_bytes!("../../../assets/fonts/Figtree.ttf");
 const FIGTREE_DIGITS: &[u8] = include_bytes!("../../../assets/fonts/Figtree-digits.ttf");
+/// The app's mark as the letter F, and with the name beside it as L.
+const MARK: &[u8] = include_bytes!("../../../assets/fonts/mark.ttf");
 
 fn named(name: &str) -> FontFamily {
     FontFamily::Name(name.into())
@@ -31,6 +33,10 @@ pub fn icon(size: f32) -> FontId {
 /// For times: every digit is equally wide.
 pub fn digits(size: f32) -> FontId {
     FontId::new(size, named("digits"))
+}
+/// For the app's mark and logo: the mark is as high as the font's size.
+pub fn mark_font(height: f32) -> FontId {
+    FontId::new(height, named("mark"))
 }
 
 /// For text while it's typed. A text field needs its text in reading order, so nothing can put
@@ -70,10 +76,11 @@ impl System {
 
 pub fn install_fonts(ctx: &egui::Context) {
     let mut defs = FontDefinitions::default();
-    let portable = cfg!(not(windows)) || std::env::var_os("RESONA_BUNDLED_FONTS").is_some();
+    let portable = cfg!(not(windows)) || std::env::var_os("FEATHER_BUNDLED_FONTS").is_some();
     let faces = if portable { portable_faces(&mut defs) } else { windows_faces(&mut defs) };
     let system = System::new(&defs, &faces);
 
+    defs.font_data.insert("mark".to_owned(), Arc::new(FontData::from_static(MARK)));
     let mut figtree = |key: &str, bytes: &'static [u8], weight: f32| {
         let mut data = FontData::from_static(bytes);
         data.tweak.coords = VariationCoords::new([(b"wght", weight)]);
@@ -96,6 +103,7 @@ pub fn install_fonts(ctx: &egui::Context) {
         ("stage-semibold", vec![], &system.semibold),
         ("stage-bold", vec![], &system.bold),
         ("rtl", faces.rtl.clone(), &system.regular),
+        ("mark", vec!["mark".to_owned()], &system.regular),
         ("icons", faces.icons.iter().cloned().collect(), &system.regular),
     ];
     for (name, mut own, then) in families {

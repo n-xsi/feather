@@ -1,4 +1,4 @@
-//! Opening what isn't in Resona: web pages, and folders on this PC.
+//! Opening what isn't in Feather: web pages, and folders on this PC.
 
 use crate::ui::prelude::*;
 use std::process::Command;
@@ -12,7 +12,7 @@ pub fn open_link(ui: &Ui, url: impl ToString) {
 pub fn open_folder(dir: &Path) {
     let program = if cfg!(windows) { "explorer" } else { "xdg-open" };
     if let Ok(mut child) = Command::new(program).arg(dir).spawn() {
-        // Collect it when it ends, or Linux keeps a dead entry for it as long as Resona runs.
+        // Collect it when it ends, or Linux keeps a dead entry for it as long as Feather runs.
         std::thread::spawn(move || child.wait());
     }
 }

@@ -1,85 +1,98 @@
-"""Generates the Resona icons: a speaker seen from the front (a periwinkle cone with a white
-dust cap) on a near-black squircle.
+"""Generates the Feather icons: the mark (mark.svg) in white on a near-black tile.
 
-Every size is drawn on its own, supersampled and then reduced, so edges stay crisp on the
-taskbar. Needs Pillow.
+Every size is drawn on its own, supersampled and then reduced. The bars of the feather stand a
+whole number of pixels apart and start on whole pixels, which keeps them apart on the taskbar. The
+smallest icons, and those that get shrunk, have wider gaps (mark-small.svg). Needs Pillow.
 
-    python assets/mkicon.py assets
+    python assets/mkicon.py
 
-Writes icon.png (256), icon128.png (window icon), icon.ico (exe icon) and logo128.png
-(the mark without its tile, shown inside the app).
+Writes icon.png (256), icon128.png (window icon) and icon.ico (exe icon) here, and the website's
+icon.png and favicon.png.
 """
-import math
-import sys
+import re
+from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
-INK = (22, 20, 32, 255)
-EDGE = (58, 56, 80, 255)
-ACCENT = (95, 108, 246, 255)
-CONE = (78, 90, 224, 255)
-CONE_RIM = (120, 130, 255, 255)
-WHITE = (255, 255, 255, 255)
-SUPERSAMPLE = 8
+HERE = Path(__file__).parent
+SITE = HERE.parent / "site" / "public"
+TILE = (17, 17, 17, 255)
+MARK = (255, 255, 255, 255)
+# The tile's rounded corners, as a part of its width.
+ROUND = 76 / 336
+SUPERSAMPLE = 16
+# How many pixels apart the bars stand in each size. The mark is as large as that makes it: about
+# two thirds of the tile's height, and more in the icons that are seen small.
+SIZES = {256: 26, 128: 13, 64: 7, 48: 5, 40: 5, 32: 4, 24: 3, 20: 2, 16: 2}
 
-
-def squircle(n: int, inset: float = 0.0, exponent: float = 5.0) -> Image.Image:
-    """Mask of a superellipse filling an n x n square, shrunk by `inset` (a fraction of n)."""
-    mask = Image.new("L", (n, n), 0)
-    a, c = n / 2 - inset * n, n / 2
-    pts = []
-    for k in range(720):
-        t = 2 * math.pi * k / 720
-        ct, st = math.cos(t), math.sin(t)
-        pts.append((c + a * math.copysign(abs(ct) ** (2 / exponent), ct), c + a * math.copysign(abs(st) ** (2 / exponent), st)))
-    ImageDraw.Draw(mask).polygon(pts, fill=255)
-    return mask
+Point = tuple[float, float]
 
 
-def speaker(d: ImageDraw.ImageDraw, n: int, size: int, scale: float = 1.0) -> None:
-    c = n / 2
-
-    def circle(r, **kw):
-        r *= scale * n
-        d.ellipse((c - r, c - r, c + r, c + r), **kw)
-
-    circle(0.32, fill=ACCENT)
-    circle(0.25, fill=CONE)
-    if size >= 32:  # the cone's rim only reads at larger sizes
-        circle(0.25, outline=CONE_RIM, width=max(1, round(0.012 * scale * n)))
-    circle(0.11, fill=WHITE)
-
-
-def icon(size: int) -> Image.Image:
-    n = size * SUPERSAMPLE
-    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    im.paste(EDGE, (0, 0), squircle(n))
-    im.paste(INK, (0, 0), squircle(n, inset=0.012))
-    speaker(ImageDraw.Draw(im), n, size)
-    return im.resize((size, size), Image.LANCZOS)
+def outline(name: str) -> tuple[float, list[list[Point]]]:
+    """A cut of the mark as polygons, in a box 100 high, and how wide that box is. Its path has only
+    moves, lines, cubic curves and closing lines."""
+    svg = (HERE / name).read_text("utf-8")
+    shapes: list[list[Point]] = []
+    for command, numbers in re.findall(r"([MLC])([^MLCZ]+)", re.search(r' d="([^"]+)"', svg)[1]):
+        n = [float(v) for v in re.findall(r"-?(?:\d+\.?\d*|\.\d+)", numbers)]
+        at = list(zip(n[::2], n[1::2]))
+        if command == "M":
+            shapes.append(at)
+        elif command == "L":
+            shapes[-1] += at
+        else:
+            for i in range(0, len(at), 3):
+                shapes[-1] += curve(shapes[-1][-1], *at[i : i + 3])
+    return float(re.search(r'viewBox="0 0 (\d+) 100"', svg)[1]), shapes
 
 
-def mark(size: int) -> Image.Image:
-    """The speaker alone, filling its square, for use on the app's own dark surfaces."""
-    n = size * SUPERSAMPLE
-    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    speaker(ImageDraw.Draw(im), n, size, scale=0.49 / 0.32)
-    return im.resize((size, size), Image.LANCZOS)
+def curve(*points: Point) -> list[Point]:
+    """Points along a cubic curve, without its first."""
+    out = []
+    for t in (k / 40 for k in range(1, 41)):
+        w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3)
+        out.append(tuple(sum(a * p[xy] for a, p in zip(w, points)) for xy in (0, 1)))
+    return out
 
 
-def main(out: str) -> None:
-    order = [256, 128, 64, 48, 32, 24, 16]
-    imgs = {s: icon(s) for s in order}
-    imgs[256].save(f"{out}/icon.png")
-    imgs[128].save(f"{out}/icon128.png")
-    imgs[256].save(
-        f"{out}/icon.ico",
-        format="ICO",
-        sizes=[(s, s) for s in order],
-        append_images=[imgs[s] for s in order[1:]],
-    )
-    mark(128).save(f"{out}/logo128.png")
+def draw(im: Image.Image, centre: Point, apart: float, start: float, name: str = "mark.svg") -> None:
+    """The mark, its bars `apart` from each other and each of them on a multiple of `start`. That
+    puts it in the middle of its place, or right beside it."""
+    wide, shapes = outline(name)
+    # Where the four bars after the first begin. The first is rounded there.
+    bars = sorted(min(x for x, _ in shape) for shape in shapes)[1:]
+    unit = 3 * apart / (bars[-1] - bars[0])
+    left = centre[0] - wide / 2 * unit
+    first = left + bars[0] * unit
+    left += round(first / start) * start - first
+    top = centre[1] - 50 * unit
+    mask = Image.new("1", im.size)
+    for shape in shapes:
+        # Pillow counts from the middle of each pixel.
+        ImageDraw.Draw(mask).polygon([(left + x * unit - 0.5, top + y * unit - 0.5) for x, y in shape], fill=1)
+    im.paste(MARK, mask=mask)
+
+
+def icon(size: int, apart: int, shrunk: bool = False) -> Image.Image:
+    """If it will be shown `shrunk`, the bars are where they'll be on whole pixels then."""
+    n = SUPERSAMPLE
+    im = Image.new("RGBA", (size * n, size * n), TILE[:3] + (0,))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, size * n - 1, size * n - 1), size * n * ROUND, fill=TILE)
+    middle = (size * n / 2, size * n / 2)
+    name = "mark-small.svg" if shrunk or apart < 3 else "mark.svg"
+    draw(im, middle, apart * n, (apart if shrunk else 1) * n, name)
+    return im.resize((size, size), Image.BOX)
+
+
+def main() -> None:
+    largest, *others = [icon(size, apart) for size, apart in SIZES.items()]
+    largest.save(HERE / "icon.ico", format="ICO", sizes=[(s, s) for s in SIZES], append_images=others)
+    for folder in (HERE, SITE):
+        largest.save(folder / "icon.png")
+    # Windows and browsers shrink these two.
+    icon(128, 16, shrunk=True).save(HERE / "icon128.png")
+    icon(64, 8, shrunk=True).save(SITE / "favicon.png")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else ".")
+    main()

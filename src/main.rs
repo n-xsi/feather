@@ -32,23 +32,23 @@ fn main() -> eframe::Result {
     let options = NativeOptions {
         viewport: window(),
         wgpu_options: graphics(),
-        // Resona brings its own fallback fonts (see ui::theme::fonts).
+        // Feather brings its own fallback fonts (see ui::theme::fonts).
         system_font_fallback: false,
         ..Default::default()
     };
-    eframe::run_native("Resona", options, Box::new(|cc| Ok(Box::new(ui::App::new(cc)))))
+    eframe::run_native("Feather", options, Box::new(|cc| Ok(Box::new(ui::App::new(cc)))))
 }
 
-/// Log to %LOCALAPPDATA%\\Resona\\resona.log, or ~/.cache/Resona/resona.log on Linux (the Windows
-/// release build has no console). The previous run's log is kept next to it.
+/// Log to %LOCALAPPDATA%\\Feather\\feather.log, or ~/.cache/feather-player/feather.log on Linux (the
+/// Windows release build has no console). The previous run's log is kept next to it.
 fn start_log() {
     let dir = config::cache_root();
     let _ = fs::create_dir_all(&dir);
-    // Previews get their own log, so they never touch the log of a running Resona.
-    let name = if config::is_preview() { "resona-preview" } else { "resona" };
+    // Previews get their own log, so they never touch the log of a running Feather.
+    let name = if config::is_preview() { "feather-preview" } else { "feather" };
     let file = dir.join(format!("{name}.log"));
     let _ = fs::rename(&file, dir.join(format!("{name}.previous.log")));
-    let mut log = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,resona=info"));
+    let mut log = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,feather=info"));
     if let Ok(f) = fs::File::create(file) {
         log.target(env_logger::Target::Pipe(Box::new(f)));
     }
@@ -60,9 +60,9 @@ fn window() -> egui::ViewportBuilder {
     // ui::layout), and floating windows may be as small as that goes.
     let least = if cfg!(target_os = "linux") { [480.0, 480.0] } else { [1180.0, 720.0] };
     egui::ViewportBuilder::default()
-        .with_title("Resona")
-        // Matches resona.desktop on Linux, so the window gets Resona's icon and name.
-        .with_app_id("resona")
+        .with_title("Feather")
+        // Matches feather-player.desktop on Linux, so the window gets Feather's icon and name.
+        .with_app_id(config::APP_ID)
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size(least)
         .with_icon(icon())

@@ -18,6 +18,7 @@ impl Api {
         let mut tries = 0;
         loop {
             tries += 1;
+            self.check_used_up(url)?;
             self.wait_if_blocked().await;
             let mut req = self.http.request(method.clone(), &full).bearer_auth(self.token().await?);
             if let Some(b) = &body {
@@ -57,20 +58,30 @@ impl Api {
         }
     }
 
-    /// Spotify asked for a pause of `wait` seconds: hold back every request that long. An error
-    /// when it's too long to wait for.
+    /// An error while Spotify refuses this kind of request (see `back_off`).
+    fn check_used_up(&self, url: &str) -> Result<()> {
+        let until = self.used_up.lock().unwrap().get(&kind(url)).copied();
+        let left = until.map_or(Duration::ZERO, |u| u.saturating_duration_since(Instant::now()));
+        if left.is_zero() {
+            return Ok(());
+        }
+        let min = left.as_secs() / 60 + 1;
+        Err(anyhow!("rate limited: Spotify's API quota for your developer app is used up; try again in {min} min"))
+    }
+
+    /// Spotify asked for a pause of `wait` seconds. A short one holds back every request. One that's
+    /// too long to wait for is only about this kind of request: until then those fail, and the rest
+    /// goes on.
     fn back_off(&self, url: &str, wait: u64, tries: u64) -> Result<()> {
         log::warn!("429 on {url}, retry after {wait}s");
         let until = Instant::now() + Duration::from_secs(wait);
+        if wait > 120 {
+            self.used_up.lock().unwrap().insert(kind(url), until);
+            return self.check_used_up(url);
+        }
         {
             let mut blocked = self.blocked_until.lock().unwrap();
             *blocked = Some(blocked.map_or(until, |b| b.max(until)));
-        }
-        if wait > 120 {
-            let min = wait / 60 + 1;
-            return Err(anyhow!(
-                "rate limited: Spotify's API quota for your developer app is used up; try again in {min} min"
-            ));
         }
         if tries >= 6 {
             return Err(anyhow!("rate limited: Spotify asked to wait {wait}s"));
@@ -108,6 +119,13 @@ impl Api {
     }
 }
 
+/// What an address asks for, whoever or whatever it's about: its path without the ids.
+fn kind(url: &str) -> String {
+    let path = url.trim_start_matches(API).split('?').next().unwrap_or_default();
+    let is_id = |part: &&str| part.len() == 22 && part.bytes().all(|b| b.is_ascii_alphanumeric());
+    path.split('/').filter(|part| !is_id(part)).collect::<Vec<_>>().join("/")
+}
+
 /// How many seconds an answer asks to wait before trying again.
 pub fn retry_after(r: &Response) -> Option<u64> {
     r.headers().get("retry-after")?.to_str().ok()?.trim().parse().ok()
@@ -120,12 +138,85 @@ pub fn short_err(e: &anyhow::Error) -> String {
         s
     } else if s.starts_with("403") {
         let what = s.split_whitespace().nth(1).unwrap_or("");
-        format!("Spotify refused {what} (403). Details are in resona.log.")
+        format!("Spotify refused {what} (403). Details are in feather.log.")
     } else if s.contains("404") {
         "Not found.".into()
     } else if s.contains("network") {
         "Network error. Check your connection.".into()
     } else {
         s.chars().take(140).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spotify::{auth::Login, desktop::Desktop};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::SeqCst},
+        mpsc,
+    };
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    fn api() -> Api {
+        Api {
+            http: Default::default(),
+            login: Arc::new(Login::for_test("test").into()),
+            me_id: Default::default(),
+            gate: Arc::new(tokio::sync::Semaphore::new(1)),
+            blocked_until: Default::default(),
+            used_up: Default::default(),
+            playlist_locks: Default::default(),
+            desktop: Desktop::with(Login::for_test("test"), Vec::new()),
+            events: mpsc::channel().0,
+            ctx: Default::default(),
+        }
+    }
+
+    /// Stands in for Spotify: refuses releases for hours and answers everything else. Returns its
+    /// address and how often it refused.
+    async fn serve() -> (String, Arc<AtomicUsize>) {
+        let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let at = format!("http://{}", l.local_addr().unwrap());
+        let refused = Arc::new(AtomicUsize::new(0));
+        let count = refused.clone();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = l.accept().await {
+                let mut buf = [0; 4096];
+                let n = s.read(&mut buf).await.unwrap();
+                let status = if String::from_utf8_lossy(&buf[..n]).contains("/albums?") {
+                    count.fetch_add(1, SeqCst);
+                    "429 Too Many Requests\r\nRetry-After: 55201"
+                } else {
+                    "200 OK"
+                };
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}");
+                s.write_all(answer.as_bytes()).await.unwrap();
+            }
+        });
+        (at, refused)
+    }
+
+    #[tokio::test]
+    async fn a_used_up_kind_of_request_leaves_the_rest_alone() {
+        let (api, (at, refused)) = (api(), serve().await);
+        let artist = |id: &str| format!("{at}/artists/{id}");
+        for id in ["7tYKF4w9nC0nq9CsPZTHyP", "4V8LLVI7PbaPR0K2TGSxFF"] {
+            let e = api.get(&format!("{}/albums?offset=0", artist(id))).await.unwrap_err();
+            assert_eq!(short_err(&e).split(':').next(), Some("rate limited"));
+        }
+        assert_eq!(refused.load(SeqCst), 1, "asked again before the time is up");
+        let other = artist("4V8LLVI7PbaPR0K2TGSxFF");
+        let other = tokio::time::timeout(Duration::from_secs(5), api.get(&other)).await;
+        assert!(other.expect("held back too").is_ok());
+    }
+
+    #[test]
+    fn requests_of_one_kind() {
+        let releases = kind("/artists/7tYKF4w9nC0nq9CsPZTHyP/albums?limit=10&offset=0");
+        assert_eq!(kind(&format!("{API}/artists/4V8LLVI7PbaPR0K2TGSxFF/albums?limit=10&offset=10")), releases);
+        assert_ne!(kind("/artists/4V8LLVI7PbaPR0K2TGSxFF"), releases);
+        assert_ne!(kind("/me/albums?limit=50"), releases);
     }
 }

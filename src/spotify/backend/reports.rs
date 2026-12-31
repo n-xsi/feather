@@ -114,7 +114,7 @@ impl Backend {
 
     fn apply_options(&mut self, v: &Value) {
         let Some(options) = v.get("options") else { return };
-        // Shuffle is done by Resona (Spotify's own shuffle repeats the same order), so Spotify's
+        // Shuffle is done by Feather (Spotify's own shuffle repeats the same order), so Spotify's
         // flag is expected to be off and isn't mirrored.
         self.pb.shuffle = self.settings.shuffle;
         if let Some(repeat) = options["repeat"].as_str() {
@@ -129,7 +129,7 @@ impl Backend {
     fn apply_context(&mut self, v: &Value) {
         let Some(uri) = v["context"]["uri"].as_str() else { return };
         let key = context_key(uri);
-        // Resona only ever sends plain track lists, so a real context means playback was
+        // Feather only ever sends plain track lists, so a real context means playback was
         // started from another Spotify app: follow it and stop managing the lineup.
         if self.lineup.managed {
             if !is_list(&key) {
@@ -152,7 +152,7 @@ impl Backend {
         let mut suggested = tracks("autoplay");
         suggested.truncate(SUGGESTED_MAX);
         if self.lineup.managed {
-            // Resona never adds to Spotify's queue, so anything there is left over.
+            // Feather never adds to Spotify's queue, so anything there is left over.
             self.steering.stale = from("queue").count();
         } else {
             (self.pb.queue, self.pb.upcoming) = (tracks("queue"), tracks("context"));

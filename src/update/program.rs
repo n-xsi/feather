@@ -4,11 +4,11 @@ use crate::config;
 use anyhow::Result;
 use std::{io, path::PathBuf, process::Command, sync::OnceLock};
 
-/// Command-line flag a restarted Resona gets: wait for this process id to exit first.
+/// Command-line flag a restarted Feather gets: wait for this process id to exit first.
 const WAIT_FLAG: &str = "--wait-for";
 
 /// Where this program was started from. Asking again after an update gives the wrong answer on
-/// Linux: it follows the running file, by then renamed to `resona.old`.
+/// Linux: it follows the running file, by then renamed to `feather-player.old`.
 static EXE: OnceLock<PathBuf> = OnceLock::new();
 
 /// Called first thing in `main`, before anything can be renamed.
@@ -79,9 +79,9 @@ pub(super) fn cannot_update() -> Option<&'static str> {
     if exe.ancestors().skip(1).any(|d| d.join("Cargo.toml").is_file()) {
         return Some("This copy was built from source; update it with git.");
     }
-    // Installed by a package manager (the AUR package, say): it updates Resona, not Resona itself.
+    // Installed by a package manager (the AUR package, say), which then does the updating.
     if cfg!(not(windows)) && (exe.starts_with("/usr") || exe.starts_with("/opt")) {
-        return Some("Resona was installed by your package manager; it updates Resona too.");
+        return Some("Feather was installed by your package manager; it updates Feather too.");
     }
     None
 }

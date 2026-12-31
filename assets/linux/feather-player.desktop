@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Resona
+Name=Feather
 GenericName=Music Player
 Comment=A lightweight Spotify client
-Exec=resona
-Icon=resona
+Exec=feather-player
+Icon=feather-player
 Terminal=false
 Categories=AudioVideo;Audio;Player;
 Keywords=spotify;music;player;
-StartupWMClass=resona
+StartupWMClass=feather-player

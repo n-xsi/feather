@@ -1,12 +1,12 @@
 //! Linux desktop integration over D-Bus.
 //!
 //! - MPRIS: media keys, `playerctl`, and the "now playing" widgets of bars and desktops control
-//!   Resona and show what's playing. It talks to the backend directly, not through the window, so
+//!   Feather and show what's playing. It talks to the backend directly, not through the window, so
 //!   it also works while the window is hidden on another workspace (where it isn't drawn).
-//! - One Resona at a time: a second one would stop the first one's Soloist, as both use the same
-//!   data folder. Starting Resona again asks the running one to show itself instead.
+//! - One Feather at a time: a second one would stop the first one's Soloist, as both use the same
+//!   data folder. Starting Feather again asks the running one to show itself instead.
 //!
-//! Without a session bus, all of this is skipped and Resona works as before.
+//! Without a session bus, all of this is skipped and Feather works as before.
 
 mod player;
 mod program;
@@ -28,7 +28,7 @@ use std::{
 };
 use tokio::sync::mpsc::UnboundedSender;
 
-const NAME: &str = "org.mpris.MediaPlayer2.resona";
+const NAME: &str = "org.mpris.MediaPlayer2.feather-player";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 

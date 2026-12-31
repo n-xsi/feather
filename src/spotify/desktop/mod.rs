@@ -4,7 +4,7 @@
 //! These come from the services Spotify's desktop app talks to, which only answer to a login made
 //! with that app's client ID. That login is separate from the normal one, optional, and only made
 //! when the user asks for it (Home or Settings). None of this is documented by Spotify, so every
-//! answer is read leniently and the rest of Resona works without it.
+//! answer is read leniently and the rest of Feather works without it.
 
 mod cards;
 mod lists;

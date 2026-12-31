@@ -31,14 +31,14 @@ impl App {
         self.soloist_key_row(ui);
         let busy = matches!(self.engine.state, EngineState::Downloading | EngineState::Starting);
         let can = self.settings.soloist_key && !busy;
-        let desc = "Once: open Spotify on your phone or PC, tap the devices icon and pick \"Resona\". \
+        let desc = "Once: open Spotify on your phone or PC, tap the devices icon and pick \"Feather\". \
                     Pair again to switch accounts.";
         setting_row(ui, "Your account", desc, |ui| {
             if btn(ui, "Pair again", Look::Soft, can).clicked() {
                 self.be.send(Cmd::Repair);
             }
         });
-        let desc = "Spotify's player expires every 90 days. Resona gets a fresh one from Spotify by itself.";
+        let desc = "Spotify's player expires every 90 days. Feather gets a fresh one from Spotify by itself.";
         setting_row(ui, "Player updates", desc, |ui| {
             if btn(ui, "Update now", Look::Soft, can).clicked() {
                 self.be.send(Cmd::UpdateEngine);
@@ -48,7 +48,7 @@ impl App {
 
     fn soloist_key_row(&mut self, ui: &mut Ui) {
         let (desc, hint) = if self.settings.soloist_key {
-            let desc = "Saved. Spotify's player keeps it on this PC; Resona never stores or sends it anywhere.";
+            let desc = "Saved. Spotify's player keeps it on this PC; Feather never stores or sends it anywhere.";
             (desc, "Another key")
         } else {
             ("Spotify's player needs one from your developer account, which takes Premium.", "Paste it here")
@@ -59,8 +59,10 @@ impl App {
                 self.be.send(Cmd::SaveSoloistKey(self.settings_page.key.trim().to_owned()));
                 self.settings_page.key.clear();
             }
-            plain_field(ui, &mut self.settings_page.key, hint, 180.0, true);
-            if btn(ui, "Get a key", Look::Soft, true).clicked() {
+            let get = "Get a key";
+            let room = ui.available_width() - button_w(ui, Lead::Nothing, get) - 8.0;
+            plain_field(ui, &mut self.settings_page.key, hint, room.clamp(100.0, 180.0), true);
+            if btn(ui, get, Look::Soft, true).clicked() {
                 open_link(ui, config::SOLOIST_KEY_URL);
             }
         });
@@ -73,7 +75,7 @@ fn engine_status(s: &EngineState) -> &str {
         EngineState::NeedKey => "Needs your Soloist key",
         EngineState::Downloading => "Downloading it from Spotify",
         EngineState::Starting => "Starting",
-        EngineState::Unpaired => "Waiting for you to pick \"Resona\" in a Spotify app",
+        EngineState::Unpaired => "Waiting for you to pick \"Feather\" in a Spotify app",
         EngineState::Ready => "Ready",
         EngineState::Failed(e) => e,
     }

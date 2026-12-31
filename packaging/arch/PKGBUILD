@@ -1,19 +1,19 @@
 # Maintainer: n-xsi
 #
-# Builds and installs Resona from this checkout:
+# Builds and installs Feather from this checkout:
 #     cd packaging/arch && makepkg -si
 #
 # This file isn't in the repository root on purpose: makepkg works in "<folder>/src", which there
-# would be Resona's own source code, and `makepkg -c`/`-C` delete that folder.
+# would be Feather's own source code, and `makepkg -c`/`-C` delete that folder.
 
-pkgname=resona
+pkgname=feather-player
 pkgver=0.0.0
 pkgrel=1
 pkgdesc='A light, native Spotify client with synced lyrics and local files (needs Spotify Premium)'
 arch=('x86_64' 'aarch64')
-url='https://resona.nxsi.dev'
+url='https://feather.nxsi.dev'
 license=('MIT')
-# libatomic and libpulse are for Soloist, Spotify's player, which Resona downloads on first use;
+# libatomic and libpulse are for Soloist, Spotify's player, which Feather downloads on first use;
 # xdg-utils opens the browser to sign in.
 depends=('alsa-lib' 'openssl' 'libgcc' 'glibc' 'libxkbcommon' 'libxkbcommon-x11' 'wayland'
          'libx11' 'libxcursor' 'libxi' 'libxrandr' 'vulkan-icd-loader' 'libglvnd' 'fontconfig'
@@ -23,8 +23,10 @@ optdepends=('pipewire-pulse: sound through PipeWire (or use PulseAudio)'
             'pipewire-alsa: local files through PipeWire (pulseaudio-alsa for PulseAudio)'
             'xdg-desktop-portal: choose music folders (with a backend for your desktop)'
             'noto-fonts-cjk: Chinese, Japanese and Korean titles and lyrics')
-provides=('resona')
-conflicts=('resona-bin')
+provides=('feather-player')
+conflicts=('feather-player-bin' 'resona')
+# Its name before 0.6.0.
+replaces=('resona')
 # makepkg's link-time optimization turns the bundled C code (aws-lc) into objects Rust's
 # linker can't use; Cargo does its own LTO. The program is stripped by Cargo too, so there's
 # nothing for the debug package makepkg would otherwise build and install along with this one.
@@ -66,9 +68,9 @@ check() {
 
 package() {
     cd "$_repo"
-    install -Dm755 target/release/resona "$pkgdir/usr/bin/resona"
-    install -Dm644 assets/linux/resona.desktop "$pkgdir/usr/share/applications/resona.desktop"
-    install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/resona.png"
+    install -Dm755 target/release/feather "$pkgdir/usr/bin/feather-player"
+    install -Dm644 assets/linux/feather-player.desktop "$pkgdir/usr/share/applications/feather-player.desktop"
+    install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/feather-player.png"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 assets/fonts/LICENSE-*.txt assets/linux/LICENSE-*.txt -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

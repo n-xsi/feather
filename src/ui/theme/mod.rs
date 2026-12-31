@@ -1,8 +1,8 @@
-//! Resona's look: its colours, typefaces and egui's own style.
+//! Feather's look: its colours, typefaces and egui's own style.
 //!
-//! Colour comes from the music. The window takes a dark tint from the cover that's playing, its
-//! surfaces are greys with a trace of the same hue, and one light tone of it marks what's playing
-//! (see `tint`). Nothing else is coloured. The full-screen player has a look of its own (`stage`).
+//! Colour comes from the music, or from a theme. The window takes a dark tint from the cover that's
+//! playing, its surfaces are greys with a trace of the same hue, and one light tone of it marks
+//! what's playing (see `tint` and `seed`). Nothing else is coloured.
 
 use eframe::egui::Color32;
 use std::cell::Cell;
@@ -10,16 +10,19 @@ use std::cell::Cell;
 mod faces;
 mod fonts;
 pub mod ic;
-pub mod stage;
+mod seed;
 mod style;
 
-pub use fonts::{body, digits, for_rtl, heavy, icon, install_fonts, semi, typed};
+pub use fonts::{body, digits, for_rtl, heavy, icon, install_fonts, mark_font, semi, typed};
+pub use seed::Seed;
+#[cfg(test)]
+pub use seed::tests as seed_tests;
 pub use style::{color_style, install_style};
 
 pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF6);
 /// On light buttons, which are `TEXT` coloured.
 pub const INK: Color32 = Color32::from_rgb(0x16, 0x16, 0x18);
-pub const DANGER: Color32 = Color32::from_rgb(0xF0, 0x86, 0x7E);
+pub const DANGER: Color32 = Color32::from_rgb(0xF3, 0x95, 0x8D);
 
 /// The colours of the moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,12 +31,17 @@ pub struct Tones {
     pub frame: [Color32; 2],
     /// The page and the player bar, which lie on the frame.
     pub page: Color32,
+    /// A card that isn't on the page.
+    pub card: Color32,
     /// A row of the page under the pointer.
     pub hover: Color32,
-    /// Fields, menus and the selected place.
+    /// Fields, buttons and the selected place.
     pub raised: Color32,
     /// `raised`, under the pointer.
     pub lifted: Color32,
+    /// What lies over everything else, like menus, and a row of one under the pointer.
+    pub menu: Color32,
+    pub menu_hot: Color32,
     pub line: Color32,
     /// Second lines and resting icons.
     pub dim: Color32,
@@ -45,8 +53,26 @@ pub struct Tones {
     pub stage: bool,
 }
 
+impl Tones {
+    /// The same for the full-screen player, whose surfaces lie on colours that move: they're see-through.
+    pub fn on_stage(self) -> Self {
+        let white = Color32::from_white_alpha;
+        Tones {
+            card: white(24),
+            hover: white(24),
+            raised: white(32),
+            lifted: white(50),
+            line: white(28),
+            dim: white(178),
+            faint: white(145),
+            stage: true,
+            ..self
+        }
+    }
+}
+
 thread_local! {
-    static NOW: Cell<Tones> = const { Cell::new(stage::TONES) };
+    static NOW: Cell<Tones> = Cell::new(Seed::default().tones());
 }
 
 /// The colours to draw with.

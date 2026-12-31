@@ -1,7 +1,7 @@
-//! Hands Resona's memory back to Windows while the window is minimized.
+//! Hands Feather's memory back to Windows while the window is minimized.
 //!
 //! A minimized music player only needs its audio, which Soloist plays. So once the window has
-//! been minimized for a few seconds, the pages Resona was holding for drawing are released to
+//! been minimized for a few seconds, the pages Feather was holding for drawing are released to
 //! Windows (the way Firefox does on minimize). Nothing is lost: Windows keeps them on its
 //! standby list and they come back the moment the window is drawn again.
 
@@ -20,7 +20,7 @@ pub fn watch(window: &impl raw_window_handle::HasWindowHandle) {
     let Ok(handle) = window.window_handle() else { return };
     let raw_window_handle::RawWindowHandle::Win32(h) = handle.as_raw() else { return };
     let hwnd = h.hwnd.get();
-    let _ = std::thread::Builder::new().name("resona-trim".into()).spawn(move || {
+    let _ = std::thread::Builder::new().name("feather-trim".into()).spawn(move || {
         let mut minimized_for = Duration::ZERO;
         let mut released = false;
         let step = Duration::from_secs(1);

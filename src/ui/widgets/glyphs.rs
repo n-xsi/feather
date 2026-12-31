@@ -2,12 +2,21 @@
 
 use crate::ui::prelude::*;
 
-/// The mark: a record. In the colour of what's playing, with the frame showing through its hole.
-pub fn mark(p: &Painter, c: Pos2, r: f32, hole: Color32) {
-    let col = tone().live;
-    p.circle_filled(c, r, col);
-    p.circle_filled(c, r * 0.80, lerp_color(col, hole, 0.16));
-    p.circle_filled(c, r * 0.34, hole);
+/// How high the app's mark is when its bars are `apart` from each other. They're sharp wherever that
+/// is a whole number of pixels.
+pub fn mark_height(apart: f32) -> f32 {
+    apart / 0.1569
+}
+
+/// The app's mark (assets/mark.svg), 0.8 as wide as it's high. It never takes the cover's colour.
+pub fn mark(p: &Painter, c: Pos2, apart: f32) {
+    p.text(c, Align2::CENTER_CENTER, "F", mark_font(mark_height(apart)), TEXT);
+}
+
+/// The mark, in the same place, with the app's name beside it (assets/logo.svg).
+pub fn logo(p: &Painter, c: Pos2, apart: f32) {
+    let height = mark_height(apart);
+    p.text(c - vec2(height * 0.495, 0.0), Align2::LEFT_CENTER, "L", mark_font(height), TEXT);
 }
 
 /// Liked Songs' cover, where there's only room for a heart.

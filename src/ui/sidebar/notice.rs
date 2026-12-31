@@ -26,7 +26,7 @@ impl App {
         let (title, line) = match &self.engine.state {
             EngineState::NeedKey => ("Add your Soloist key", "Spotify's player needs it before it can play."),
             EngineState::Unpaired => {
-                ("Pick \"Resona\" in Spotify", "Once: open Spotify on your phone or PC and tap the devices icon.")
+                ("Pick \"Feather\" in Spotify", "Once: open Spotify on your phone or PC and tap the devices icon.")
             }
             EngineState::Failed(e) => ("The player stopped", e.as_str()),
             EngineState::Downloading => ("Getting the player", "Downloading it from Spotify."),
@@ -56,7 +56,7 @@ impl App {
         let text_h = title.size().y + 2.0 + line.size().y;
         let h = 12.0 + text_h + if n.act.is_some() { 12.0 + 34.0 + 12.0 } else { 14.0 };
         let r = Rect::from_min_size(pos2(rect.left() + 12.0, rect.bottom() - h), vec2(w, h));
-        ui.painter().rect_filled(r, R_CARD, tone().page);
+        ui.painter().rect_filled(r, R_CARD, tone().card);
         if let Some(kind) = &n.device {
             paint_device(ui.painter(), pos2(r.left() + 22.0, r.top() + 12.0 + text_h / 2.0), 17.0, kind, tone().live);
         }
@@ -81,7 +81,7 @@ impl App {
             Some((label, _)) => format!("{}\n{}\n{label}", n.title, n.line),
             None => format!("{}\n{}", n.title, n.line),
         };
-        ui.painter().rect_filled(Rect::from_center_size(c, vec2(44.0, 44.0)), R_CARD, tone().page);
+        ui.painter().rect_filled(Rect::from_center_size(c, vec2(44.0, 44.0)), R_CARD, tone().card);
         let resp = icon_btn(ui, c, 40.0, ("", 15.0), true, &tip, Id::unique("rail-notice"));
         match &n.device {
             Some(kind) => paint_device(ui.painter(), c, 17.0, kind, tone().live),

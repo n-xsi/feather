@@ -1,4 +1,4 @@
-//! Soloist as a process of this PC: hidden, and never outliving Resona.
+//! Soloist as a process of this PC: hidden, and never outliving Feather.
 
 use super::data_dir;
 use std::{io, time::Duration};
@@ -14,7 +14,7 @@ pub fn hidden(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// Start Soloist so that it ends with Resona, even if that crashes.
+/// Start Soloist so that it ends with Feather, even if that crashes.
 pub fn spawn(cmd: &mut Command) -> io::Result<Child> {
     #[cfg(target_os = "linux")]
     bind_to_app_on_spawn(cmd);
@@ -24,7 +24,7 @@ pub fn spawn(cmd: &mut Command) -> io::Result<Child> {
     Ok(child)
 }
 
-/// A job object that kills everything in it when Resona exits (even on a crash), so Soloist
+/// A job object that kills everything in it when Feather exits (even on a crash), so Soloist
 /// never keeps playing after the window is gone.
 #[cfg(windows)]
 fn bind_to_app(child: &Child) {
@@ -55,7 +55,7 @@ fn bind_to_app(child: &Child) {
     }
 }
 
-/// Linux: have the kernel stop Soloist when Resona exits (even on a crash).
+/// Linux: have the kernel stop Soloist when Feather exits (even on a crash).
 #[cfg(target_os = "linux")]
 fn bind_to_app_on_spawn(cmd: &mut Command) {
     // Safety: prctl is async-signal-safe, as pre_exec requires.
@@ -67,7 +67,7 @@ fn bind_to_app_on_spawn(cmd: &mut Command) {
     }
 }
 
-/// Kill a Soloist left behind by a previous run of Resona (it would hold the data dir lock).
+/// Kill a Soloist left behind by a previous run of Feather (it would hold the data dir lock).
 pub async fn kill_stale() {
     if let Ok(s) = fs::read_to_string(data_dir().join("soloist.pid")).await
         && let Ok(pid) = s.trim().parse::<u32>()

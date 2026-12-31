@@ -30,12 +30,23 @@ impl Wash {
         let Ok(ImagePoll::Ready { image }) = ctx.try_load_image(&art_uri(&url, 48.0), SizeHint::default()) else {
             return;
         };
+        self.turn_to(url, palette_of(&image), now);
+    }
+
+    /// Go over to the colours of a theme.
+    pub fn stay(&mut self, theme: Palette, now: f64) {
+        if self.now.as_ref().is_none_or(|(_, p)| *p != theme) {
+            self.turn_to(String::new(), theme, now);
+        }
+    }
+
+    fn turn_to(&mut self, url: String, colours: Palette, now: f64) {
         // In the middle of a change, the newer colours count once it's past half.
         if let Some((_, p)) = self.now.as_ref().filter(|_| now - self.changed_at > 0.8) {
             self.before = *p;
         }
         self.changed_at = now;
-        self.now = Some((url, palette_of(&image)));
+        self.now = Some((url, colours));
     }
 
     /// The field over `full` at this moment. It keeps the window drawing: it's always moving.
@@ -48,22 +59,6 @@ impl Wash {
         }
         let to = self.now.as_ref().map_or(DEFAULT_PALETTE, |(_, p)| *p);
         Field { from: self.before, to, mix, t: now as f32, full }
-    }
-}
-
-/// What lies behind lyrics, so a dim line can be painted as a solid mix with it.
-#[derive(Clone, Copy)]
-pub enum Backdrop {
-    Flat(Color32),
-    Field(Field),
-}
-
-impl Backdrop {
-    pub fn at(&self, p: Pos2) -> Color32 {
-        match self {
-            Backdrop::Flat(c) => *c,
-            Backdrop::Field(f) => f.at(p),
-        }
     }
 }
 
@@ -80,7 +75,8 @@ pub struct Field {
 }
 
 impl Field {
-    fn at(&self, p: Pos2) -> Color32 {
+    /// Its colour at a point.
+    pub fn at(&self, p: Pos2) -> Color32 {
         let x = (p.x - self.full.left()) / self.full.width().max(1.0);
         let y = (p.y - self.full.top()) / self.full.height().max(1.0);
         let aspect = self.full.width() / self.full.height().max(1.0);

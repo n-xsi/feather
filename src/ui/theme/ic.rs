@@ -1,4 +1,4 @@
-//! Icons, as Segoe Fluent Icons code points. (On Linux, Resona's own icon font has Phosphor icons at
+//! Icons, as Segoe Fluent Icons code points. (On Linux, Feather's own icon font has Phosphor icons at
 //! the same ones: see assets/linux/mkicons.py.)
 
 pub const PLAY: &str = "\u{E768}";

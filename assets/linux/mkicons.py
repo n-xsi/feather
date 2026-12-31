@@ -1,6 +1,6 @@
-"""Builds resona-icons.ttf, the icon font Resona uses where Segoe Fluent Icons isn't available
+"""Builds icons.ttf, the icon font Feather uses where Segoe Fluent Icons isn't available
 (Linux). Each icon comes from Phosphor (MIT licensed, see LICENSE-phosphor.txt) and is placed at
-the Segoe Fluent code point Resona already draws (src/ui/theme.rs, `ic`), so the drawing code is
+the Segoe Fluent code point Feather already draws (src/ui/theme/ic.rs), so the drawing code is
 the same on every platform.
 
 Usage: python mkicons.py <Phosphor.ttf> <Phosphor-Fill.ttf> <codepoints.rs>
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-# Segoe code point -> (variant, Phosphor name). One line per `ic` constant in theme.rs.
+# Segoe code point -> (variant, Phosphor name). One line per constant in ic.rs.
 ICONS = {
     0xE768: ("fill", "PLAY"),
     0xE892: ("fill", "SKIP_BACK"),
@@ -103,8 +103,8 @@ def main(regular_path, fill_path, codepoints_path):
     name_table = out["name"]
     for rec in list(name_table.names):
         if rec.nameID in (1, 4, 6, 16):
-            name_table.setName("ResonaIcons" if rec.nameID == 6 else "Resona Icons", rec.nameID, rec.platformID, rec.platEncID, rec.langID)
-    target = Path(__file__).with_name("resona-icons.ttf")
+            name_table.setName("AppIcons" if rec.nameID == 6 else "App Icons", rec.nameID, rec.platformID, rec.platEncID, rec.langID)
+    target = Path(__file__).with_name("icons.ttf")
     out.save(target)
     print(f"{target.name}: {len(glyph_order) - 1} glyphs, {target.stat().st_size // 1024} KB")
 

@@ -10,7 +10,7 @@ mod rows;
 mod sheet;
 mod sweep;
 
-use crate::ui::{bidi, open::open_link, prelude::*, stage::Backdrop};
+use crate::ui::{bidi, open::open_link, prelude::*, surface::Backdrop};
 use plain::plain_sheet;
 use sheet::Sheet;
 
@@ -56,7 +56,7 @@ impl App {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
         // Larger in larger windows.
         let size = (r.width() * 0.042).min(h * 0.075).clamp(24.0, 44.0);
-        self.lyrics_sheet(ui, r, size, Backdrop::Flat(tone().page), true);
+        self.lyrics_sheet(ui, r, size, Backdrop::panel(ui.ctx()), true);
         self.lyrics_credit(ui, pos2(r.left(), r.bottom() + 14.0));
     }
 
@@ -99,11 +99,7 @@ impl App {
         let lay_out = |ui: &Ui, s: &str, col| ui.painter().layout_job(bidi::job(s, body(12.0), col));
         let (mut x, mut over) = (at.x, false);
         for (i, (name, link)) in l.credit.iter().enumerate() {
-            let before = match i {
-                0 => "Lyrics from ",
-                _ if tone().stage => "  ·  ",
-                _ => ", ",
-            };
+            let before = if i == 0 { "Lyrics from " } else { ", " };
             let g = lay_out(ui, before, words);
             let w = g.size().x;
             ui.painter().galley(pos2(x, at.y), g, words);

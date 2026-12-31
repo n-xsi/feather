@@ -7,7 +7,7 @@ use crate::{
 };
 
 pub struct Sample {
-    /// `RESONA_PREVIEW_SONGS` swaps the made-up songs for real ones.
+    /// `FEATHER_PREVIEW_SONGS` swaps the made-up songs for real ones.
     pub real: Option<Home>,
     /// Addresses of covers.
     pics: Vec<String>,
@@ -79,7 +79,7 @@ pub fn picture(path: &str) -> String {
     format!("file://{}", path.replace('\\', "/"))
 }
 
-/// The pictures in the folder `RESONA_PREVIEW_ART`.
+/// The pictures in the folder `FEATHER_PREVIEW_ART`.
 fn pictures() -> Vec<String> {
     let files = var("ART").and_then(|dir| std::fs::read_dir(dir).ok());
     files.into_iter().flatten().flatten().map(|f| picture(&f.path().display().to_string())).collect()

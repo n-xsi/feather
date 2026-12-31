@@ -33,6 +33,12 @@ fn linear(l: f32, a: f32, b: f32) -> [f32; 3] {
 
 /// The colour of lightness `l` in the hue of `ab`, as strong as `chroma` or as the screen can show.
 pub fn paint(l: f32, ab: [f32; 2], chroma: f32) -> Color32 {
+    let [r, g, b] = srgb(l, ab, chroma).map(|v| (v * 255.0).round() as u8);
+    Color32::from_rgb(r, g, b)
+}
+
+/// The same as red, green and blue, 0..1.
+pub fn srgb(l: f32, ab: [f32; 2], chroma: f32) -> [f32; 3] {
     let len = ab[0].hypot(ab[1]).max(1e-6);
     let mut c = chroma;
     let mut rgb = linear(l, ab[0] / len * c, ab[1] / len * c);
@@ -40,12 +46,10 @@ pub fn paint(l: f32, ab: [f32; 2], chroma: f32) -> Color32 {
         c *= 0.94;
         rgb = linear(l, ab[0] / len * c, ab[1] / len * c);
     }
-    let [r, g, b] = rgb.map(|v| {
+    rgb.map(|v| {
         let v = v.clamp(0.0, 1.0);
-        let v = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
-        (v * 255.0).round() as u8
-    });
-    Color32::from_rgb(r, g, b)
+        if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+    })
 }
 
 #[cfg(test)]

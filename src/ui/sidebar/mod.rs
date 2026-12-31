@@ -72,15 +72,13 @@ impl App {
         });
     }
 
-    /// The mark, the name, and a button that folds all this to the rail.
+    /// The logo, and a button that folds all this to the rail.
     fn side_head(&mut self, ui: &mut Ui, rect: Rect, folded: bool) {
         let cy = rect.top() + GAP + TOP_H / 2.0;
-        let hole = frame_at(ui.max_rect(), pos2(rect.left() + 30.0, cy));
         if folded {
-            return mark(ui.painter(), pos2(rect.center().x, cy), 11.0, hole);
+            return mark(ui.painter(), pos2(rect.center().x, cy), 4.0);
         }
-        mark(ui.painter(), pos2(rect.left() + 31.0, cy), 11.0, hole);
-        ui.painter().text(pos2(rect.left() + 52.0, cy - 0.5), Align2::LEFT_CENTER, "Resona", heavy(19.0), TEXT);
+        logo(ui.painter(), pos2(rect.left() + 31.0, cy), 4.0);
         let (c, id) = (pos2(rect.right() - 26.0, cy), Id::unique("side-fold"));
         if icon_btn(ui, c, 32.0, (ic::PANE_CLOSE, 13.0), false, "Fold the sidebar (Ctrl+B)", id).clicked() {
             self.set_collapsed(true);

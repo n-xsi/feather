@@ -9,7 +9,7 @@ pub struct LocalFiles {
     pub songs: Vec<Track>,
     pub loaded: bool,
     pub scanning: bool,
-    /// It has been looked for since Resona started.
+    /// It has been looked for since Feather started.
     pub asked: bool,
     filter: String,
     /// The answer from the open "Add folder" dialog.
@@ -103,22 +103,27 @@ impl App {
         let (at, w) = (ui.cursor().min, ui.available_width());
         let none = songs.is_empty();
         let x = if none { at.x } else { self.play_buttons(ui, at, "local", songs) + 14.0 };
-        let tools = Rect::from_min_max(pos2(x, at.y), at + vec2(w, 44.0));
-        let row = egui::UiBuilder::new().max_rect(tools).layout(egui::Layout::left_to_right(egui::Align::Center));
         let (picking, scanning) = (self.local.picking.is_some(), self.local.scanning);
+        let add = if picking { "Choose a folder" } else { "Add folder" };
+        let scan = if scanning { "Scanning" } else { "Scan again" };
+        // In a row of their own where there's no room beside Play.
+        let need = button_w(ui, Lead::Nothing, add) + 8.0 + button_w(ui, Lead::Nothing, scan);
+        let first = if x + need > at.x + w { at + vec2(0.0, 54.0) } else { pos2(x, at.y) };
+        let tools = Rect::from_min_max(first, pos2(at.x + w, first.y + 44.0));
+        let row = egui::UiBuilder::new().max_rect(tools).layout(egui::Layout::left_to_right(egui::Align::Center));
         ui.scope_builder(row, |ui| {
             let look = if none { Look::Main } else { Look::Soft };
-            if btn(ui, if picking { "Choose a folder" } else { "Add folder" }, look, !picking).clicked() {
+            if btn(ui, add, look, !picking).clicked() {
                 self.pick_folder();
             }
-            if btn(ui, if scanning { "Scanning" } else { "Scan again" }, Look::Soft, !scanning).clicked() {
+            if btn(ui, scan, Look::Soft, !scanning).clicked() {
                 self.scan_local();
             }
         });
         if picking {
             ui.ctx().request_repaint_after(Duration::from_millis(200));
         }
-        ui.advance_cursor_after_rect(Rect::from_min_size(at, vec2(w, 44.0)));
+        ui.advance_cursor_after_rect(Rect::from_min_max(at, tools.max));
     }
 
     /// The folders looked in. Each opens in the file manager; its cross stops looking there.
@@ -160,12 +165,13 @@ impl App {
             }
             return;
         }
-        let w = ui.available_width().min(260.0);
+        let length = model::fmt_total(songs.iter().map(|t| t.duration_ms).sum());
+        let all = format!("{}, {length}", plural(songs.len(), "song"));
+        let w = (ui.available_width() - text_width(ui, &all, body(14.0)) - 24.0).clamp(120.0, 260.0);
         ui.horizontal(|ui| {
             search_field(ui, &mut self.local.filter, "local", "Filter", w, 36.0, false);
             ui.add_space(14.0);
-            let length = model::fmt_total(songs.iter().map(|t| t.duration_ms).sum());
-            quiet(ui, &format!("{}, {length}", plural(songs.len(), "song")));
+            quiet(ui, &all);
         });
         ui.add_space(14.0);
         let filter = Filter::of(&self.local.filter);

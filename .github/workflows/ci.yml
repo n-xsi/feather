@@ -35,11 +35,11 @@ jobs:
           export DISPLAY=:99
           Xvfb :99 -screen 0 1440x900x24 &
           sleep 2
-          RESONA_PREVIEW=home target/release/resona &
+          FEATHER_PREVIEW=home target/release/feather &
           app=$!
           sleep 25
           import -window root preview.png
-          cat ~/.cache/Resona-preview/resona-preview.log 2>/dev/null || true
+          cat ~/.cache/feather-player-preview/feather-preview.log 2>/dev/null || true
           # Still running after 25 seconds, or the test fails.
           kill "$app"
       - uses: actions/upload-artifact@v4
@@ -66,7 +66,14 @@ jobs:
           # Installing the dependencies also checks that each one exists in Arch's repositories.
           (. ./PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}")
           sudo -u builder makepkg -f --noconfirm
-          pacman -U --noconfirm resona-*.pkg.tar.zst
-          pacman -Qi resona | head -5
-          pacman -Ql resona
-          test -x /usr/bin/resona
+          # Install it as an update of the package's old name (before 0.6.0), from a repository that
+          # still has that name too: pacman should swap the two.
+          mkdir /old /repo && chown builder /old
+          printf 'pkgname=resona\npkgver=0.5.6\npkgrel=1\narch=(any)\n' > /old/PKGBUILD
+          (cd /old && sudo -u builder makepkg --noconfirm && pacman -U --noconfirm resona-*.pkg.tar.zst)
+          cp feather-player-*.pkg.tar.zst /repo/ && repo-add /repo/resona.db.tar.zst /repo/feather-player-*.pkg.tar.zst
+          printf '\n[resona]\nSigLevel = Never\nServer = file:///repo\n' >> /etc/pacman.conf
+          pacman -Syu --noconfirm
+          pacman -Qi feather-player | head -5
+          pacman -Ql feather-player
+          test -x /usr/bin/feather-player && ! pacman -Q resona

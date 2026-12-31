@@ -25,15 +25,15 @@ fn younger(key: &str, age: Duration) -> bool {
 impl Api {
     pub async fn artist(&self, id: &str) -> Result<()> {
         let key = format!("artist:{id}");
-        let mut known = ArtistExtra::default();
+        let mut known = ArtistPage::default();
         if let Some(page) = config::load_json::<ArtistPage>(&key) {
-            known = page.extra.clone();
+            known = page.clone();
             if self.show_saved_artist(id, &key, page).await {
                 return Ok(());
             }
         }
         let (u1, u2) = (format!("/artists/{id}"), format!("/artists/{id}/top-tracks?market=from_token"));
-        let (artist, top, albums, extra) =
+        let (artist, top, (mut albums, complete), extra) =
             tokio::join!(self.get(&u1), self.get(&u2), self.discography(id), self.artist_extra(id));
         let artist: Artist = serde_json::from_value(artist?).unwrap_or_default();
         let mut top = top.map(|v| model::list::<Track>(v.get("tracks"))).unwrap_or_default();
@@ -42,10 +42,16 @@ impl Api {
             top = self.songs_by(&artist).await;
         }
         model::dedupe_by_name(&mut top);
-        // A banner that couldn't be loaded this time is kept from before.
-        let extra = if extra == ArtistExtra::default() { known } else { extra };
+        // What couldn't be loaded this time is kept from before.
+        let extra = if extra == ArtistExtra::default() { known.extra } else { extra };
+        if !complete && albums.len() < known.albums.len() {
+            albums = known.albums;
+        }
         let page = ArtistPage { artist, top, albums, extra };
-        config::save_json(&key, &page);
+        // Without all of its releases, the next visit asks again.
+        if complete {
+            config::save_json(&key, &page);
+        }
         self.emit(Ev::Artist(page));
         Ok(())
     }
@@ -94,22 +100,24 @@ impl Api {
         })
     }
 
-    /// All of an artist's releases (albums, singles, compilations, appearances), newest first
-    /// within each group. Pages of 10, fetched together once the total is known.
-    async fn discography(&self, id: &str) -> Vec<Album> {
+    /// An artist's releases (albums, singles, compilations, appearances), newest first within each
+    /// group, and whether that's all of them. Pages of 10, fetched together once the total is known.
+    async fn discography(&self, id: &str) -> (Vec<Album>, bool) {
         let url = |offset: u64| {
             format!("/artists/{id}/albums?include_groups=album,single,compilation,appears_on&limit=10&offset={offset}")
         };
-        let Ok(first) = self.get(&url(0)).await else { return Vec::new() };
+        let Ok(first) = self.get(&url(0)).await else { return (Vec::new(), false) };
         let total = first["total"].as_u64().unwrap_or(0).min(RELEASES_MAX);
         let more = (10..total).step_by(10).map(|offset| async move { self.get(&url(offset)).await });
+        let more = join_all(more).await;
+        let complete = more.iter().all(Result::is_ok);
         let mut out = model::page::<Album>(&first, None).items;
-        for v in join_all(more).await.into_iter().flatten() {
+        for v in more.into_iter().flatten() {
             out.extend(model::page::<Album>(&v, None).items);
         }
         let mut seen = HashSet::new();
         out.retain(|a| seen.insert(a.id.clone()));
-        out
+        (out, complete)
     }
 
     /// Every song the artist is credited on, from all their releases: newest release first,
@@ -122,8 +130,8 @@ impl Api {
                 return Ok(());
             }
         }
-        let mut releases = match config::load_json::<ArtistPage>(&format!("artist:{id}")) {
-            Some(p) if !p.albums.is_empty() => p.albums,
+        let (mut releases, complete) = match config::load_json::<ArtistPage>(&format!("artist:{id}")) {
+            Some(p) if !p.albums.is_empty() => (p.albums, true),
             _ => self.discography(id).await,
         };
         releases.sort_by(|a, b| b.release_date.cmp(&a.release_date));
@@ -141,7 +149,9 @@ impl Api {
             }
         }
         log::info!("artist songs: {} from {} releases", songs.len(), releases.len());
-        config::save_json(&key, &songs);
+        if complete {
+            config::save_json(&key, &songs);
+        }
         self.emit(Ev::ArtistSongs(id.to_owned(), songs));
         Ok(())
     }

@@ -1,9 +1,16 @@
-//! What comes before the player: starting, entering a Client ID and signing in.
+//! What comes before the player: starting, entering a Client ID, signing in, and the first time a
+//! version runs, what's new in it.
+
+mod welcome;
+
+pub use welcome::Welcome;
 
 use crate::ui::{
     open::open_link,
     prelude::*,
-    window::{drag_zone, paint_frame, window_buttons},
+    surface,
+    surface::{Backdrop, paint_frame, panel_edge},
+    window::{drag_zone, window_buttons},
 };
 use egui::emath::GuiRounding as _;
 
@@ -35,25 +42,25 @@ impl App {
     /// Everything shown until the user is signed in.
     pub fn sign_in(&mut self, ui: &mut Ui) {
         let full = ui.max_rect();
-        paint_frame(ui.painter(), full);
+        paint_frame(ui, full);
         drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), 60.0)), "drag-frame");
-        match self.phase {
+        inside(ui, full.shrink2(vec2(12.0, 56.0)), |ui| match self.phase {
             Phase::Login(_) => self.login_screen(ui),
             Phase::Setup(_) => self.setup_screen(ui),
             // This takes a moment at most: just the mark.
-            _ => mark(ui.painter(), full.center(), 26.0, frame_at(full, full.center())),
-        }
+            _ => mark(ui.painter(), full.center(), 10.0),
+        });
         window_buttons(ui, full.right() - 12.0, full.top() + 32.0, tone().dim, tone().raised);
     }
 
     fn login_screen(&mut self, ui: &mut Ui) {
         let Phase::Login(login) = &self.phase else { return };
         let (mut go, mut to_setup) = (false, false);
-        panel(ui, 420.0, "login", |ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
-            mark(ui.painter(), r.center(), 28.0, tone().page);
-            ui.add_space(22.0);
-            title_line(ui, "Sign in to Resona");
+        panel(ui, 420.0, "login", 0.0, |ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(46.0, 58.0), Sense::hover());
+            mark(ui.painter(), r.center(), 9.0);
+            ui.add_space(20.0);
+            title_line(ui, "Sign in to Feather");
             note(ui, "Sign in with Spotify to load your library.");
             ui.add_space(26.0);
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::hover());
@@ -87,7 +94,7 @@ impl App {
     fn setup_screen(&mut self, ui: &mut Ui) {
         let Phase::Setup(setup) = &mut self.phase else { return };
         let mut done = None;
-        panel(ui, 620.0, "setup", |ui| {
+        panel(ui, 620.0, "setup", 0.0, |ui| {
             title_line(ui, "Connect your Spotify developer app");
             note(
                 ui,
@@ -118,28 +125,41 @@ impl App {
     }
 }
 
-/// A panel in the middle of the window, as high as what's in it.
-fn panel(ui: &mut Ui, w: f32, id: &str, add: impl FnOnce(&mut Ui)) {
-    const PAD: Vec2 = vec2(40.0, 36.0);
-    let full = ui.max_rect();
+/// The margins of a panel.
+const PAD: Vec2 = vec2(40.0, 36.0);
+
+/// A panel in the middle of where `ui` is, as high as what's in it and `foot` below that, which stays
+/// if the rest has to scroll. Returns where it is.
+fn panel(ui: &mut Ui, w: f32, id: &str, foot: f32, add: impl FnOnce(&mut Ui)) -> Rect {
+    let room = ui.max_rect();
     let id = Id::unique(("panel", id));
     let known = ui.data(|d| d.get_temp::<f32>(id));
-    let room = full.height() - 2.0 * 56.0;
-    let h = (known.unwrap_or(420.0) + 2.0 * PAD.y).min(room);
-    let r = Rect::from_center_size(full.center(), vec2(w.min(full.width() - 24.0), h)).round_ui();
-    ui.painter().rect_filled(r, R_PAGE, tone().page);
-    let out = inside(ui, r.shrink2(PAD), |ui| {
+    let h = (known.unwrap_or(420.0) + foot + 2.0 * PAD.y).min(room.height());
+    let r = Rect::from_center_size(room.center(), vec2(w.min(room.width()), h)).round_ui();
+    surface::panel(ui, r);
+    let mut part = r.shrink2(PAD);
+    let w = part.width();
+    // What scrolls ends above the foot, and its bar goes into the margin.
+    part.max += vec2(18.0, -foot);
+    let out = inside(ui, part, |ui| {
         // Its height is known only once it's laid out.
         if known.is_none() {
             ui.set_opacity(0.0);
             ui.ctx().request_repaint();
         }
-        egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+        let mut out = egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+            ui.set_max_width(w);
             add(ui);
             ui.min_rect().height()
-        })
+        });
+        // (Wider than the text, so that all of it fades.)
+        out.inner_rect = out.inner_rect.expand2(vec2(8.0, 0.0));
+        fade_edges(ui, &out, 28.0, Backdrop::panel(ui.ctx()));
+        out
     });
+    panel_edge(ui, r);
     ui.data_mut(|d| d.insert_temp(id, out.inner));
+    r
 }
 
 /// In place of the button while the browser is open.

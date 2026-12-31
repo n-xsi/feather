@@ -15,7 +15,7 @@ impl Api {
         })
     }
 
-    /// The device playing, if any and if it isn't Resona's.
+    /// The device playing, if any and if it isn't Feather's.
     pub async fn playing_device(&self) -> Result<Option<Device>> {
         let v = self.get("/me/player").await?;
         let Some(d) = v.get("device") else { return Ok(None) };

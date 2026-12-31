@@ -2,31 +2,38 @@
 
 mod about;
 mod account;
+mod custom;
 mod parts;
 mod playback;
 mod shortcuts;
 mod storage;
+mod theme_card;
+mod theme_editor;
 
 pub use account::CONNECT_INFO;
-pub use parts::setting_row;
+pub use parts::{segments, setting_row};
+pub use theme_card::{LABEL_H, music_card, new_card, theme_card};
 
 use crate::ui::{keybinds::Action, prelude::*};
 use parts::section;
+use theme_editor::Pads;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SettingsTab {
     #[default]
     Account,
     Playback,
+    Customization,
     Shortcuts,
     Updates,
     Storage,
     About,
 }
 
-const TABS: [(SettingsTab, &str); 6] = [
+const TABS: [(SettingsTab, &str); 7] = [
     (SettingsTab::Account, "Account"),
     (SettingsTab::Playback, "Playback"),
+    (SettingsTab::Customization, "Customization"),
     (SettingsTab::Shortcuts, "Shortcuts"),
     (SettingsTab::Updates, "Updates"),
     (SettingsTab::Storage, "Storage"),
@@ -42,6 +49,12 @@ pub struct SettingsPage {
     pub client_id: String,
     pub key: String,
     pub cache_sizes: Option<CacheSizes>,
+    /// The fields a theme's colours are picked from, once they've been needed.
+    pads: Option<Pads>,
+    /// A theme was just made, and its editor should be on screen.
+    made_theme: bool,
+    /// The appearance has changed since it was last saved.
+    unsaved: bool,
 }
 
 impl App {
@@ -62,6 +75,7 @@ impl App {
         match self.settings_page.tab {
             SettingsTab::Account => self.account_settings(ui),
             SettingsTab::Playback => self.playback_settings(ui, &mut s),
+            SettingsTab::Customization => self.customization(ui),
             SettingsTab::Shortcuts => self.shortcut_settings(ui),
             SettingsTab::Updates => section(ui, "", |ui| self.update_settings(ui, &mut s)),
             SettingsTab::Storage => self.storage_settings(ui, &mut s),

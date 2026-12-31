@@ -1,6 +1,6 @@
 //! Rows of the menus that open on a click, and buttons that open one.
 
-use crate::ui::prelude::*;
+use crate::ui::{prelude::*, surface::edge};
 
 /// Width for a menu row: just its content while egui measures the menu (its sizing pass),
 /// then the menu's full width, so every row's highlight lines up.
@@ -33,7 +33,7 @@ fn menu_row(ui: &mut Ui, glyph: Option<&str>, label: &str) -> Response {
     ui.spacing_mut().item_spacing.y = 1.0;
     let (rect, resp) = ui.allocate_exact_size(vec2(w, 34.0), Sense::click());
     if resp.hovered() {
-        ui.painter().rect_filled(rect, 7, tone().lifted);
+        ui.painter().rect_filled(rect, 7, tone().menu_hot);
     }
     if let Some(glyph) = glyph {
         let col = if resp.hovered() { TEXT } else { tone().dim };
@@ -82,6 +82,7 @@ pub fn choice<T: Copy + PartialEq>(ui: &mut Ui, cur: &mut T, all: &[(T, &str)]) 
     let (r, resp) = ui.allocate_exact_size(vec2(w, 36.0), Sense::click());
     let fill = lerp_color(tone().raised, tone().lifted, hover_t(ui, resp.id, resp.hovered()));
     ui.painter().rect_filled(r, R_CTRL, fill);
+    edge(ui, r, R_CTRL);
     ui.painter().text(pos2(r.left() + 14.0, r.center().y), Align2::LEFT_CENTER, label, semi(13.5), TEXT);
     let arrow = pos2(r.right() - 17.0, r.center().y + 1.0);
     ui.painter().text(arrow, Align2::CENTER_CENTER, ic::DOWN, icon(9.0), tone().dim);

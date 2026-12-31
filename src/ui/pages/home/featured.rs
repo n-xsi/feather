@@ -56,6 +56,8 @@ impl App {
         }
         art_dissolve(ui, cover, songs[i].image(px).as_deref(), R_CARD, ic::NOTE, id);
         self.featured_cover(ui, cover, id, key, songs, i);
+        // As much as there is under a card's text, so that all sections look equally far apart.
+        ui.add_space(6.0);
     }
 
     /// Which song the big cover shows: the one under the pointer (`over`), else the one that's on.

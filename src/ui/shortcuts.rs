@@ -1,9 +1,12 @@
 //! Keyboard shortcuts at work: what the pressed keys do.
 
-use crate::ui::{keybinds::Action, prelude::*};
+use crate::ui::{keybinds::Action, prelude::*, stage::Beside};
 
 impl App {
     pub fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.welcome.open {
+            return;
+        }
         // While a shortcut is being recorded in Settings, keys go there instead.
         if self.settings_page.recording.is_some() {
             if self.nav.route != Route::Settings {
@@ -26,11 +29,17 @@ impl App {
         if mouse_fwd {
             self.acts.push(Act::Forward);
         }
-        if self.stage.open && esc {
+        // (Escape closes an open menu first.)
+        if self.stage.open && esc && !egui::Popup::is_any_open(ctx) {
             self.acts.push(Act::Stage(false));
         }
+        let roomy = self.stage_has_room(ctx.content_rect());
         for a in actions {
-            self.run_action(a);
+            match a {
+                Action::Lyrics if roomy => self.show_beside(Beside::Lyrics),
+                Action::ToggleQueue if roomy => self.show_beside(Beside::Queue),
+                a => self.run_action(a),
+            }
         }
     }
 
@@ -75,6 +84,6 @@ impl App {
         let Some(dur) = self.pb.track.as_ref().map(|t| t.duration_ms) else { return };
         let to = self.pb.position_now().saturating_add_signed(by);
         // Never quite to the end, which would skip the song.
-        self.cmd(Cmd::Seek(if by > 0 { to.min(dur.saturating_sub(500)) } else { to }));
+        self.seek_to(if by > 0 { to.min(dur.saturating_sub(500)) } else { to });
     }
 }

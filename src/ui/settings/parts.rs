@@ -1,6 +1,6 @@
 //! What settings are laid out with.
 
-use crate::ui::prelude::*;
+use crate::ui::{prelude::*, surface::edge};
 
 /// Settings that belong together, with an optional heading.
 pub(super) fn section(ui: &mut Ui, title: &str, rows: impl FnOnce(&mut Ui)) {
@@ -78,4 +78,34 @@ pub(super) fn toggle(ui: &mut Ui, on: &mut bool, label: &str) {
     ui.painter().rect_filled(r, 13, lerp_color(off, TEXT, t));
     let x = egui::lerp(r.left() + 13.0..=r.right() - 13.0, t);
     ui.painter().circle_filled(pos2(x, r.center().y), 9.0, lerp_color(tone().dim, INK, t));
+}
+
+/// A few choices side by side; a field slides to the one that's picked.
+pub fn segments<T: Copy + PartialEq>(ui: &mut Ui, cur: &mut T, all: &[(T, &str)], salt: &str) {
+    const H: f32 = 36.0;
+    let widths: Vec<f32> = all.iter().map(|(_, label)| text_width(ui, label, semi(13.5)) + 28.0).collect();
+    let (r, _) = ui.allocate_exact_size(vec2(widths.iter().sum(), H), Sense::hover());
+    ui.painter().rect_filled(r, R_CTRL, tone().raised);
+    edge(ui, r, R_CTRL);
+    let id = Id::unique(("segments", salt));
+    let at = all.iter().position(|(v, _)| v == cur).unwrap_or(0);
+    let left = r.left() + ui.ctx().animate_value_with_time(id, widths[..at].iter().sum(), 0.14);
+    let w = ui.ctx().animate_value_with_time(id.with("w"), widths[at], 0.14);
+    let field = Rect::from_min_size(pos2(left, r.top()), vec2(w, H)).shrink(3.0);
+    ui.painter().rect_filled(field, R_CTRL - 3, tone().lifted);
+    edge(ui, field, R_CTRL - 3);
+    let mut x = r.left();
+    for ((v, label), w) in all.iter().zip(&widths) {
+        let part = Rect::from_min_size(pos2(x, r.top()), vec2(*w, H));
+        x += w;
+        let on = v == cur;
+        let resp = ui.interact(part, id.with(*label), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        let lit = if on { 1.0 } else { hover_t(ui, resp.id, resp.hovered()) };
+        let col = lerp_color(tone().dim, TEXT, lit);
+        ui.painter().text(part.center(), Align2::CENTER_CENTER, *label, semi(13.5), col);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, *label));
+        if resp.clicked() {
+            *cur = *v;
+        }
+    }
 }

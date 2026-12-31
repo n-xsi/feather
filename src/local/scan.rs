@@ -105,14 +105,14 @@ mod tests {
 
     #[test]
     fn finds_reads_and_decodes_files() {
-        let dir = std::env::temp_dir().join(format!("resona-local-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("feather-local-test-{}", std::process::id()));
         let sub = dir.join("Album");
         std::fs::create_dir_all(&sub).unwrap();
         wav(&sub.join("First Song.wav"));
         std::fs::write(sub.join("notes.txt"), "not music").unwrap();
         let tracks: Vec<Track> = {
             let found = scan(&[dir.display().to_string()]);
-            found.into_iter().filter(|t| t.uri.contains("resona-local-test")).collect()
+            found.into_iter().filter(|t| t.uri.contains("feather-local-test")).collect()
         };
         assert_eq!(tracks.len(), 1);
         let t = &tracks[0];

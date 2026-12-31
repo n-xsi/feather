@@ -1,4 +1,4 @@
-//! The font files Resona is drawn with, and where they come from.
+//! The font files Feather is drawn with, and where they come from.
 
 use eframe::egui::{FontData, FontDefinitions};
 use std::{
@@ -57,7 +57,7 @@ pub(super) fn windows_faces(defs: &mut FontDefinitions) -> Faces {
     f
 }
 
-/// Anywhere else: what ships with Resona, and the installed fonts for other scripts.
+/// Anywhere else: what ships with Feather, and the installed fonts for other scripts.
 pub(super) fn portable_faces(defs: &mut FontDefinitions) -> Faces {
     let mut add = |key: &str, file: &str| {
         let bytes = bundled(file)?;
@@ -68,9 +68,9 @@ pub(super) fn portable_faces(defs: &mut FontDefinitions) -> Faces {
     f.text.extend(add("inter", "Inter-Regular.ttf"));
     f.semibold = add("inter-semi", "Inter-SemiBold.ttf");
     f.bold = add("inter-bold", "Inter-Bold.ttf");
-    f.icons = add("resona-icons", "resona-icons.ttf");
+    f.icons = add("icons", "icons.ttf");
     // Phosphor draws a little smaller in its box than Segoe Fluent does.
-    if let Some(d) = defs.font_data.get_mut("resona-icons") {
+    if let Some(d) = defs.font_data.get_mut("icons") {
         Arc::make_mut(d).tweak.scale = 1.12;
     }
     // The installed fonts for other scripts, as fontconfig picks them for each language.
@@ -92,7 +92,7 @@ pub(super) fn portable_faces(defs: &mut FontDefinitions) -> Faces {
 }
 
 /// Maps a font file rather than reading it: only the parts actually drawn are ever loaded, and
-/// they don't count against Resona's own memory. The CJK fallbacks alone are 45 MB of files,
+/// they don't count against Feather's own memory. The CJK fallbacks alone are 45 MB of files,
 /// almost none of which a typical library touches.
 fn load_file(defs: &mut FontDefinitions, key: &str, path: &Path, index: u32) -> bool {
     let Ok(f) = std::fs::File::open(path) else { return false };
@@ -106,25 +106,25 @@ fn load_file(defs: &mut FontDefinitions, key: &str, path: &Path, index: u32) -> 
     true
 }
 
-/// Fonts that ship with Resona where the Segoe fonts don't exist (Linux): Inter for the full-screen
-/// player and for what Figtree can't write, and Resona's icon font (Phosphor icons at the Segoe
-/// code points `ic` uses; see assets/linux).
+/// Fonts that ship with Feather where the Segoe fonts don't exist (Linux): Inter for the
+/// full-screen player and for what Figtree can't write, and Feather's icon font (Phosphor icons at
+/// the Segoe code points `ic` uses; see assets/linux).
 #[cfg(not(windows))]
 fn bundled(name: &str) -> Option<&'static [u8]> {
     Some(match name {
         "Inter-Regular.ttf" => include_bytes!("../../../assets/linux/Inter-Regular.ttf"),
         "Inter-SemiBold.ttf" => include_bytes!("../../../assets/linux/Inter-SemiBold.ttf"),
         "Inter-Bold.ttf" => include_bytes!("../../../assets/linux/Inter-Bold.ttf"),
-        "resona-icons.ttf" => include_bytes!("../../../assets/linux/resona-icons.ttf"),
+        "icons.ttf" => include_bytes!("../../../assets/linux/icons.ttf"),
         _ => return None,
     })
 }
 
 /// On Windows the bundled fonts aren't built in; for previewing the Linux look,
-/// RESONA_BUNDLED_FONTS can name a folder that has them (assets/linux).
+/// FEATHER_BUNDLED_FONTS can name a folder that has them (assets/linux).
 #[cfg(windows)]
 fn bundled(name: &str) -> Option<&'static [u8]> {
-    let dir = std::env::var_os("RESONA_BUNDLED_FONTS")?;
+    let dir = std::env::var_os("FEATHER_BUNDLED_FONTS")?;
     let bytes = std::fs::read(Path::new(&dir).join(name)).ok()?;
     Some(Box::leak(bytes.into_boxed_slice()))
 }

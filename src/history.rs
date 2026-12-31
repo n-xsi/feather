@@ -1,4 +1,4 @@
-//! Listening history: songs played in Resona on this PC, newest first. A song counts once it has
+//! Listening history: songs played in Feather on this PC, newest first. A song counts once it has
 //! played for 30 seconds (or half of it, for short ones), as Spotify counts a play.
 
 use serde::{Deserialize, Serialize};

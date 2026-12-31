@@ -37,7 +37,7 @@ pub fn paint_device(p: &Painter, c: Pos2, size: f32, kind: &str, col: Color32) {
 pub fn idle_message(s: &EngineState) -> &'static str {
     match s {
         EngineState::NeedKey => "Add your Soloist key in Settings to play music.",
-        EngineState::Unpaired => "Open Spotify on your phone or PC, tap the devices icon and pick \"Resona\".",
+        EngineState::Unpaired => "Open Spotify on your phone or PC, tap the devices icon and pick \"Feather\".",
         EngineState::Downloading | EngineState::Starting => "The player is starting.",
         EngineState::Failed(_) => "The player stopped. Check Settings.",
         _ => "Pick a song to start listening.",

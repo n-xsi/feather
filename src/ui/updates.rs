@@ -10,7 +10,7 @@ use crate::{
     update::{self, State, Updater},
 };
 
-/// How often a running Resona looks for a new version.
+/// How often a running Feather looks for a new version.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 pub struct Updates {
@@ -45,7 +45,7 @@ impl App {
     fn restart_to_update(&mut self, ctx: &egui::Context) {
         match update::restart() {
             Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-            Err(e) => self.toast(format!("Couldn't restart Resona: {e}")),
+            Err(e) => self.toast(format!("Couldn't restart Feather: {e}")),
         }
     }
 
@@ -54,8 +54,8 @@ impl App {
     pub fn update_badge(&mut self, ui: &mut Ui, right: Pos2, room: bool) -> f32 {
         let restart = if room { "Restart to update" } else { "Restart" };
         let (label, tip) = match self.updates.updater.state() {
-            State::Ready(_) => (restart, "A new version is installed. Restart Resona to use it."),
-            State::Available(_) => ("Update", "A new version of Resona is out."),
+            State::Ready(_) => (restart, "A new version is installed. Restart Feather to use it."),
+            State::Available(_) => ("Update", "A new version of Feather is out."),
             _ => return right.x,
         };
         let w = button_w(ui, Lead::Nothing, label);
@@ -78,7 +78,7 @@ impl App {
         let state = self.updates.updater.state();
         let desc = match &state {
             State::Disabled(why) => (*why).to_owned(),
-            State::Idle => "New versions come from Resona's releases on GitHub.".into(),
+            State::Idle => "New versions come from Feather's releases on GitHub.".into(),
             State::Checking => "Looking for a new version.".into(),
             State::UpToDate => "This is the latest version.".into(),
             State::Available(r) => format!("Version {} is available.", r.version),
@@ -86,10 +86,10 @@ impl App {
                 let pct = if *total > 0 { (*done as f64 / *total as f64 * 100.0).round() as u32 } else { 0 };
                 format!("Downloading {version}, {pct}%")
             }
-            State::Ready(v) => format!("Version {v} is installed. Restart Resona to start using it."),
+            State::Ready(v) => format!("Version {v} is installed. Restart Feather to start using it."),
             State::Failed(e) => e.clone(),
         };
-        setting_row(ui, &format!("Resona {}", update::VERSION), &desc, |ui| match &state {
+        setting_row(ui, &format!("Feather {}", update::VERSION), &desc, |ui| match &state {
             State::Disabled(_) => {}
             State::Ready(_) => {
                 if btn(ui, "Restart now", Look::Main, true).clicked() {
@@ -113,7 +113,7 @@ impl App {
             }
         });
         if !matches!(state, State::Disabled(_)) {
-            setting_row(ui, "New versions", "Resona looks when it starts, and every few hours.", |ui| {
+            setting_row(ui, "New versions", "Feather looks when it starts, and every few hours.", |ui| {
                 choice(ui, &mut s.updates, &UpdateMode::ALL.map(|m| (m, m.label())));
             });
         }

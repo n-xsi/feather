@@ -22,7 +22,7 @@ pub(super) struct Steering {
     pub handoff: Option<String>,
     /// The current track isn't part of the lineup (autoplay or another app).
     pub foreign: bool,
-    /// Old entries in Spotify's own queue (Resona never adds there); cleared on the next play.
+    /// Old entries in Spotify's own queue (Feather never adds there); cleared on the next play.
     pub stale: usize,
 }
 
@@ -112,7 +112,7 @@ impl Backend {
     }
 
     /// The track to hand to Spotify's queue before the current one ends: our next one, unless
-    /// it's a local file (those are played by Resona itself).
+    /// it's a local file (those are played by Feather itself).
     fn handoff_target(&self) -> Option<String> {
         if !self.lineup.managed || self.pb.repeat == Repeat::One {
             return None;

@@ -4,7 +4,7 @@
 //! Lists, search and metadata come from the Web API with the user's own developer app. What that
 //! leaves out (Spotify's home page, its own playlists, artist banners) comes from the services
 //! behind its desktop app, if the user connects them (see `desktop`). Audio is played by Spotify
-//! Soloist, a separate process (see `soloist`), or by Resona itself for music files on this PC
+//! Soloist, a separate process (see `soloist`), or by Feather itself for music files on this PC
 //! (see `local`).
 
 mod api;
@@ -72,6 +72,6 @@ pub fn start(ctx: egui::Context) -> (Handle, Receiver<Ev>) {
             crate::mpris::finish_quit(&ctx);
         }
     };
-    std::thread::Builder::new().name("resona-backend".into()).spawn(work).expect("spawn backend");
+    std::thread::Builder::new().name("feather-backend".into()).spawn(work).expect("spawn backend");
     (Handle { tx }, events)
 }

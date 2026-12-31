@@ -35,6 +35,7 @@ impl App {
             Ev::Ready(me) => {
                 self.me = Some(me);
                 self.phase = Phase::Ready;
+                self.greet();
             }
 
             // Settings and the player.

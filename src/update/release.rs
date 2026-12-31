@@ -7,14 +7,15 @@ use serde::Deserialize;
 use std::time::Duration;
 
 /// The GitHub repository releases come from.
-const REPO: &str = "n-xsi/resona";
+pub const REPO_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// What the release's zip for this platform is called, after the version
-/// (`resona-0.2.0-windows-x64.zip`).
+/// (`feather-0.6.0-windows.zip`). `-windows-x64.zip` and `-linux-x86_64.zip` are what versions
+/// before 0.6.0 look for: those zips have the program under its old name (see release.yml).
 #[cfg(windows)]
-const ASSET_SUFFIX: &str = "-windows-x64.zip";
+const ASSET_SUFFIX: &str = "-windows.zip";
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-const ASSET_SUFFIX: &str = "-linux-x86_64.zip";
+const ASSET_SUFFIX: &str = "-linux.zip";
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 const ASSET_SUFFIX: &str = "-linux-arm64.zip";
 
@@ -50,7 +51,7 @@ struct GhAsset {
 
 pub(super) fn client() -> Result<Client> {
     Ok(Client::builder()
-        .user_agent(format!("Resona/{VERSION}"))
+        .user_agent(format!("Feather/{VERSION}"))
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
         .build()?)
@@ -58,8 +59,9 @@ pub(super) fn client() -> Result<Client> {
 
 /// The latest release, if it's newer than `current` and has a zip for this platform.
 pub(super) fn latest(current: &str) -> Result<Option<Release>> {
+    let api = REPO_URL.replace("https://github.com/", "https://api.github.com/repos/");
     let rel: GhRelease = client()?
-        .get(format!("https://api.github.com/repos/{REPO}/releases/latest"))
+        .get(format!("{api}/releases/latest"))
         .header("Accept", "application/vnd.github+json")
         .send()?
         .error_for_status()?

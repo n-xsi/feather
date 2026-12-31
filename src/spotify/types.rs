@@ -110,7 +110,7 @@ pub enum EngineState {
     NeedKey,
     Downloading,
     Starting,
-    /// Running, waiting for the user to pick "Resona" in a Spotify app.
+    /// Running, waiting for the user to pick "Feather" in a Spotify app.
     Unpaired,
     Ready,
     Failed(String),

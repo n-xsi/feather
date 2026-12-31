@@ -68,7 +68,7 @@ impl Player {
         }
     }
     fn open_uri(&self, _uri: &str) -> fdo::Result<()> {
-        Err(fdo::Error::NotSupported("Resona doesn't open links".into()))
+        Err(fdo::Error::NotSupported("Feather doesn't open links".into()))
     }
 
     #[zbus(property)]

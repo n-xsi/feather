@@ -20,12 +20,17 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          $name = "resona-$version-windows-x64"
-          New-Item -ItemType Directory "$name/licenses" | Out-Null
-          Copy-Item target/release/resona.exe, README.md, LICENSE $name
+          $name = "feather-$version-windows"
+          # What versions before 0.6.0 update from: the same program, under the name they know.
+          $old = "resona-$version-windows-x64"
+          New-Item -ItemType Directory "$name/licenses", $old | Out-Null
+          Copy-Item target/release/feather.exe, README.md, LICENSE $name
           Copy-Item assets/fonts/LICENSE-*.txt "$name/licenses"
-          Compress-Archive -Path "$name/*" -DestinationPath "$name.zip"
-          (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
+          Copy-Item target/release/feather.exe "$old/resona.exe"
+          foreach ($n in $name, $old) {
+            Compress-Archive -Path "$n/*" -DestinationPath "$n.zip"
+            (Get-FileHash "$n.zip" -Algorithm SHA256).Hash.ToLower() + "  $n.zip" | Out-File -Encoding ascii "$n.zip.sha256"
+          }
           "VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Installer
@@ -35,9 +40,9 @@ jobs:
           $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
             Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { throw "Inno Setup's compiler wasn't found" }
-          & $iscc /Q "/DAppVersion=$env:VERSION" installer/resona.iss
+          & $iscc /Q "/DAppVersion=$env:VERSION" installer/feather.iss
           if ($LASTEXITCODE -ne 0) { throw "The installer didn't build" }
-          $setup = "resona-$env:VERSION-setup.exe"
+          $setup = "feather-$env:VERSION-setup.exe"
           Move-Item "target/installer/$setup" $setup
           (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower() + "  $setup" | Out-File -Encoding ascii "$setup.sha256"
 
@@ -45,7 +50,8 @@ jobs:
         with:
           name: windows
           path: |
-            resona-*-setup.exe*
+            feather-*-setup.exe*
+            feather-*-windows.zip*
             resona-*-windows-x64.zip*
 
   linux:
@@ -61,19 +67,27 @@ jobs:
       - name: Package
         run: |
           version="${GITHUB_REF_NAME#v}"
-          name="resona-$version-linux-x86_64"
-          mkdir -p "$name/licenses"
-          cp target/release/resona assets/linux/resona.desktop README.md LICENSE "$name/"
-          cp assets/icon.png "$name/resona.png"
+          name="feather-$version-linux"
+          # What versions before 0.6.0 update from: the same program, under the name they know.
+          old="resona-$version-linux-x86_64"
+          mkdir -p "$name/licenses" "$old"
+          cp target/release/feather "$name/feather-player"
+          cp assets/linux/feather-player.desktop README.md LICENSE "$name/"
+          cp assets/icon.png "$name/feather-player.png"
           cp assets/fonts/LICENSE-*.txt assets/linux/LICENSE-*.txt "$name/licenses/"
-          chmod 755 "$name/resona"
-          (cd "$name" && zip -qr "../$name.zip" .)
-          sha256sum "$name.zip" > "$name.zip.sha256"
+          chmod 755 "$name/feather-player"
+          cp "$name/feather-player" "$old/resona"
+          for n in "$name" "$old"; do
+            (cd "$n" && zip -qr "../$n.zip" .)
+            sha256sum "$n.zip" > "$n.zip.sha256"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: resona-*-linux-x86_64.zip*
+          path: |
+            feather-*-linux.zip*
+            resona-*-linux-x86_64.zip*
 
   publish:
     needs: [windows, linux]
@@ -89,22 +103,24 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="## $version" '$0==v {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Resona $version" > notes.md
+          [ -s notes.md ] || echo "Feather $version" > notes.md
           cat >> notes.md <<NOTES
 
           ## Install
 
-          **Windows:** download and run \`resona-$version-setup.exe\`. It installs Resona for your user account (no admin rights needed), with a Start menu shortcut and an uninstaller. If you'd rather not install anything, \`resona-$version-windows-x64.zip\` has the same \`resona.exe\` to run from any folder.
+          **Windows:** download and run \`feather-$version-setup.exe\`. It installs Feather for your user account (no admin rights needed), with a Start menu shortcut and an uninstaller. If you'd rather not install anything, \`feather-$version-windows.zip\` has the same \`feather.exe\` to run from any folder.
 
-          **Linux (x86_64):** download \`resona-$version-linux-x86_64.zip\`, unzip it and run \`./resona\`. Nothing needs installing; the [README](https://github.com/${{ github.repository }}#1-install) shows how to add it to your app menu. On Arch Linux, install \`resona-bin\` from Resona's signed pacman repository (see the README's Arch Linux section), or build from source with \`packaging/arch/PKGBUILD\`.
+          **Linux (x86_64):** download \`feather-$version-linux.zip\`, unzip it and run \`./feather-player\`. Nothing needs installing; the [README](https://github.com/${{ github.repository }}#1-install) shows how to add it to your app menu. On Arch Linux, install \`feather-player-bin\` from Feather's signed pacman repository (see the README's Arch Linux section), or build from source with \`packaging/arch/PKGBUILD\`.
 
-          Resona tells you when a new version is out and installs it when you say so. See the [README](https://github.com/${{ github.repository }}#getting-started) for the one-time Spotify setup.
+          Feather tells you when a new version is out and installs it when you say so. See the [README](https://github.com/${{ github.repository }}#getting-started) for the one-time Spotify setup.
+
+          The files that start with \`resona-\` are for copies from before 0.6.0, when the app was called Resona. They update themselves from those.
           NOTES
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Resona $GITHUB_REF_NAME" --notes-file notes.md
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Feather $GITHUB_REF_NAME" --notes-file notes.md
 
       # The website reads the latest release when it builds, so rebuild it now.
       - name: Rebuild the website

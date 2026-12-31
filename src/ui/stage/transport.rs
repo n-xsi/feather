@@ -1,6 +1,6 @@
 //! The full-screen player's progress and transport.
 
-use crate::ui::{prelude::*, stage::Backdrop};
+use crate::ui::{player::progress_line, prelude::*, surface::Backdrop};
 
 impl App {
     /// Progress, `w` wide and centred on `at`, then the transport row with the volume button at its
@@ -42,14 +42,12 @@ impl App {
 
         let hot = resp.hovered() || resp.dragged();
         let line = Rect::from_center_size(rect.center(), vec2(rect.width(), 4.0));
-        let done = Rect::from_min_size(line.min, vec2(line.width() * at.unwrap_or(shown), line.height()));
-        let fill = if hot { stage::ACCENT_HOT } else { stage::ACCENT };
+        let knob = pos2(line.left() + line.width() * at.unwrap_or(shown), line.center().y);
+        let fill = if hot { Color32::WHITE } else { tone().live };
         let p = ui.painter();
-        p.rect_filled(line, 2, stage::LINE_STRONG);
-        p.rect_filled(done, 2, fill);
-        let knob = pos2(done.right(), line.center().y);
-        p.circle_filled(knob, if hot { 7.0 } else { 6.0 }, if hot { Color32::WHITE } else { fill });
-        p.circle_filled(knob, if hot { 3.0 } else { 2.5 }, stage::PANEL);
+        progress_line(p, line, 2.0, knob.x, [Color32::from_white_alpha(46), fill]);
+        p.circle_filled(knob, if hot { 7.0 } else { 6.0 }, fill);
+        p.circle_filled(knob, if hot { 3.0 } else { 2.5 }, INK);
     }
 
     /// Shuffle, previous, play, next and repeat around `c`; `step` below 1 brings them closer.
@@ -78,7 +76,7 @@ impl App {
         let r = Rect::from_center_size(c, vec2(62.0, 62.0));
         let resp = ui.interact(r, Id::unique("fs-play"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         ui.painter().circle_filled(c, if resp.hovered() { 32.0 } else { 31.0 }, Color32::WHITE);
-        play_glyph(ui.painter(), c, 15.0, self.pb.playing, stage::BG);
+        play_glyph(ui.painter(), c, 15.0, self.pb.playing, INK);
         self.stage.rest.held |= resp.hovered();
         if resp.clicked() {
             self.cmd(Cmd::TogglePause);
@@ -96,7 +94,7 @@ impl App {
         let col = if lit { TEXT } else { Color32::from_white_alpha(120) };
         ui.painter().text(c, Align2::CENTER_CENTER, glyph, icon(17.0), col);
         if on == Some(true) {
-            ui.painter().circle_filled(c + vec2(0.0, 17.0), 2.0, stage::ACCENT_HOT);
+            ui.painter().circle_filled(c + vec2(0.0, 17.0), 2.0, tone().live);
         }
         self.stage.rest.held |= resp.hovered();
         resp.clicked()

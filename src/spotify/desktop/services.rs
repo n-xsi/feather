@@ -58,9 +58,9 @@ impl Desktop {
         Self::with(Login::load(CLIENT_ID, SCOPES, LoginFile("desktop.json")), Vec::new())
     }
 
-    pub(super) fn with(login: Login, hosts: Vec<String>) -> Self {
+    pub(in crate::spotify) fn with(login: Login, hosts: Vec<String>) -> Self {
         let http = Client::builder()
-            .user_agent(concat!("Resona/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Feather/", env!("CARGO_PKG_VERSION")))
             // The login must never follow a redirect to somewhere else.
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(8))

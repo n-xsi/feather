@@ -80,15 +80,20 @@ pub fn two_lines(cy: f32, first: f32, second: f32) -> (f32, f32) {
 
 /// A title and the line under it, centred on `at`; `now` marks what's playing.
 pub fn text_pair(ui: &Ui, at: Pos2, w: f32, title: &str, sub: &str, now: bool) {
+    text_pair_in(ui, at, w, [13.5, 12.0], title, sub, now);
+}
+
+/// `text_pair` in other sizes.
+pub fn text_pair_in(ui: &Ui, at: Pos2, w: f32, size: [f32; 2], title: &str, sub: &str, now: bool) {
     let col = if now { tone().live } else { TEXT };
-    let g = line_galley(ui, title, semi(13.5), col, w);
+    let g = line_galley(ui, title, semi(size[0]), col, w);
     if sub.is_empty() {
         ui.painter().galley(pos2(at.x, at.y - g.size().y / 2.0), g, col);
         return;
     }
-    let (y1, y2) = two_lines(at.y, 13.5, 12.0);
+    let (y1, y2) = two_lines(at.y, size[0], size[1]);
     ui.painter().galley(pos2(at.x, y1), g, col);
-    let g = line_galley(ui, sub, body(12.0), tone().dim, w);
+    let g = line_galley(ui, sub, body(size[1]), tone().dim, w);
     ui.painter().galley(pos2(at.x, y2), g, TEXT);
 }
 

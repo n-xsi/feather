@@ -4,7 +4,7 @@ use super::ROUND;
 use crate::ui::{
     player::{slid_to, volume_glyph},
     prelude::*,
-    stage::Backdrop,
+    surface::Backdrop,
 };
 
 impl App {

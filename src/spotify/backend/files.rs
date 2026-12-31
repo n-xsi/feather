@@ -1,4 +1,4 @@
-//! Music files on this PC, which Resona plays itself.
+//! Music files on this PC, which Feather plays itself.
 
 use super::{Backend, News};
 use crate::{

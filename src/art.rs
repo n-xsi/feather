@@ -1,4 +1,4 @@
-//! Cover art loader. Art URIs carry the size they're drawn at ("https://...#resona=96"). Worker
+//! Cover art loader. Art URIs carry the size they're drawn at ("https://...#px=96"). Worker
 //! threads read the original from the disk cache (or download it), decode it and scale it to
 //! that size, so the GPU never has to shrink a big cover (wgpu has no mipmaps here, and shrunk
 //! textures shimmer while they scroll). The UI thread never touches the disk or the network,
@@ -35,7 +35,7 @@ static LAST_USED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Defa
 pub fn art_uri(url: &str, px: f32) -> String {
     let sizes = [48u32, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536];
     let px = sizes.into_iter().find(|b| *b as f32 >= px).unwrap_or(2048);
-    format!("{url}#resona={px}")
+    format!("{url}#px={px}")
 }
 
 /// Note that `uri` is on screen (or about to be).
@@ -127,7 +127,7 @@ fn work(covers: &Covers, jobs: &Jobs, ctx: &Context) {
 }
 
 fn load_art(uri: &str) -> Result<Arc<ColorImage>, String> {
-    let (url, px) = match uri.rsplit_once("#resona=") {
+    let (url, px) = match uri.rsplit_once("#px=") {
         Some((url, px)) => (url, px.parse::<u32>().ok()),
         None => (uri, None),
     };

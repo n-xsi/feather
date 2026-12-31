@@ -1,19 +1,22 @@
 //! Self-update from GitHub Releases.
 //!
 //! A check asks GitHub for the latest release. If it is newer, its zip is downloaded, checked
-//! against the `.sha256` file published next to it, and the program (`resona.exe`, or `resona` on
-//! Linux) is taken out of it. The running program is then renamed to `resona.old.exe` /
-//! `resona.old` (Windows and Linux both allow renaming a running program) and the new one put in
-//! its place, so the next start runs the new version. The old file is deleted on the next start.
+//! against the `.sha256` file published next to it, and the program (`feather.exe`, or
+//! `feather-player` on Linux) is taken out of it. The running program is then renamed to
+//! `feather.old.exe` / `feather-player.old` (Windows and Linux both allow renaming a running
+//! program) and the new one put in its place, so the next start runs the new version. The old file
+//! is deleted on the next start.
 //!
 //! Work runs on a background thread; the UI polls `Updater::state`.
 
 mod install;
+#[cfg(windows)]
+mod old_name;
 mod program;
 mod release;
 
 pub use program::{remember_exe, restart, wait_for_previous};
-pub use release::Release;
+pub use release::{REPO_URL, Release};
 
 use eframe::egui;
 use std::{
@@ -22,6 +25,9 @@ use std::{
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Where every version's changes are listed.
+pub const CHANGES_URL: &str = "https://feather.nxsi.dev/changelog";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
@@ -59,6 +65,8 @@ impl Updater {
             Some(why) => State::Disabled(why),
             None => {
                 install::cleanup();
+                #[cfg(windows)]
+                old_name::replace();
                 State::Idle
             }
         };

@@ -25,7 +25,7 @@ impl Radio {
 
 impl Backend {
     /// For a song started on its own, keep a few songs lined up after it. Spotify's own autoplay
-    /// suggestions are used when it has them; otherwise Resona picks (see `Api::radio`).
+    /// suggestions are used when it has them; otherwise Feather picks (see `Api::radio`).
     /// Spotify's autoplay can't be relied on: it's off for some accounts and never starts after a
     /// plain list of songs on others.
     pub(super) fn top_up_radio(&mut self) {

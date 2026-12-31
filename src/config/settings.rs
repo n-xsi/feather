@@ -17,7 +17,7 @@ pub struct Settings {
     pub volume: f32,
     /// Shuffle on/off, remembered between runs.
     pub shuffle: bool,
-    /// How Resona keeps itself up to date.
+    /// How Feather keeps itself up to date.
     pub updates: UpdateMode,
     /// Settings from before 0.5.1 had updates install on their own by default; they're moved
     /// to asking first once (this marks it done). Missing from older files, so false there.
@@ -27,6 +27,8 @@ pub struct Settings {
     pub radio: bool,
     /// Home offers to connect Spotify's own home page (until "Not now").
     pub offer_connect: bool,
+    /// The version whose news were read last (see `ui::onboarding`); none before the first.
+    pub news_read: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +65,7 @@ impl Default for Settings {
             updates_ask_first: true,
             radio: true,
             offer_connect: true,
+            news_read: String::new(),
         }
     }
 }

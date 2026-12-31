@@ -11,15 +11,16 @@ use crate::{
     model::ArtistRef,
     spotify::ArtistExtra,
     ui::{
-        onboarding::{Login, Setup},
+        onboarding::{Login, Setup, Welcome},
         pages::{ArtistTab, ArtistView},
         prelude::*,
+        stage::Beside,
     },
 };
 
 impl App {
     pub(super) fn preview_page(&mut self, s: &Sample) {
-        let page = std::env::var("RESONA_PREVIEW").unwrap_or_default();
+        let page = std::env::var("FEATHER_PREVIEW").unwrap_or_default();
         self.nav.route = match page.as_str() {
             "login" => {
                 self.phase = Phase::Login(Login::default());
@@ -29,7 +30,10 @@ impl App {
                 self.phase = Phase::Setup(Setup::default());
                 return;
             }
-            "full" => {
+            "full" | "full-queue" => {
+                if page == "full-queue" {
+                    self.stage.beside = Beside::Queue;
+                }
                 self.preview_lyrics(s, false);
                 self.stage.open = true; // no real full screen in a preview
                 return;
@@ -53,6 +57,10 @@ impl App {
             "library" => Route::Library(None),
             "local" => Route::Local,
             "settings" => Route::Settings,
+            "welcome" | "welcome-back" => {
+                self.welcome = Welcome { open: true, back: page == "welcome-back" };
+                Route::Home
+            }
             _ => Route::Home,
         };
     }
@@ -112,8 +120,8 @@ impl App {
         Route::History
     }
 
-    /// A real artist from the cache, by the id in `RESONA_PREVIEW_ARTIST`, or their album in
-    /// `RESONA_PREVIEW_ALBUM`.
+    /// A real artist from the cache, by the id in `FEATHER_PREVIEW_ARTIST`, or their album in
+    /// `FEATHER_PREVIEW_ALBUM`.
     fn cached_artist(&mut self, album: bool) -> Option<Route> {
         let id = var("ARTIST")?;
         let key = format!("artist:{id}");

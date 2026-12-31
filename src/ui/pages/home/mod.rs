@@ -34,7 +34,7 @@ impl App {
             self.home_section(ui, "Recently played", |s, ui| s.track_cards(ui, "recent", &home.recent));
         }
 
-        // Spotify's own shelves, then Resona's for what those don't have.
+        // Spotify's own shelves, then Feather's for what those don't have.
         for shelf in &shelves {
             self.home_section(ui, &shelf.title, |s, ui| s.spotify_cards(ui, &shelf.title, &shelf.cards));
         }

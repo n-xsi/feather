@@ -1,9 +1,9 @@
-# Resona's pacman repository: builds resona-bin from a release's Linux zip, signs it, publishes
-# it with a signed index to the "arch" release (the repository's server), then installs it from
-# there to check it. Also pushes the package to the AUR when the AUR_SSH_KEY secret is set.
-# Run by each release, or by hand (Actions > Arch Linux repository) to rebuild from any release.
-#     [resona]
-#     Server = https://resona.nxsi.dev/arch/$arch
+# Feather's pacman repository: builds feather-player-bin from a release's Linux zip, signs it,
+# publishes it with a signed index to the "arch" release (the repository's server), then installs it
+# from there to check it. Also pushes the package to the AUR when the AUR_SSH_KEY secret is set.
+# Run by each release, or by hand (Actions > Arch Linux repository) to rebuild from a release.
+#     [feather]
+#     Server = https://feather.nxsi.dev/arch/$arch
 # (The website redirects those paths to the arch release; see site/public/_redirects.)
 name: Arch Linux repository
 
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to publish, such as v0.5.1
+        description: Release tag to publish, v0.6.0 or newer
         type: string
         required: true
 
@@ -37,7 +37,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed base-devel git openssh github-cli
           version="${TAG#v}"
-          sha=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/resona-$version-linux-x86_64.zip.sha256" | cut -d' ' -f1)
+          sha=$(curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/feather-$version-linux.zip.sha256" | cut -d' ' -f1)
           useradd -m builder
           mkdir /pkg && cp packaging/aur/PKGBUILD /pkg/
           sed -i "s/@VERSION@/$version/; s/@SHA256@/$sha/" /pkg/PKGBUILD
@@ -48,21 +48,24 @@ jobs:
           sudo -u builder makepkg -f --noconfirm
           sudo -u builder makepkg --printsrcinfo > .SRCINFO
 
-          # Sign the package and the repository index with Resona's packaging key.
+          # Sign the package and the repository index with Feather's packaging key.
           printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
           key=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
-          mkdir /repo && cp resona-bin-[0-9]*.pkg.tar.zst /repo/
+          mkdir /repo && cp feather-player-bin-[0-9]*.pkg.tar.zst /repo/
           cd /repo
-          for p in resona-bin-*.pkg.tar.zst; do
+          for p in feather-player-bin-*.pkg.tar.zst; do
             gpg --batch --yes --pinentry-mode loopback --passphrase '' --local-user "$key" --detach-sign "$p"
             test -f "$p.sig"
           done
-          repo-add --sign --key "$key" resona.db.tar.zst resona-bin-*.pkg.tar.zst
+          repo-add --sign --key "$key" feather.db.tar.zst feather-player-bin-*.pkg.tar.zst
           # GitHub release assets can't be symlinks: upload the index under the names pacman asks for.
-          for f in db files; do
-            rm -f "resona.$f" "resona.$f.sig"
-            cp "resona.$f.tar.zst" "resona.$f"
-            cp "resona.$f.tar.zst.sig" "resona.$f.sig"
+          # Whoever added the repository before 0.6.0 has it as [resona].
+          rm -f feather.db feather.db.sig feather.files feather.files.sig
+          for name in feather resona; do
+            for f in db files; do
+              cp "feather.$f.tar.zst" "$name.$f"
+              cp "feather.$f.tar.zst.sig" "$name.$f.sig"
+            done
           done
           ls -la /repo
 
@@ -72,11 +75,16 @@ jobs:
         run: |
           cd /repo
           # One line, spaces only: the clean-up below matches asset names against it.
-          upload="$(echo resona.db resona.db.sig resona.files resona.files.sig resona-bin-*.pkg.tar.zst resona-bin-*.pkg.tar.zst.sig)"
+          upload="$(echo feather.db feather.db.sig feather.files feather.files.sig \
+            resona.db resona.db.sig resona.files resona.files.sig \
+            feather-player-bin-*.pkg.tar.zst feather-player-bin-*.pkg.tar.zst.sig)"
           echo "Uploading: $upload"
-          if ! gh release view arch -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release create arch -R "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Arch Linux repository" \
-              --notes "Resona's pacman repository. These files are updated with each release; see the README's Arch Linux section to use it."
+          notes="Feather's pacman repository. These files are updated with each release; see the README's Arch Linux section to use it."
+          if gh release view arch -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit arch -R "$GITHUB_REPOSITORY" --notes "$notes"
+          else
+            gh release create arch -R "$GITHUB_REPOSITORY" --prerelease --latest=false \
+              --title "Arch Linux repository" --notes "$notes"
           fi
           gh release upload arch -R "$GITHUB_REPOSITORY" --clobber $upload
           # Drop packages of earlier versions.
@@ -91,13 +99,13 @@ jobs:
       - name: Install from the repository, as a user would
         run: |
           pacman-key --init
-          pacman-key --add packaging/arch/resona.asc
-          pacman-key --lsign-key "$(gpg --show-keys --with-colons packaging/arch/resona.asc | awk -F: '/^fpr/ {print $10; exit}')"
+          pacman-key --add packaging/arch/feather.asc
+          pacman-key --lsign-key "$(gpg --show-keys --with-colons packaging/arch/feather.asc | awk -F: '/^fpr/ {print $10; exit}')"
           # The address users add, which the website redirects to the arch release.
-          printf '\n[resona]\nServer = https://resona.nxsi.dev/arch/$arch\n' >> /etc/pacman.conf
-          pacman -Sy --noconfirm resona-bin
-          pacman -Qi resona-bin | head -3
-          test -x /usr/bin/resona
+          printf '\n[feather]\nServer = https://feather.nxsi.dev/arch/$arch\n' >> /etc/pacman.conf
+          pacman -Sy --noconfirm feather-player-bin
+          pacman -Qi feather-player-bin | head -3
+          test -x /usr/bin/feather-player
 
       # The website lists the repository's files; rebuild it so the list is current.
       - name: Rebuild the website
@@ -116,7 +124,7 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
           ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
-          git clone ssh://aur@aur.archlinux.org/resona-bin.git /aur
+          git clone ssh://aur@aur.archlinux.org/feather-player-bin.git /aur
           cp /pkg/PKGBUILD /pkg/.SRCINFO /aur/
           cd /aur
           git config user.name "n-xsi"
@@ -125,3 +133,10 @@ jobs:
           git diff --cached --quiet && { echo "AUR package already up to date"; exit 0; }
           git commit -m "Update to ${TAG#v}"
           git push origin HEAD:master
+
+      # Whoever added the repository before 0.6.0 has this name and address in their pacman.conf.
+      - name: Check the old name and address
+        run: |
+          printf '\n[resona]\nServer = https://resona.nxsi.dev/arch/$arch\n' >> /etc/pacman.conf
+          pacman -Sy
+          pacman -Sl resona | grep feather-player-bin

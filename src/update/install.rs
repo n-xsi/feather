@@ -15,7 +15,7 @@ use std::{
 use zip::ZipArchive;
 
 /// The program's name inside the release's zip.
-const BIN_NAME: &str = if cfg!(windows) { "resona.exe" } else { "resona" };
+const BIN_NAME: &str = if cfg!(windows) { "feather.exe" } else { config::APP_ID };
 
 fn work_dir() -> PathBuf {
     config::cache_root().join("update")
@@ -23,7 +23,7 @@ fn work_dir() -> PathBuf {
 
 /// Where the running program goes while the new one takes its place.
 fn old_exe(exe: &Path) -> PathBuf {
-    let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or("resona");
+    let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or("feather");
     exe.with_file_name(if cfg!(windows) { format!("{stem}.old.exe") } else { format!("{stem}.old") })
 }
 
@@ -39,7 +39,7 @@ pub fn cleanup() {
 pub fn install(r: &Release, progress: impl Fn(u64, u64)) -> Result<()> {
     download_and_swap(r, &exe()?, progress)?;
     #[cfg(windows)]
-    note_version(&r.version);
+    list_app("DisplayVersion", &r.version);
     Ok(())
 }
 
@@ -109,21 +109,21 @@ fn swap(new: &Path, exe: &Path) -> Result<()> {
     Ok(())
 }
 
-/// If Resona was installed with its installer, show the new version in Windows' list of apps.
+/// If Feather was installed with its installer, change what Windows' list of apps says about it.
 #[cfg(windows)]
-fn note_version(version: &str) {
+pub fn list_app(name: &str, value: &str) {
     use std::ptr::null_mut;
     use windows_sys::Win32::System::Registry::{
         HKEY_CURRENT_USER, KEY_SET_VALUE, REG_SZ, RegCloseKey, RegOpenKeyExW, RegSetValueExW,
     };
-    /// The installer's key (its AppId, see installer/resona.iss).
+    /// The installer's key (its AppId, see installer/feather.iss).
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{D9E05330-9B48-4FB9-BBD0-120B39FE3973}_is1";
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (path, name, data) = (wide(KEY), wide("DisplayVersion"), wide(version));
+    let (path, name, data) = (wide(KEY), wide(name), wide(value));
     // Safety: the strings end in 0 and outlive the calls, and the size given is the data's.
     unsafe {
         let mut key = null_mut();
-        // It isn't there when Resona wasn't installed with the installer.
+        // It isn't there when Feather wasn't installed with the installer.
         if RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_SET_VALUE, &mut key) == 0 {
             RegSetValueExW(key, name.as_ptr(), 0, REG_SZ, data.as_ptr().cast(), size_of_val(&data[..]) as u32);
             RegCloseKey(key);
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     #[ignore]
     fn installs_latest_release() {
-        let dir = std::env::temp_dir().join(format!("resona-update-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("feather-update-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let exe = dir.join(BIN_NAME);
         fs::write(&exe, b"old build").unwrap();

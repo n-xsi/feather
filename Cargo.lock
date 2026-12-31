@@ -1492,6 +1492,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "feather"
+version = "0.5.6"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "dirs",
+ "eframe",
+ "egui_extras",
+ "ehttp",
+ "env_logger",
+ "futures-util",
+ "iana-time-zone",
+ "image",
+ "libc",
+ "librespot-oauth",
+ "lofty",
+ "log",
+ "memmap2",
+ "pollster",
+ "raw-window-handle",
+ "reqwest 0.13.5",
+ "rfd",
+ "rodio",
+ "roxmltree",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "sha2 0.11.3",
+ "tokio",
+ "tokio-tungstenite",
+ "unicode-bidi",
+ "unicode-segmentation",
+ "windows-sys 0.61.2",
+ "winresource",
+ "zbus",
+ "zip",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3821,45 +3860,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
-]
-
-[[package]]
-name = "resona"
-version = "0.5.6"
-dependencies = [
- "anyhow",
- "chrono",
- "dirs",
- "eframe",
- "egui_extras",
- "ehttp",
- "env_logger",
- "futures-util",
- "iana-time-zone",
- "image",
- "libc",
- "librespot-oauth",
- "lofty",
- "log",
- "memmap2",
- "pollster",
- "raw-window-handle",
- "reqwest 0.13.5",
- "rfd",
- "rodio",
- "roxmltree",
- "serde",
- "serde-saphyr",
- "serde_json",
- "sha2 0.11.3",
- "tokio",
- "tokio-tungstenite",
- "unicode-bidi",
- "unicode-segmentation",
- "windows-sys 0.61.2",
- "winresource",
- "zbus",
- "zip",
 ]
 
 [[package]]

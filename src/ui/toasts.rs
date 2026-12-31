@@ -21,7 +21,6 @@ impl App {
         } else {
             vec2(page.center().x - screen.center().x, page.bottom() - 20.0 - screen.bottom())
         };
-        let (fill, ink) = if stage { (stage::ACCENT, Color32::WHITE) } else { (TEXT, INK) };
         let age = at.elapsed().as_secs_f32();
         let shown = if stage { 1.0 } else { (age / 0.15).min((SHOWN - age) / 0.25).clamp(0.0, 1.0) };
         egui::Area::new(Id::unique("toast"))
@@ -31,9 +30,9 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_opacity(shown);
                 let round = if stage { 8 } else { R_CARD };
-                Frame::new().fill(fill).corner_radius(round).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
+                Frame::new().fill(TEXT).corner_radius(round).inner_margin(Margin::symmetric(16, 10)).show(ui, |ui| {
                     ui.set_max_width(screen.width() * 0.5);
-                    ui.label(wrap_galley(ui, msg, semi(14.0), ink, screen.width() * 0.5, 3));
+                    ui.label(wrap_galley(ui, msg, semi(14.0), INK, screen.width() * 0.5, 3));
                 });
             });
         ctx.request_repaint_after(Duration::from_millis(if shown < 1.0 { 16 } else { 250 }));

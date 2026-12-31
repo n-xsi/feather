@@ -47,11 +47,11 @@ fn wait(what: &str, ok: impl Fn() -> bool) {
     panic!("never happened: {what}");
 }
 
-/// Resona's player as another program sees it.
+/// Feather's player as another program sees it.
 struct Remote(Connection);
 
 impl Remote {
-    /// Uncached, so each check asks Resona.
+    /// Uncached, so each check asks Feather.
     fn get<T: TryFrom<OwnedValue>>(&self, property: &str) -> Option<T> {
         let what = (PLAYER, property);
         let answer =
@@ -82,7 +82,7 @@ impl Remote {
 #[test]
 #[ignore = "needs a session bus and sound"]
 fn media_controls_reach_the_player() {
-    let dir = std::env::temp_dir().join(format!("resona-mpris-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("feather-mpris-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     // Safety: run on its own (see above), so nothing else reads the environment meanwhile.
     unsafe {

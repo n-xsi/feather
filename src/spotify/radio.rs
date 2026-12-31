@@ -1,4 +1,4 @@
-//! Resona's own radio: songs to follow a track that was played on its own (from search or
+//! Feather's own radio: songs to follow a track that was played on its own (from search or
 //! home), for when Spotify's autoplay doesn't continue.
 //!
 //! Spotify's recommendation endpoints aren't available to new developer apps, so candidates come

@@ -1,5 +1,6 @@
 //! The full-screen player's top corners: where the music is from, and the buttons.
 
+use super::Beside;
 use crate::ui::{device::paint_device, prelude::*, window::window_buttons};
 
 impl App {
@@ -20,12 +21,20 @@ impl App {
         if self.corner_button(ui, pos2(x - 50.0, cy), glyph, false, tip, "fs-full") {
             self.acts.push(Act::Fullscreen(!on));
         }
-        let on = self.stage.lyrics;
-        let tip = if on { "Hide lyrics" } else { "Show lyrics" };
-        if self.corner_button(ui, pos2(x - 100.0, cy), ic::LYRICS, on, tip, "fs-lyrics") {
-            self.stage.lyrics = !on;
+        let mut end = x - 80.0;
+        if self.stage_has_room(full) {
+            for (what, glyph, [show, hide], id) in [
+                (Beside::Lyrics, ic::LYRICS, ["Show lyrics", "Hide lyrics"], "fs-lyrics"),
+                (Beside::Queue, ic::QUEUE, ["Show what's next", "Hide what's next"], "fs-queue"),
+            ] {
+                let on = self.stage.beside == what;
+                if self.corner_button(ui, pos2(end - 20.0, cy), glyph, on, if on { hide } else { show }, id) {
+                    self.show_beside(what);
+                }
+                end -= 50.0;
+            }
         }
-        self.device_button(ui, pos2(x - 130.0, cy));
+        self.device_button(ui, pos2(end, cy));
     }
 
     /// Which list is playing, in the top left corner. In a small window the cover needs the room.
@@ -49,7 +58,7 @@ impl App {
     /// Returns whether it was clicked.
     fn corner_button(&mut self, ui: &mut Ui, c: Pos2, glyph: &str, on: bool, tip: &str, id: &str) -> bool {
         let resp = self.corner(ui, Rect::from_center_size(c, vec2(40.0, 40.0)), tip, id);
-        let col = if on { stage::ACCENT_HOT } else { TEXT };
+        let col = if on { tone().live } else { TEXT };
         ui.painter().text(c, Align2::CENTER_CENTER, glyph, icon(14.0), col);
         resp.clicked()
     }
@@ -63,7 +72,7 @@ impl App {
         let tip = format!("Playing on {name}. Click to play on this PC.");
         let resp = self.corner(ui, r, &tip, "fs-device");
         let kind = self.pb.remote.as_ref().map_or("", |d| d.kind.as_str());
-        paint_device(ui.painter(), pos2(r.left() + 26.0, right.y), 15.0, kind, stage::ACCENT_HOT);
+        paint_device(ui.painter(), pos2(r.left() + 26.0, right.y), 15.0, kind, tone().live);
         ui.painter().galley(pos2(r.left() + 42.0, right.y - g.size().y / 2.0), g, TEXT);
         if resp.clicked() {
             self.cmd(Cmd::PlayHere);

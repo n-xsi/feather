@@ -9,7 +9,7 @@ pub struct Msg<'a>(pub &'a [u8]);
 pub enum Val<'a> {
     Int(u64),
     Bytes(&'a [u8]),
-    /// A fixed-width number; nothing Resona reads uses them.
+    /// A fixed-width number; nothing Feather reads uses them.
     Fixed,
 }
 

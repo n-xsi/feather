@@ -27,10 +27,10 @@ pub const WEB_SCOPES: &[&str] = &[
     "user-read-currently-playing",
 ];
 
-const LOGIN_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><title>Resona</title></head>
-<body style="margin:0;height:100vh;display:grid;place-items:center;background:#121015;color:#EEEAF2;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif">
-<div style="text-align:center"><div style="font-size:28px;font-weight:600;color:#B69CF5">Done</div>
-<div style="margin-top:8px;color:#A39BAD">You can close this tab and go back to Resona.</div></div></body></html>"#;
+const LOGIN_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><title>Feather</title></head>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#1F1F1F;color:#F3F3F6;font-family:'Segoe UI Variable Display','Segoe UI',sans-serif">
+<div style="text-align:center"><div style="font-size:28px;font-weight:600">Done</div>
+<div style="margin-top:8px;color:#ACACAC">You can close this tab and go back to Feather.</div></div></body></html>"#;
 
 /// The file a login is kept in, in the settings folder.
 #[derive(Clone, Copy)]

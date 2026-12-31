@@ -8,7 +8,8 @@ type Rgb = [f32; 3];
 /// Four colours from a cover, most prominent first.
 pub type Palette = [Rgb; 4];
 
-pub const DEFAULT_PALETTE: Palette = [[0.37, 0.42, 0.96], [0.22, 0.16, 0.45], [0.55, 0.36, 0.80], [0.10, 0.10, 0.22]];
+/// Greys, for songs without a cover.
+pub const DEFAULT_PALETTE: Palette = [[0.42; 3], [0.20; 3], [0.32; 3], [0.12; 3]];
 
 /// Picks a cover's main colours, favouring colourful ones.
 pub fn palette_of(img: &egui::ColorImage) -> Palette {

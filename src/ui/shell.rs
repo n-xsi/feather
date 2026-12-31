@@ -2,10 +2,12 @@
 //! player bar, which all lie on the frame.
 
 use crate::ui::{
+    glass,
     layout::Places,
     prelude::*,
     preview,
-    window::{drag_zone, frame_at, paint_frame, window_buttons},
+    surface::{Backdrop, paint_frame, panel, panel_edge},
+    window::{drag_zone, window_buttons},
 };
 
 /// What the page on screen lets the rest of the window know.
@@ -27,35 +29,44 @@ impl App {
     pub fn shell(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let full = ui.max_rect();
-        let at = Places::of(full, self.folded(), self.has_column());
-        paint_frame(ui.painter(), full);
+        let at = Places::of(full, self.folded(), self.has_column(), glass::on());
+        paint_frame(ui, full);
         drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), GAP + TOP_H)), "drag-frame");
-        let scrolling = self.watch_pointer(&ctx, Rect::from_min_size(at.page.min, vec2(at.page.width(), TOP_H)));
+        let top_row = Rect::from_min_size(at.page.min, vec2(at.page.width(), TOP_H));
+        let covered = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| top_row.contains(p));
+        let scrolling = self.watch_pointer(&ctx, covered);
 
         self.watch_local();
+        let sides = || at.panels.into_iter().flatten();
+        sides().for_each(|r| panel(ui, r));
         self.sidebar(ui, at.side);
         self.page.column_jumps = false;
         if let Some(r) = at.column {
             self.column(ui, r);
         }
+        sides().for_each(|r| panel_edge(ui, r));
         let over = self.draw_page(ui, at.page, full);
         self.player_bar(ui, at.bar);
         // At the end of the column's heading, or of the page's top row if there's no column.
-        let right = if at.column.is_some() { full.right() - 12.0 } else { at.page.right() - 12.0 };
+        let right = at.column.map_or(at.page.right(), |r| r.right()) - 12.0;
         let rest = if over && at.column.is_none() { TEXT } else { tone().dim };
-        window_buttons(ui, right, at.page.top() + TOP_H / 2.0, rest, tone().raised);
+        let right = pos2(right, at.page.top() + TOP_H / 2.0);
+        if !self.welcome(&ctx, right) {
+            window_buttons(ui, right.x, right.y, rest, tone().raised);
+        }
         self.ask_liked(scrolling);
         self.show_toasts(&ctx, at.page);
     }
 
-    /// Hover effects pause while the wheel moves content, while something is dragged, and under the
-    /// page's top row (see `hover_ok`). Returns whether the wheel is moving content.
-    fn watch_pointer(&mut self, ctx: &egui::Context, top_row: Rect) -> bool {
+    /// Hover effects pause while the wheel moves content, while something is dragged, and while the
+    /// pointer is on something that covers what's below (see `hover_ok`). Returns whether the wheel
+    /// is moving content.
+    pub fn watch_pointer(&mut self, ctx: &egui::Context, covered: bool) -> bool {
         // Touchpads can send a trickle of tiny scroll events while fingers rest on them, so only
         // real movement counts, and moving the pointer brings hover back at once.
-        let (now, scrolled, moved, pointer) = ctx.input(|i| {
+        let (now, scrolled, moved) = ctx.input(|i| {
             let scrolled = i.smooth_scroll_delta.length() > 1.0;
-            (i.time, scrolled, i.pointer.delta() != Vec2::ZERO, i.pointer.hover_pos())
+            (i.time, scrolled, i.pointer.delta() != Vec2::ZERO)
         });
         if scrolled {
             self.last_scroll = now;
@@ -63,7 +74,6 @@ impl App {
             self.last_scroll = f64::NEG_INFINITY;
         }
         let scrolling = now - self.last_scroll < 0.15;
-        let covered = pointer.is_some_and(|p| top_row.contains(p));
         pause_hover(ctx, scrolling || covered || ctx.dragged_id().is_some());
         if scrolling {
             ctx.request_repaint_after(Duration::from_millis(160));
@@ -74,7 +84,7 @@ impl App {
     /// The page: a panel whose content scrolls under its top row. Returns whether that row is over
     /// a picture.
     fn draw_page(&mut self, ui: &mut Ui, page: Rect, full: Rect) -> bool {
-        ui.painter().rect_filled(page, R_PAGE, tone().page);
+        panel(ui, page);
         // Very wide pages keep their content together in the middle.
         let side = if page.width() < 640.0 { 20.0 } else { 30.0 };
         let w = (page.width() - 2.0 * side).min(PAGE_MAX).floor();
@@ -86,7 +96,7 @@ impl App {
         let mut area = egui::ScrollArea::vertical()
             .id_salt(format!("{:?}", self.nav.route))
             .auto_shrink([false, false])
-            .scroll_bar_rect(Rect::from_min_max(page.min + vec2(0.0, TOP_H), page.max - vec2(5.0, 14.0)));
+            .scroll_bar_rect(Rect::from_min_max(page.min + vec2(0.0, TOP_H), page.max - vec2(0.0, 14.0)));
         if let Some(y) = preview::scroll() {
             area = area.vertical_scroll_offset(y);
         }
@@ -103,10 +113,11 @@ impl App {
         let scrolled = out.state.clamped_offset().y;
         if self.page.clear_top > 0.0 {
             // A picture reaches the page's corners.
-            round_corners(ui.painter(), page, R_PAGE as f32, |p| frame_at(full, p));
+            round_corners(ui.painter(), page, R_PAGE as f32, Backdrop::Frame(full));
         }
         let solid = smooth((scrolled - self.page.clear_top) / 20.0);
         self.top_row(ui, page, left..=left + w, solid);
+        panel_edge(ui, page);
         self.over_picture(solid)
     }
 

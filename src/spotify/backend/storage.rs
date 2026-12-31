@@ -1,4 +1,4 @@
-//! What Resona keeps on disk to load faster, and clearing it.
+//! What Feather keeps on disk to load faster, and clearing it.
 
 use super::Backend;
 use crate::{

@@ -1,34 +1,38 @@
 <p align="center">
-  <img src="assets/icon.png" width="96" alt="Resona icon">
+  <img src="assets/icon.png" width="96" alt="Feather icon">
 </p>
 
-<h1 align="center">Resona</h1>
+<h1 align="center">Feather</h1>
 
 <p align="center">
   A light, native Spotify client for Windows and Linux, with synced lyrics and local file playback.
 </p>
 
 <p align="center">
-  <a href="https://resona.nxsi.dev">Website</a> ·
-  <a href="https://github.com/n-xsi/resona/releases/latest">Download</a> ·
+  <a href="https://feather.nxsi.dev">Website</a> ·
+  <a href="https://github.com/n-xsi/feather/releases/latest">Download</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#building-from-source">Build from source</a>
 </p>
 
 ![Home](docs/screenshots/home.webp)
 
-Resona is a small desktop app written in Rust. It browses your Spotify library through the Web
+Feather is a small desktop app written in Rust. It browses your Spotify library through the Web
 API and plays audio through **Spotify Soloist**, Spotify's official headless player, so the
 Spotify app doesn't need to be running.
 
 > [!NOTE]
-> Resona is an independent project. It is not affiliated with or endorsed by Spotify.
+> Feather is an independent project. It is not affiliated with or endorsed by Spotify.
 > Playback requires a **Spotify Premium** account.
 
 ## Features
 
-- **A window in the colours of your music**: everything around the page takes its tint from the
-  cover of the song that's playing. The text stays just as easy to read over any of them.
+- **A window in the colours of your music**: black, white and grey, until a song plays. Then
+  everything around the page takes its tint from the cover, and the text stays just as easy to read
+  over any of them.
+- **Or in your own**: under **Settings → Customization**, the colours can stay with a theme
+  instead (Graphite, Midnight, Forest, Ember, or ones you make), and panels can be solid or
+  **frosted glass**.
 - **Your whole library**: playlists, saved albums, followed artists and Liked Songs on one page,
   and in a sidebar you can filter, sort, pin to, and collapse into a slim rail
   (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
@@ -40,21 +44,22 @@ Spotify app doesn't need to be running.
 - **Artist pages** with popular songs, their latest release, every song they're on and their
   whole discography.
 - **Synced lyrics**, word by word where they exist, from [LRCLIB](https://lrclib.net) and
-  [Unison](https://unison.betterlyrics.org), with a full-screen view whose background is an
-  animated gradient taken from the cover's colours. Right-to-left lyrics (Arabic, Hebrew, ...) are
-  laid out correctly.
+  [Unison](https://unison.betterlyrics.org). Right-to-left lyrics (Arabic, Hebrew, ...) are laid
+  out correctly.
+- **A full-screen player** over an animated gradient of the cover's colours, with the lyrics or
+  what's next beside the cover. Its buttons leave while the mouse is at rest.
 - **Local files**: add folders of MP3, FLAC, M4A/AAC, OGG or WAV files and play them in the same
   queue as Spotify tracks. Tags and embedded cover art are read automatically.
 - **A real queue**: add to queue, play next, shuffle, repeat, and an up-next list that always
   shows what will actually play, plus a full queue page to manage it: drag songs to reorder
   them, move songs from the list into your queue, skip or remove them. A song played on its own
   is followed by a radio of similar songs.
-- **Listening history**: a Recently played page with every song you've played in Resona,
+- **Listening history**: a Recently played page with every song you've played in Feather,
   grouped by day and searchable, starting with your last 50 plays on Spotify. It stays on your
   PC.
 - **Small and quick**: a single executable, GPU-drawn UI, cover art and library data cached on
   disk so it opens instantly.
-- **Updates when you say so**: Resona tells you when a new version is out, and one click
+- **Updates when you say so**: Feather tells you when a new version is out, and one click
   downloads it from this repository's releases, checks it against its published SHA-256 and
   installs it. In **Settings → Updates** you can have updates install on their own instead, or
   turn the check off.
@@ -64,75 +69,80 @@ Spotify app doesn't need to be running.
 | ![Playlist](docs/screenshots/playlist.webp) | ![Lyrics](docs/screenshots/lyrics.webp) |
 | ![Library](docs/screenshots/library.webp) | ![Local files](docs/screenshots/local.webp) |
 
-The songs and artists in these pictures are made up. The covers are public domain works from the
-[Cleveland Museum of Art](https://www.clevelandart.org/open-access).
+Album covers and artist photos in these pictures belong to their owners.
 
 ## Getting started
 
 ### 1. Install
 
-**Windows.** Download the setup file (`resona-<version>-setup.exe`) from the
-[latest release](https://github.com/n-xsi/resona/releases/latest) and run it. It installs Resona
-for your user account (no admin rights needed) to `%LOCALAPPDATA%\Programs\Resona`, with a Start
+Had Resona? That was this app's name before 0.6.0. Update as usual: your settings, sign-in and
+history stay.
+
+**Windows.** Download the setup file (`feather-<version>-setup.exe`) from the
+[latest release](https://github.com/n-xsi/feather/releases/latest) and run it. It installs Feather
+for your user account (no admin rights needed) to `%LOCALAPPDATA%\Programs\Feather`, with a Start
 menu shortcut, an optional desktop shortcut, and an uninstaller in **Settings → Apps**.
 
-Prefer not to install? The release's `.zip` has the same `resona.exe`, which runs from any
-folder. Either way, Resona tells you when there's a new version.
+Prefer not to install? The release's `.zip` has the same `feather.exe`, which runs from any
+folder. Either way, Feather tells you when there's a new version.
 
 Windows 10 or 11 (64-bit) is required. The installer isn't code-signed, so Windows SmartScreen may
 ask you to confirm: click **More info → Run anyway**.
 
-**Linux.** Download `resona-<version>-linux-x86_64.zip` from the
-[latest release](https://github.com/n-xsi/resona/releases/latest), unzip it and run `./resona`.
-Nothing needs installing. To have it in your app menu, put the three files where your desktop
-looks for them:
+**Linux.** Download `feather-<version>-linux.zip` from the
+[latest release](https://github.com/n-xsi/feather/releases/latest), unzip it and run
+`./feather-player`. (On Linux, the command `feather` is already
+[Feather Wallet](https://featherwallet.org)'s.) Nothing needs installing. To have it in your app
+menu, put the three files where your desktop looks for them:
 
 ```sh
-install -Dm755 resona ~/.local/bin/resona
-install -Dm644 resona.desktop ~/.local/share/applications/resona.desktop
-install -Dm644 resona.png ~/.local/share/icons/hicolor/256x256/apps/resona.png
+install -Dm755 feather-player ~/.local/bin/feather-player
+install -Dm644 feather-player.desktop ~/.local/share/applications/feather-player.desktop
+install -Dm644 feather-player.png ~/.local/share/icons/hicolor/256x256/apps/feather-player.png
 ```
 
 (`~/.local/bin` needs to be on your `PATH`, as it is on most distributions.) To remove it,
 delete those three files.
 
-**Arch Linux.** Resona has its own signed pacman repository, so pacman installs and updates it
-like any other package ([resona.nxsi.dev/arch](https://resona.nxsi.dev/arch) has the same steps).
+**Arch Linux.** Feather has its own signed pacman repository, so pacman installs and updates it
+like any other package ([feather.nxsi.dev/arch](https://feather.nxsi.dev/arch) has the same steps).
 Paste this once: it trusts the repository's signing key, adds the repository to
-`/etc/pacman.conf`, and installs Resona along with any system updates.
+`/etc/pacman.conf`, and installs Feather along with any system updates.
 
 ```sh
-curl -fsSL https://resona.nxsi.dev/arch.asc | sudo pacman-key --add - &&
+curl -fsSL https://feather.nxsi.dev/arch.asc | sudo pacman-key --add - &&
 sudo pacman-key --lsign-key 7B1F46E6E346B78F6077202010F1A67E9ECF2D3C &&
-printf '\n[resona]\nServer = https://resona.nxsi.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf &&
-sudo pacman -Syu resona-bin
+printf '\n[feather]\nServer = https://feather.nxsi.dev/arch/$arch\n' | sudo tee -a /etc/pacman.conf &&
+sudo pacman -Syu feather-player-bin
 ```
 
-Updates come with `sudo pacman -Syu`, and Resona leaves updating to pacman. To remove it, run
-`sudo pacman -Rs resona-bin` and delete the `[resona]` lines from `/etc/pacman.conf`.
+Updates come with `sudo pacman -Syu`, and Feather leaves updating to pacman. To remove it, run
+`sudo pacman -Rs feather-player-bin` and delete the `[feather]` lines from `/etc/pacman.conf`.
+(If you added the repository as `[resona]`, leave it: pacman swaps `resona-bin` for the new package
+by itself.)
 
 To build from source instead, `packaging/arch/PKGBUILD` builds your checkout and installs it
 through pacman:
 
 ```sh
-git clone https://github.com/n-xsi/resona.git
-cd resona/packaging/arch
+git clone https://github.com/n-xsi/feather.git
+cd feather/packaging/arch
 makepkg -si
 ```
 
-Installed through pacman like this, Resona leaves updating to you (rebuild with `makepkg -si`
+Installed through pacman like this, Feather leaves updating to you (rebuild with `makepkg -si`
 after a `git pull`).
 
 You need 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later),
 X11 or Wayland, and PipeWire or PulseAudio for sound.
 
-Media keys, `playerctl` and your desktop's or bar's player controls work with Resona (over MPRIS),
-also while its window is on another workspace. In narrow tiles the sidebar folds up and Up next
-becomes a page of its own.
+Media keys, `playerctl` and your desktop's or bar's player controls work with Feather (over
+MPRIS), also while its window is on another workspace. In narrow tiles the sidebar folds up and Up
+next becomes a page of its own.
 
 ### 2. Connect your Spotify developer app
 
-Spotify heavily rate-limits the shared app IDs that open-source clients use, so Resona signs in
+Spotify heavily rate-limits the shared app IDs that open-source clients use, so Feather signs in
 with a free developer app of your own. This takes about a minute and only happens once.
 
 1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and log in.
@@ -141,8 +151,8 @@ with a free developer app of your own. This takes about a minute and only happen
    http://127.0.0.1:8898/login
    ```
 3. Under *Which API/SDKs are you planning to use?* tick **Web API**, accept the terms and save.
-4. Open the app's **Settings**, copy the **Client ID** and paste it into Resona.
-5. Click **Continue with Spotify** and approve Resona in your browser.
+4. Open the app's **Settings**, copy the **Client ID** and paste it into Feather.
+5. Click **Continue with Spotify** and approve Feather in your browser.
 
 The Client ID isn't a secret; it is only used to sign in.
 
@@ -151,22 +161,22 @@ The Client ID isn't a secret; it is only used to sign in.
 Spotify doesn't let apps like yours see its home page, the playlists it makes (Daily Mix, Discover
 Weekly, ...), artist banners or its lyrics. To get them, click **Connect** on Home or in
 **Settings → Account**. This is a second sign-in, made with the ID of Spotify's desktop app, and
-Resona then asks the services that app uses.
+Feather then asks the services that app uses.
 
 Spotify doesn't document or support this for other apps. It can stop working at any time, and
-Spotify could act against accounts that use it. Resona never does it unless you click Connect, and
-**Disconnect** deletes the sign-in.
+Spotify could act against accounts that use it. Feather never does it unless you click Connect,
+and **Disconnect** deletes the sign-in.
 
 ### 3. Set up the player
 
-1. In Resona, open **Settings → Playback** and click **Get a key** next to *Soloist key*. This opens
-   Spotify's Soloist page in your developer dashboard (Premium accounts only). Create a key and
-   paste it into Resona.
-2. Resona downloads Soloist from Spotify and starts it in the background.
+1. In Feather, open **Settings → Playback** and click **Get a key** next to *Soloist key*. This
+   opens Spotify's Soloist page in your developer dashboard (Premium accounts only). Create a key
+   and paste it into Feather.
+2. Feather downloads Soloist from Spotify and starts it in the background.
 3. Pair it once: open Spotify on your phone or another computer, tap the devices icon and
-   pick **Resona**.
+   pick **Feather**.
 
-That's it. From now on Resona starts the player by itself and keeps it up to date.
+That's it. From now on Feather starts the player by itself and keeps it up to date.
 
 ## Keyboard shortcuts
 
@@ -193,7 +203,7 @@ are the defaults:
 
 ## Audio quality
 
-Spotify decides the streaming quality, and Resona has no setting for it: Spotify's player
+Spotify decides the streaming quality, and Feather has no setting for it: Spotify's player
 (Soloist) streams lossless, up to 24-bit/44.1 kHz, for Premium accounts. Local FLAC, ALAC and WAV
 files play in full quality.
 
@@ -201,14 +211,16 @@ files play in full quality.
 
 | What | Windows | Linux |
 |---|---|---|
-| Settings and sign-in | `%APPDATA%\Resona` | `~/.config/Resona` |
-| Caches (audio, cover art, library data) and logs | `%LOCALAPPDATA%\Resona` | `~/.cache/Resona` |
+| Settings and sign-in | `%APPDATA%\Feather` | `~/.config/feather-player` |
+| Caches (audio, cover art, library data) and logs | `%LOCALAPPDATA%\Feather` | `~/.cache/feather-player` |
 
-Your Soloist key is handed straight to Soloist, which keeps it; Resona doesn't store it. To
+If you had the app before 0.6.0, its folders are still called `Resona`.
+
+Your Soloist key is handed straight to Soloist, which keeps it; Feather doesn't store it. To
 remove everything, uninstall and delete both folders.
 
-To find lyrics, Resona sends the song's title, artist, album and length to LRCLIB and Unison (and
-its Spotify ID to Unison). Nothing about you is sent.
+To find lyrics, Feather sends the song's title, artist, album and length to LRCLIB and Unison
+(and its Spotify ID to Unison). Nothing about you is sent.
 
 ## Building from source
 
@@ -217,63 +229,90 @@ OpenSSL headers and pkg-config (on Debian and Ubuntu: `sudo apt install libasoun
 pkg-config`).
 
 ```powershell
-git clone https://github.com/n-xsi/resona.git
-cd resona
+git clone https://github.com/n-xsi/feather.git
+cd feather
 cargo run --release
 ```
 
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run
-`iscc /DAppVersion=0.5.0 installer\resona.iss` after a release build; the setup file lands in
-`target\installer`. `installer/mkimages.py` redraws its images from the app icon.
+`iscc /DAppVersion=0.5.0 installer\feather.iss` after a release build; the setup file lands in
+`target\installer`. `installer/mkimages.py` redraws its images.
 
-Resona's typeface is [Figtree](https://github.com/erikdkennedy/figtree). It's in `assets/fonts` with
-its license, along with a copy whose digits are all equally wide, for times
-(`assets/fonts/mkdigits.py` rebuilds it). The full-screen player uses Segoe UI.
+Feather's typeface is [Figtree](https://github.com/erikdkennedy/figtree). It's in `assets/fonts`
+with its license, along with a copy whose digits are all equally wide, for times
+(`assets/fonts/mkdigits.py` rebuilds it). The full-screen player uses Segoe UI. The app draws its
+logo as letters too: `assets/fonts/mkmark.py` makes that font from `assets/mark.svg` and
+`assets/logo.svg`. The name in the logo is set in [Outfit](https://github.com/Outfitio/Outfit-Fonts).
 
 Linux has neither Segoe UI nor its icons, so there the full-screen player uses
-[Inter](https://rsms.me/inter/), and icons come from `assets/linux/resona-icons.ttf`:
+[Inter](https://rsms.me/inter/), and icons come from `assets/linux/icons.ttf`:
 [Phosphor](https://phosphoricons.com) icons placed at the Segoe Fluent code points the app uses on
 Windows (`assets/linux/mkicons.py` rebuilds it). Both fonts' licenses are in `assets/linux`. To
-preview the Linux look on Windows, set `RESONA_BUNDLED_FONTS=assets\linux`.
+preview the Linux look on Windows, set `FEATHER_BUNDLED_FONTS=assets\linux`.
 
 ### Preview mode
 
-Set `RESONA_PREVIEW` to start with sample data and no account, which is handy for working on
+Set `FEATHER_PREVIEW` to start with sample data and no account, which is handy for working on
 the interface. Values: `home`, `playlist`, `library`, `local`, `artist`, `album`, `search`,
-`settings`, `queue`, `queue-page`, `history`, `lyrics`, `lyrics-ar`, `full`, `login`, `setup`.
-`RESONA_PREVIEW_ART` can point to a folder of images to use as cover art,
-`RESONA_PREVIEW_BANNER` to a picture for the artist's banner, `RESONA_PREVIEW_SHELVES=1` adds
-shelves like Spotify's to Home, `RESONA_PREVIEW_AT` plays from that point (in ms),
-`RESONA_PREVIEW_IDLE=1` lets the full-screen controls hide, `RESONA_PREVIEW_REMOTE=name|kind`
+`settings`, `queue`, `queue-page`, `history`, `lyrics`, `lyrics-ar`, `full`, `full-queue`, `login`,
+`setup`, `welcome` (what new people see first) and `welcome-back` (the same for people who had
+Resona). `FEATHER_PREVIEW_ART` can point to a folder of images to use as cover art,
+`FEATHER_PREVIEW_BANNER` to a picture for the artist's banner, `FEATHER_PREVIEW_SHELVES=1` adds
+shelves like Spotify's to Home, `FEATHER_PREVIEW_AT` plays from that point (in ms),
+`FEATHER_PREVIEW_IDLE=1` lets the full-screen controls hide, `FEATHER_PREVIEW_REMOTE=name|kind`
 shows another device playing (kind as Spotify names it: `smartphone`, `speaker`, `computer`, ...),
-`RESONA_PREVIEW_UPDATE=ready` or `downloading` shows the update prompts, and
-`RESONA_PREVIEW_TAB` opens a settings tab. `RESONA_PREVIEW_SONGS` can point to a JSON file shaped
-like Resona's cached home page (`recent`, `top_tracks`, `all_time`, `top_artists`, `albums`) to
-show real songs instead of made-up ones.
+`FEATHER_PREVIEW_UPDATE=ready` or `downloading` shows the update prompts,
+`FEATHER_PREVIEW_TAB` opens a settings tab, `FEATHER_PREVIEW_GLASS=1` turns on frosted glass and
+`FEATHER_PREVIEW_THEME` picks a theme by name. `FEATHER_PREVIEW_SONGS` can point to a JSON file
+shaped like Feather's cached home page (`recent`, `top_tracks`, `all_time`, `top_artists`,
+`albums`) to show real songs instead of made-up ones.
 
 ```powershell
-$env:RESONA_PREVIEW = "home"; cargo run --release
+$env:FEATHER_PREVIEW = "home"; cargo run --release
 ```
 
-Previews use their own data folder (`Resona-preview`) and never touch a real install. Builds run
+Previews use their own data folder (`Feather-preview`) and never touch a real install. Builds run
 from a source checkout never update themselves.
 
 ### Project layout
 
 ```
 src/
-  main.rs        window setup and logging
-  config.rs      settings, data folders, JSON cache
-  art.rs         background cover-art loader
-  model.rs       Spotify data types
-  lineup.rs      the play queue
-  local.rs       local file scanning and playback
-  soloist.rs     running and talking to Spotify Soloist
-  update.rs      self-update from GitHub Releases
-  mpris.rs       media keys and desktop controls on Linux
-  spotify/       backend task, Web API client, sign-in, Spotify's own services, lyrics
-  ui/            the interface: sidebar, header, player, pages, theme
-assets/          icons (generated by assets/mkicon.py)
+  main.rs        window, graphics and logging
+  config/        settings, data folders, JSON cache
+  model/         Spotify's data types
+  lineup/        the play queue
+  local/         music files on this PC: finding, reading and playing them
+  soloist/       installing, running and talking to Spotify Soloist
+  spotify/
+    messages.rs  what the interface and the backend tell each other
+    backend/     the task that plays, saves and looks things up
+    api/         Web API client
+    auth.rs      sign-in
+    desktop/     Spotify's own services, for the extra sign-in
+    lyrics/      finding and reading lyrics
+  ui/
+    mod.rs       the app's state, and what happens in each frame
+    pages/       home, library, playlists and albums, artists, search, queue, history, local files
+    sidebar/     the library beside the page
+    player/      the bar at the bottom
+    stage/       the full-screen player
+    lyrics/      lyrics that follow the song
+    settings/    settings, with keybinds/ for the shortcuts
+    theme/       fonts, colours and icons; tint.rs takes the colours from the cover, and
+                 appearance.rs has the themes to pick instead
+    glass/       the frosted glass style; surface.rs draws panels, solid or glass
+    onboarding/  signing in, and what's new the first time a version runs
+    widgets/     buttons, fields, menus and the like
+    preview/     sample data for preview mode
+  art.rs         cover art loader
+  history.rs     listening history
+  clock.rs       the time as a plain number
+  trim.rs        hands memory back to Windows while the window is minimized
+  update/        updates from GitHub Releases
+  mpris/         media keys and desktop controls on Linux
+assets/          the logo (mark.svg, and logo.svg with the name), the icons (generated by mkicon.py)
+                 and fonts
 ```
 
 ## Contributing

@@ -49,7 +49,7 @@ impl Backend {
         if self.settings.client_id.is_empty() {
             return self.emit(Ev::NeedSetup);
         }
-        self.emit(Ev::LoggingIn("Approve Resona in your browser".into()));
+        self.emit(Ev::LoggingIn("Approve Feather in your browser".into()));
         match browser_login(self.settings.client_id.clone(), WEB_SCOPES).await {
             Ok(t) => {
                 self.api.sign_in(t).await;

@@ -1,4 +1,4 @@
-//! What `RESONA_PREVIEW` shows: any page, with made-up data, so layouts can be checked without an
+//! What `FEATHER_PREVIEW` shows: any page, with made-up data, so layouts can be checked without an
 //! account. The README lists what can be set.
 
 mod home;
@@ -9,14 +9,14 @@ mod sample;
 
 use crate::{
     spotify::Device,
-    ui::{prelude::*, settings::SettingsTab, sidebar::LibShow},
+    ui::{appearance::Pick, prelude::*, settings::SettingsTab, sidebar::LibShow},
     update,
 };
 use sample::Sample;
 
-/// What `RESONA_PREVIEW_<name>` is set to.
+/// What `FEATHER_PREVIEW_<name>` is set to.
 fn var(name: &str) -> Option<String> {
-    std::env::var(format!("RESONA_PREVIEW_{name}")).ok()
+    std::env::var(format!("FEATHER_PREVIEW_{name}")).ok()
 }
 
 /// How far down pages start, to check their lower parts.
@@ -71,12 +71,17 @@ impl App {
         if let Some(tab) = var("TAB") {
             self.settings_page.tab = match tab.as_str() {
                 "playback" => SettingsTab::Playback,
+                "customization" => SettingsTab::Customization,
                 "shortcuts" => SettingsTab::Shortcuts,
                 "updates" => SettingsTab::Updates,
                 "storage" => SettingsTab::Storage,
                 "about" => SettingsTab::About,
                 _ => SettingsTab::Account,
             };
+        }
+        self.look.glass = var("GLASS").is_some();
+        if let Some(theme) = var("THEME") {
+            self.look.pick(Pick::Preset(theme));
         }
         let version = "0.2.0".to_owned();
         match var("UPDATE").as_deref() {

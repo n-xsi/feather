@@ -143,18 +143,29 @@ pub fn art_image(ui: &Ui, rect: Rect, url: &str, r: u8) {
     }
 }
 
-/// Paint a texture in horizontal strips whose opacity is `alpha(y)`, with `y` from 0 at the top of
-/// `rect` to 1 at its bottom. `tint` colours it (white leaves a picture as it is).
-pub fn strips(p: &Painter, rect: Rect, tex: egui::TextureId, uv: Rect, tint: Color32, alpha: impl Fn(f32) -> f32) {
+/// Paint a picture's part `uv` in horizontal strips whose opacity is `alpha(y)`, with `y` from 0 at the
+/// top of `rect` to 1 at its bottom.
+pub fn strips(p: &Painter, rect: Rect, tex: egui::TextureId, uv: Rect, alpha: impl Fn(f32) -> f32) {
+    strips_of(p, rect, tex, alpha, |pos, a| {
+        let uv = uv.lerp_inside((pos - rect.min) / rect.size());
+        egui::epaint::Vertex { pos, uv, color: Color32::WHITE.gamma_multiply(a) }
+    });
+}
+
+/// The same with any texture: `vertex` gives a corner of a strip, as strong as it's told.
+pub fn strips_of(
+    p: &Painter,
+    rect: Rect,
+    tex: egui::TextureId,
+    alpha: impl Fn(f32) -> f32,
+    vertex: impl Fn(Pos2, f32) -> egui::epaint::Vertex,
+) {
     const N: u32 = 40;
     let mut m = egui::Mesh::with_texture(tex);
     for i in 0..=N {
         let t = i as f32 / N as f32;
-        let c = tint.gamma_multiply(alpha(t).clamp(0.0, 1.0));
-        let (y, v) = (egui::lerp(rect.y_range(), t), egui::lerp(uv.y_range(), t));
-        for (x, u) in [(rect.left(), uv.left()), (rect.right(), uv.right())] {
-            m.vertices.push(egui::epaint::Vertex { pos: pos2(x, y), uv: pos2(u, v), color: c });
-        }
+        let (y, a) = (egui::lerp(rect.y_range(), t), alpha(t).clamp(0.0, 1.0));
+        m.vertices.extend([rect.left(), rect.right()].map(|x| vertex(pos2(x, y), a)));
         if i > 0 {
             let n = i * 2;
             m.add_triangle(n - 2, n - 1, n);

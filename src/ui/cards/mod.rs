@@ -83,9 +83,10 @@ pub fn shade_cover(ui: &Ui, cover: Rect, round: u8, lit: f32) {
 
 /// The play button on a cover, `d` wide, as visible as `shown` (0..1). Returns whether it was clicked.
 pub fn cover_play(ui: &mut Ui, c: Pos2, d: f32, playing: bool, shown: f32, id: Id) -> bool {
-    ui.scope(|ui| {
-        ui.set_opacity(shown);
-        play_dot(ui, c, d, playing, id).clicked()
-    })
-    .inner
+    // Not in a `ui.scope`: that takes up space, so the page would jump as the button comes and goes.
+    let before = ui.opacity();
+    ui.multiply_opacity(shown);
+    let clicked = play_dot(ui, c, d, playing, id).clicked();
+    ui.set_opacity(before);
+    clicked
 }

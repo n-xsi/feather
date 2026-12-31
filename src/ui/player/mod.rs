@@ -1,21 +1,28 @@
 //! The player: a bar along the bottom, with the song's progress on its top edge.
 
+mod clock;
 mod seek;
 mod transport;
 mod volume;
 
+pub use clock::SongClock;
+pub use seek::progress_line;
 pub use volume::{slid_to, volume_glyph};
 
-use crate::ui::{device::idle_message, links::Names, prelude::*, rows::album_route};
+use crate::ui::{
+    device::idle_message,
+    links::Names,
+    prelude::*,
+    rows::album_route,
+    surface::{panel, panel_edge},
+};
 
 impl App {
     /// The song on the left, the transport in the middle, everything else on the right. Narrow
     /// windows keep what's needed most.
     pub fn player_bar(&mut self, ui: &mut Ui, bar: Rect) {
-        ui.painter().rect_filled(bar, R_PAGE, tone().page);
-        if self.pb.playing {
-            ui.ctx().request_repaint_after(Duration::from_millis(250));
-        }
+        panel(ui, bar);
+        panel_edge(ui, bar);
         // The transport is in the middle of the bar, or at its end where there's no middle. It makes
         // way for the song's name, as far as the buttons on the right let it.
         let small = bar.width() < 680.0;
@@ -85,7 +92,7 @@ impl App {
     fn song_time(&self, ui: &Ui, right: Pos2) {
         let Some(t) = &self.pb.track else { return };
         let dur = t.duration_ms;
-        let at = self.seek_drag.map_or(self.pb.position_now(), |f| (f * dur as f32) as u64);
+        let at = (self.progress(dur) as f64 * dur as f64) as u64;
         let text = format!("{} / {}", model::fmt_ms(at), model::fmt_ms(dur));
         ui.painter().text(right, Align2::RIGHT_CENTER, text, digits(12.5), tone().dim);
     }

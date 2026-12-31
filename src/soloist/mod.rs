@@ -1,5 +1,5 @@
 //! Spotify Soloist, the official headless Spotify Connect player, run as a hidden child process.
-//! Resona downloads it from Spotify's CDN into its own folder (Spotify asks third parties not to
+//! Feather downloads it from Spotify's CDN into its own folder (Spotify asks third parties not to
 //! redistribute the binary), keeps it updated (builds expire after 90 days), and talks to it over
 //! its local WebSocket API.
 
@@ -17,7 +17,7 @@ use crate::config;
 use std::path::PathBuf;
 
 /// What Spotify's apps show in their list of devices.
-pub const DEVICE_NAME: &str = "Resona";
+pub const DEVICE_NAME: &str = "Feather";
 
 const EXE_NAME: &str = if cfg!(windows) { "soloist.exe" } else { "soloist" };
 

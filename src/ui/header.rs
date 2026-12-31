@@ -2,6 +2,7 @@
 
 use crate::ui::{
     prelude::*,
+    surface::{Backdrop, panel_top},
     window::{BUTTONS_W, drag_zone},
 };
 use std::ops::RangeInclusive;
@@ -12,13 +13,11 @@ impl App {
     pub fn top_row(&mut self, ui: &mut Ui, page: Rect, x: RangeInclusive<f32>, solid: f32) {
         let row = Rect::from_min_size(page.min, vec2(page.width(), TOP_H));
         if solid > 0.0 {
-            let fill = tone().page.gamma_multiply(solid);
-            let round = CornerRadius { nw: R_PAGE, ne: R_PAGE, sw: 0, se: 0 };
-            ui.painter().rect_filled(row, round, fill);
+            panel_top(ui, page, TOP_H, solid);
             // What scrolls fades out below it.
             let from = pos2(row.left().max(self.page.still), row.bottom());
             let below = Rect::from_min_max(from, pos2(row.right() - 14.0, row.bottom() + 18.0));
-            fade(ui.painter(), below, fill, false);
+            fade(ui.painter(), below, Backdrop::panel(ui.ctx()), solid, false);
         }
         drag_zone(ui, row, "drag-page");
 

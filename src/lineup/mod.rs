@@ -1,7 +1,7 @@
-//! What plays next, owned by Resona rather than Spotify.
+//! What plays next, owned by Feather rather than Spotify.
 //!
 //! Spotify's own queue can't be edited (nothing can be removed, reordered or cleared through
-//! the API) and it survives new plays, so Resona never uses it. Instead Resona keeps the play
+//! the API) and it survives new plays, so Feather never uses it. Instead Feather keeps the play
 //! order (`seq`, shuffled or not) and the user's queue here, and hands Spotify one plain list
 //! of track URIs: the current track, then the queue, then the rest of `seq`. When the two drift
 //! apart (the queue was edited, shuffle toggled), the backend re-sends the list at the end of
@@ -163,7 +163,7 @@ impl Lineup {
         }
     }
 
-    /// Playback moved somewhere Resona didn't start (another Spotify app).
+    /// Playback moved somewhere Feather didn't start (another Spotify app).
     pub fn release(&mut self) {
         self.managed = false;
         self.sent.clear();

@@ -3,6 +3,7 @@
 //! frames in a struct.
 
 mod acts;
+mod appearance;
 mod bidi;
 mod blur;
 mod cards;
@@ -10,6 +11,7 @@ mod column;
 mod device;
 mod events;
 mod filter;
+mod glass;
 mod header;
 mod jump;
 mod keybinds;
@@ -38,11 +40,13 @@ mod shortcuts;
 mod sidebar;
 mod soft_text;
 mod stage;
+mod surface;
 mod theme;
 mod tint;
 mod toasts;
 mod track_menu;
 mod tracks;
+mod up_next;
 mod updates;
 mod widgets;
 mod window;
@@ -51,10 +55,14 @@ use crate::{
     art::{self, ArtLoader},
     spotify::{self, Handle},
 };
+use appearance::Appearance;
+use glass::Glass;
 use keybinds::Keybinds;
 use likes::Likes;
 use lyrics::LyricsView;
+use onboarding::Welcome;
 use pages::{Artists, History, LocalFiles, Search};
+use player::SongClock;
 use prelude::*;
 use route::Nav;
 use settings::SettingsPage;
@@ -74,11 +82,14 @@ pub struct App {
 
     // The window.
     phase: Phase,
+    welcome: Welcome,
     fit: Fit,
     nav: Nav,
     page: PageState,
-    /// The interface's colours, which follow the music.
+    /// How it looks: the user's choices, and the colours of the moment.
+    look: Appearance,
     tint: Tint,
+    glass: Glass,
     toasts: Vec<(String, Instant)>,
     keybinds: Keybinds,
     updates: Updates,
@@ -95,6 +106,7 @@ pub struct App {
     desktop: DesktopState,
     engine: EngineInfo,
     pb: Playback,
+    clock: SongClock,
     /// Where in the song the pointer has dragged its progress to, 0..1.
     seek_drag: Option<f32>,
     vol_before_mute: f32,
@@ -138,10 +150,13 @@ impl App {
             rx,
             acts: Vec::new(),
             phase: Phase::Starting,
+            welcome: Welcome { open: false, back: config::had_old_name() },
             fit: Fit::default(),
             nav: Nav::default(),
             page: PageState::default(),
+            look: if preview { Appearance::default() } else { Appearance::load() },
             tint: Tint::default(),
+            glass: Glass::default(),
             toasts: Vec::new(),
             keybinds: if preview { Keybinds::default() } else { Keybinds::load() },
             updates: Updates::new(ctx.clone()),
@@ -153,6 +168,7 @@ impl App {
             desktop: DesktopState::Off,
             engine: EngineInfo::default(),
             pb: Playback::default(),
+            clock: SongClock::default(),
             seek_drag: None,
             vol_before_mute: 0.6,
             pending_play: None,
@@ -185,19 +201,42 @@ impl App {
         }
     }
 
-    /// Colours for this frame: the full-screen player has its own, the rest follows the music.
+    /// Colours for this frame. In the full-screen player (`stage`), they come with its typefaces.
     fn colour(&mut self, ctx: &egui::Context, stage: bool) {
-        let t = if stage {
-            theme::stage::TONES
+        glass::pause();
+        let last = || self.home.as_ref().and_then(|h| h.recent.first());
+        let cover = self.pb.track.as_ref().or_else(last).and_then(|t| t.image(64));
+        if self.look.changing {
+            self.tint.follow(ctx, cover.as_deref());
         } else {
-            let last = || self.home.as_ref().and_then(|h| h.recent.first());
-            let cover = self.pb.track.as_ref().or_else(last).and_then(|t| t.image(64));
-            self.tint.follow(ctx, cover.as_deref())
+            self.tint.stay(ctx, &self.look);
+        }
+        let t = if !stage {
+            self.surfaces(ctx, cover.as_deref())
+        } else if self.look.changing || !self.look.stage_follows {
+            self.tint.now(ctx).tones().on_stage()
+        } else {
+            self.stage.tint.follow(ctx, cover.as_deref());
+            self.stage.tint.now(ctx).tones().on_stage()
         };
         if t != tone() {
             set_tone(t);
             color_style(ctx);
         }
+    }
+
+    /// Colours for everything but the full-screen player, on solid surfaces or on glass.
+    fn surfaces(&mut self, ctx: &egui::Context, cover: Option<&str>) -> Tones {
+        let seed = self.tint.now(ctx);
+        if !self.look.glass {
+            self.glass = Glass::default();
+            return seed.tones();
+        }
+        match cover.filter(|_| self.look.changing) {
+            Some(url) => self.glass.follow(ctx, url),
+            None => self.glass.stay(ctx, seed),
+        }
+        Tones { menu: glass::over(0.05), menu_hot: glass::over(0.14), ..seed.on_glass() }
     }
 }
 
@@ -205,6 +244,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.take_events();
+        self.clock.follow(&self.pb, ctx.input(|i| i.time));
         self.free_art(&ctx);
         self.auto_update(&ctx);
         self.fit = Fit::of(ctx.content_rect().width());

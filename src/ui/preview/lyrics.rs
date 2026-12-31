@@ -30,7 +30,7 @@ const ENGLISH: [&str; 9] = [
 ];
 
 impl App {
-    /// A song with its lyrics: Arabic, English, or those in `RESONA_PREVIEW_LYRICS` with `|` between
+    /// A song with its lyrics: Arabic, English, or those in `FEATHER_PREVIEW_LYRICS` with `|` between
     /// lines.
     pub(super) fn preview_lyrics(&mut self, s: &Sample, arabic: bool) {
         let own = var("LYRICS").unwrap_or_default();

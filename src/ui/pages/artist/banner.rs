@@ -2,9 +2,9 @@
 
 use crate::{
     art::art_uri,
-    ui::{blur::blurred, prelude::*},
+    ui::{blur::blurred, prelude::*, surface::Backdrop},
 };
-use egui::{SizeHint, TextureHandle, TextureId, TextureOptions, load::ImagePoll};
+use egui::{SizeHint, TextureHandle, TextureOptions, load::ImagePoll};
 
 /// How many artists' blurred pictures are kept, for going back and forth between them.
 const KEPT: usize = 6;
@@ -32,7 +32,7 @@ impl App {
     fn photo_colours(&mut self, ui: &Ui, rect: Rect, photo: &str) {
         let Some(Wash { heavy, bright, .. }) = self.wash(ui, photo, 48.0, [0.02, 0.16]) else { return };
         let p = ui.painter();
-        strips(p, rect, heavy.id(), cover_uv(heavy.resolution_vec2(), rect), Color32::WHITE, |_| 1.0);
+        strips(p, rect, heavy.id(), cover_uv(heavy.resolution_vec2(), rect), |_| 1.0);
         let least = egui::lerp(0.42..=0.80, bright);
         shade(p, rect, |y| egui::lerp(least..=1.0, smooth(y)));
     }
@@ -51,18 +51,19 @@ impl App {
         let between = |from: f32, to: f32| move |y: f32| smooth((y - from) / (to - from).max(0.01));
 
         let p = ui.painter();
-        strips(p, rect, sharp.id, crop(sharp.size), Color32::WHITE, |_| shown);
+        strips(p, rect, sharp.id, crop(sharp.size), |_| shown);
         if let Some(Wash { light, heavy, .. }) = soft {
             let (some, most) = (between(t - 0.12, t + 0.12), between(t + 0.1, t + 0.4));
-            strips(p, rect, light.id(), crop(light.resolution_vec2()), Color32::WHITE, |y| some(y) * shown);
-            strips(p, rect, heavy.id(), crop(heavy.resolution_vec2()), Color32::WHITE, |y| most(y) * shown);
+            strips(p, rect, light.id(), crop(light.resolution_vec2()), |y| some(y) * shown);
+            strips(p, rect, heavy.id(), crop(heavy.resolution_vec2()), |y| most(y) * shown);
         }
         let (deep, gone) = (between(0.1, t + 0.2), between(t + 0.15, 1.0));
         let darkest = egui::lerp(0.62..=0.80, bright);
         shade(p, rect, |y| egui::lerp(egui::lerp(0.18..=darkest, deep(y))..=1.0, gone(y)));
         // The buttons at the top need some dark behind them.
         let top = Rect::from_min_size(rect.min, vec2(rect.width(), TOP_H + 60.0));
-        fade(p, top, Color32::from_black_alpha(egui::lerp(60.0..=150.0, bright) as u8), false);
+        let dark = Backdrop::Flat(Color32::from_black_alpha(egui::lerp(60.0..=150.0, bright) as u8));
+        fade(p, top, dark, 1.0, false);
     }
 
     /// Two blurred copies of a picture, made from a version `px` wide. `sigma` is how blurred each
@@ -87,8 +88,8 @@ impl App {
     }
 }
 
-/// Covers `rect` with the page's colour, as strongly as `alpha` says for each height (0..1).
+/// Covers `rect` with the page again, as strongly as `alpha` says for each height (0..1).
 fn shade(p: &Painter, rect: Rect, alpha: impl Fn(f32) -> f32) {
-    let white = Rect::from_min_max(egui::epaint::WHITE_UV, egui::epaint::WHITE_UV);
-    strips(p, rect, TextureId::default(), white, tone().page, alpha);
+    let back = Backdrop::panel(p.ctx());
+    strips_of(p, rect, back.texture(), alpha, |at, a| back.vertex(at, a));
 }

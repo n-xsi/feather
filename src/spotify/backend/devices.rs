@@ -26,7 +26,7 @@ pub(super) struct Away {
 }
 
 impl Backend {
-    /// Whether Soloist is the device playing. While another device (a phone, say) is, Resona
+    /// Whether Soloist is the device playing. While another device (a phone, say) is, Feather
     /// starts nothing by itself: what plays is shown, and only played here when asked.
     pub(super) fn set_active(&mut self, active: bool) {
         if self.pb.elsewhere != active {
@@ -87,7 +87,7 @@ impl Backend {
     }
 
     /// Called every few seconds: once another device has been playing for a while, what plays
-    /// next is up to it, and Resona follows along.
+    /// next is up to it, and Feather follows along.
     pub(super) fn note_elsewhere(&mut self) {
         if self.away.since.is_none_or(|t| t.elapsed() < TAKEN_OVER) {
             return;

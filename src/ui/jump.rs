@@ -57,7 +57,7 @@ impl App {
         ui.painter().text(head, Align2::LEFT_CENTER, "Jump back in", heavy(18.0), TEXT);
         for (i, it) in items.iter().enumerate() {
             let at = pos2(inner.left() - 8.0, top + 46.0 + i as f32 * STEP);
-            self.jump_card(ui, Rect::from_min_size(at, vec2(inner.width() + 8.0, JUMP_H)), it, tone().page);
+            self.jump_card(ui, Rect::from_min_size(at, vec2(inner.width() + 8.0, JUMP_H)), it, tone().card);
         }
         h
     }

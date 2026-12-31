@@ -11,7 +11,7 @@ use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use std::{sync::OnceLock, time::Duration};
 
-/// A web link and an email address for whoever publishes this build of Resona, like
+/// A web link and an email address for whoever publishes this build of Feather, like
 /// "https://example.org; me@example.org". lrc.red only wants requests that carry both, so it's
 /// left out while this is empty.
 pub const CONTACT: &str = "";
@@ -30,7 +30,7 @@ fn client() -> &'static Client {
     CLIENT.get_or_init(|| {
         let contact = if CONTACT.is_empty() { String::new() } else { format!("; {CONTACT}") };
         Client::builder()
-            .user_agent(format!("Resona/{} (desktop music player{contact})", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("Feather/{} (desktop music player{contact})", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(6))
             .timeout(Duration::from_secs(12))
             .build()

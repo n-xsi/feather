@@ -41,6 +41,8 @@ pub struct Api {
     gate: Arc<Semaphore>,
     /// While set and in the future, no request is sent (Spotify asked us to back off).
     blocked_until: Arc<Mutex<Option<Instant>>>,
+    /// Kinds of requests Spotify refuses for longer than that, and until when.
+    used_up: Arc<Mutex<HashMap<String, Instant>>>,
     /// Held per playlist while it's loaded or changed, so a load that began before a change
     /// can't put the old songs back.
     playlist_locks: Arc<Mutex<HashMap<String, Arc<AsyncMutex<()>>>>>,
@@ -60,6 +62,7 @@ impl Api {
             me_id: Arc::new(Mutex::new(me.id)),
             gate: Arc::new(Semaphore::new(PARALLEL)),
             blocked_until: Default::default(),
+            used_up: Default::default(),
             playlist_locks: Default::default(),
             desktop: Desktop::load(),
             events,

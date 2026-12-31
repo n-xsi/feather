@@ -1,4 +1,4 @@
-//! Settings, Account: signing out, and how Resona reaches Spotify.
+//! Settings, Account: signing out, and how Feather reaches Spotify.
 
 use super::parts::{section, setting_row};
 use crate::ui::{open::open_link, prelude::*};
@@ -27,7 +27,7 @@ impl App {
             setting_row(ui, "Spotify's home page", desc, |ui| self.connect_button(ui));
         });
         section(ui, "Your Spotify developer app", |ui| {
-            let desc = "Resona reaches Spotify through it. Changing it means signing in again.";
+            let desc = "Feather reaches Spotify through it. Changing it means signing in again.";
             setting_row(ui, "Client ID", desc, |ui| {
                 let id = self.settings_page.client_id.trim();
                 let ok = config::valid_client_id(id) && id != self.settings.client_id;

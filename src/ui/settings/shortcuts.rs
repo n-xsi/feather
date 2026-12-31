@@ -9,11 +9,14 @@ use crate::ui::{
 impl App {
     pub(super) fn shortcut_settings(&mut self, ui: &mut Ui) {
         self.record_shortcut(ui);
+        let reset = if self.keybinds.all_default() { "" } else { "Reset all" };
+        let room = if reset.is_empty() { 0.0 } else { button_w(ui, Lead::Nothing, reset) + 16.0 };
         ui.horizontal(|ui| {
             ui.set_min_height(36.0);
-            quiet(ui, "Click a shortcut, then press the new keys. Backspace removes it.");
+            let how = "Click a shortcut, then press the new keys. Backspace removes it.";
+            ui.label(wrap_galley(ui, how, body(14.0), tone().dim, ui.available_width() - room, 3));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !self.keybinds.all_default() && btn(ui, "Reset all", Look::Soft, true).clicked() {
+                if !reset.is_empty() && btn(ui, reset, Look::Soft, true).clicked() {
                     self.keybinds = Keybinds::default();
                     self.keybinds.save();
                     self.settings_page.recording = None;

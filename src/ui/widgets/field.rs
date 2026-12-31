@@ -1,6 +1,6 @@
 //! Text fields.
 
-use crate::ui::prelude::*;
+use crate::ui::{prelude::*, surface::edge};
 
 /// A text field with a magnifier, and a cross that empties it.
 pub fn search_field(ui: &mut Ui, text: &mut String, id: &str, hint: &str, w: f32, h: f32, focus: bool) -> Response {
@@ -37,8 +37,24 @@ pub fn search_field(ui: &mut Ui, text: &mut String, id: &str, hint: &str, w: f32
     resp
 }
 
+/// A plain text field for words.
+pub fn text_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32) -> Response {
+    let font = typed(text, 14.0);
+    plain(ui, text, hint, w, |edit| edit.font(font))
+}
+
 /// A plain text field for codes and keys; `secret` hides what's typed.
 pub fn plain_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32, secret: bool) -> Response {
+    plain(ui, text, hint, w, |edit| edit.font(FontId::monospace(13.0)).password(secret))
+}
+
+fn plain(
+    ui: &mut Ui,
+    text: &mut String,
+    hint: &str,
+    w: f32,
+    make: impl FnOnce(egui::TextEdit) -> egui::TextEdit,
+) -> Response {
     let (rect, _) = ui.allocate_exact_size(vec2(w, 36.0), Sense::hover());
     let id = ui.scope_id().with(("field", hint));
     let focused = ui.memory(|m| m.has_focus(id));
@@ -46,14 +62,12 @@ pub fn plain_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32, secret: b
     let inner = rect.shrink2(vec2(12.0, 0.0));
     let edit = egui::TextEdit::singleline(text)
         .id(id)
-        .password(secret)
         .hint_text(egui::RichText::new(hint).font(body(13.5)).color(tone().dim))
         .frame(Frame::NONE)
-        .font(FontId::monospace(13.0))
         .text_color(TEXT)
         .align(Align2::LEFT_CENTER)
         .desired_width(inner.width());
-    put(ui, inner, edit)
+    put(ui, inner, make(edit))
 }
 
 /// Like `ui.put`, without moving where the next widget goes.
@@ -64,6 +78,7 @@ fn put(ui: &mut Ui, r: Rect, edit: egui::TextEdit) -> Response {
 fn field_back(ui: &Ui, rect: Rect, id: Id, focused: bool, r: u8) {
     let t = hover_t(ui, id, focused || ui.rect_contains_pointer(rect));
     ui.painter().rect_filled(rect, r, lerp_color(tone().raised, tone().lifted, t * 0.6));
+    edge(ui, rect, r);
     if focused {
         ui.painter().rect_stroke(rect, r, Stroke::new(1.5, tone().dim), egui::StrokeKind::Inside);
     }

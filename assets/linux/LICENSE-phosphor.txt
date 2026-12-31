@@ -1,4 +1,4 @@
-The icons in resona-icons.ttf are from Phosphor Icons (https://phosphoricons.com), taken from
+The icons in icons.ttf are from Phosphor Icons (https://phosphoricons.com), taken from
 the fonts in the egui-phosphor crate and moved to other code points by mkicons.py.
 
 MIT License
