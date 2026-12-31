@@ -39,8 +39,9 @@ fn main() -> eframe::Result {
     eframe::run_native("Feather", options, Box::new(|cc| Ok(Box::new(ui::App::new(cc)))))
 }
 
-/// Log to %LOCALAPPDATA%\\Feather\\feather.log, or ~/.cache/feather-player/feather.log on Linux (the
-/// Windows release build has no console). The previous run's log is kept next to it.
+/// Log to %LOCALAPPDATA%\\Feather\\feather.log, ~/.cache/feather-player/feather.log on Linux, or
+/// ~/Library/Caches/feather-player/feather.log on macOS (the Windows release build has no
+/// console). The previous run's log is kept next to it.
 fn start_log() {
     let dir = config::cache_root();
     let _ = fs::create_dir_all(&dir);
@@ -57,19 +58,34 @@ fn start_log() {
 
 fn window() -> egui::ViewportBuilder {
     // Tiling window managers make windows any size, so on Linux the layout adapts (see
-    // ui::layout), and floating windows may be as small as that goes.
-    let least = if cfg!(target_os = "linux") { [480.0, 480.0] } else { [1180.0, 720.0] };
-    egui::ViewportBuilder::default()
+    // ui::layout), and floating windows may be as small as that goes. macOS tiles windows too.
+    let least = if cfg!(windows) { [1180.0, 720.0] } else { [480.0, 480.0] };
+    let window = egui::ViewportBuilder::default()
         .with_title("Feather")
         // Matches feather-player.desktop on Linux, so the window gets Feather's icon and name.
         .with_app_id(config::APP_ID)
         .with_inner_size([1440.0, 900.0])
         .with_min_inner_size(least)
-        .with_icon(icon())
-        .with_decorations(false)
+        .with_icon(icon());
+    if cfg!(target_os = "macos") {
+        // The system's frame for its corners, shadow and edges, with Feather drawn all over it. The
+        // buttons are Feather's own, as elsewhere.
+        window
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false)
+            .with_titlebar_buttons_shown(false)
+    } else {
+        window.with_decorations(false)
+    }
 }
 
 fn icon() -> egui::IconData {
+    // Feather.app has an icon of its own, in every size.
+    #[cfg(target_os = "macos")]
+    if update::in_app_bundle() {
+        return egui::IconData::default();
+    }
     let img = image::load_from_memory(include_bytes!("../assets/icon128.png"))
         .map(|i| i.to_rgba8())
         .unwrap_or_else(|_| image::RgbaImage::new(1, 1));
@@ -95,10 +111,13 @@ fn graphics() -> egui_wgpu::WgpuConfiguration {
 /// and OpenGL), and each driver costs memory, though only one is used. Vulkan is the lightest
 /// here, so it's used whenever the PC has a working Vulkan driver; otherwise DirectX 12 (OpenGL
 /// on Linux).
-/// `WGPU_BACKEND` (vulkan, dx12, gl) overrides the choice.
+/// macOS has Metal. `WGPU_BACKEND` (vulkan, dx12, metal, gl) overrides the choice.
 fn graphics_api() -> wgpu::Backends {
     if let Some(chosen) = wgpu::Backends::from_env() {
         return chosen;
+    }
+    if cfg!(target_os = "macos") {
+        return wgpu::Backends::METAL;
     }
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::VULKAN,

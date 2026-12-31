@@ -6,8 +6,8 @@ smallest icons, and those that get shrunk, have wider gaps (mark-small.svg). Nee
 
     python assets/mkicon.py
 
-Writes icon.png (256), icon128.png (window icon) and icon.ico (exe icon) here, and the website's
-icon.png and favicon.png.
+Writes icon.png (256), icon128.png (window icon), icon.ico (exe icon) and macos/icon.icns (app icon)
+here, and the website's icon.png and favicon.png.
 """
 import re
 from pathlib import Path
@@ -84,11 +84,20 @@ def icon(size: int, apart: int, shrunk: bool = False) -> Image.Image:
     return im.resize((size, size), Image.BOX)
 
 
+def mac_icon() -> Image.Image:
+    """Apps on macOS have some space around their tile: 824 of 1024 pixels are for it."""
+    im = Image.new("RGBA", (1024, 1024), TILE[:3] + (0,))
+    im.paste(icon(824, 84), (100, 100))
+    return im
+
+
 def main() -> None:
     largest, *others = [icon(size, apart) for size, apart in SIZES.items()]
     largest.save(HERE / "icon.ico", format="ICO", sizes=[(s, s) for s in SIZES], append_images=others)
     for folder in (HERE, SITE):
         largest.save(folder / "icon.png")
+    (HERE / "macos").mkdir(exist_ok=True)
+    mac_icon().save(HERE / "macos" / "icon.icns")
     # Windows and browsers shrink these two.
     icon(128, 16, shrunk=True).save(HERE / "icon128.png")
     icon(64, 8, shrunk=True).save(SITE / "favicon.png")

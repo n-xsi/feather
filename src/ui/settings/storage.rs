@@ -13,7 +13,7 @@ impl App {
             },
         );
         section(ui, "", |ui| {
-            setting_row(ui, "Kept on this PC", &sizes, |ui| {
+            setting_row(ui, concat!("Kept on this ", computer!()), &sizes, |ui| {
                 if btn(ui, "Clear", Look::Soft, true).clicked() {
                     self.be.send(Cmd::ClearCache);
                 }

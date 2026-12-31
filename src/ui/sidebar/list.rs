@@ -1,7 +1,7 @@
 //! The library in the sidebar.
 
 use super::{LibItem, LibKind, LibSort, prefs::LibShow};
-use crate::ui::prelude::*;
+use crate::ui::{keybinds::Action, prelude::*};
 
 impl App {
     /// The heading of the library, with its tools. On the rail: a way to unfold it.
@@ -11,8 +11,9 @@ impl App {
             // (A narrow window has no room for the whole sidebar.)
             if self.fit == Fit::Full {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
-                let (tip, id) = ("Unfold the sidebar (Ctrl+B)", Id::unique("side-unfold"));
-                if icon_btn(ui, r.center(), 40.0, (ic::PANE_OPEN, 15.0), false, tip, id).clicked() {
+                let tip = self.keybinds.tip("Unfold the sidebar", Action::ToggleSidebar);
+                let id = Id::unique("side-unfold");
+                if icon_btn(ui, r.center(), 40.0, (ic::PANE_OPEN, 15.0), false, &tip, id).clicked() {
                     self.set_collapsed(false);
                 }
             }

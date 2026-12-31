@@ -5,7 +5,7 @@
 //! `feather-player` on Linux) is taken out of it. The running program is then renamed to
 //! `feather.old.exe` / `feather-player.old` (Windows and Linux both allow renaming a running
 //! program) and the new one put in its place, so the next start runs the new version. The old file
-//! is deleted on the next start.
+//! is deleted on the next start. On macOS the same happens to all of `Feather.app`.
 //!
 //! Work runs on a background thread; the UI polls `Updater::state`.
 
@@ -15,6 +15,8 @@ mod old_name;
 mod program;
 mod release;
 
+#[cfg(target_os = "macos")]
+pub use program::in_app_bundle;
 pub use program::{remember_exe, restart, wait_for_previous};
 pub use release::{REPO_URL, Release};
 

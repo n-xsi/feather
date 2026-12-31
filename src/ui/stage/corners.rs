@@ -1,7 +1,12 @@
 //! The full-screen player's top corners: where the music is from, and the buttons.
 
 use super::Beside;
-use crate::ui::{device::paint_device, prelude::*, window::window_buttons};
+use crate::ui::{
+    device::paint_device,
+    keybinds::Action,
+    prelude::*,
+    window::{BUTTONS_W, window_buttons},
+};
 
 impl App {
     pub(super) fn stage_corners(&mut self, ui: &mut Ui, full: Rect, cover: Rect) {
@@ -10,15 +15,15 @@ impl App {
         let mut x = full.right() - 40.0;
         if !self.stage.fullscreen {
             window_buttons(ui, full.right() - 14.0, cy, tone().dim, Color32::from_white_alpha(36));
-            x = full.right() - 14.0 - 3.0 * 42.0 - 34.0;
+            x = full.right() - 14.0 - BUTTONS_W - 34.0;
         }
         if self.corner_button(ui, pos2(x, cy), ic::DOWN, false, "Close now playing (Esc)", "fs-close") {
             self.acts.push(Act::Stage(false));
         }
         let on = self.stage.fullscreen;
-        let (glyph, tip) =
-            if on { (ic::EXIT_FULLSCREEN, "Exit full screen (F11)") } else { (ic::FULLSCREEN, "Full screen (F11)") };
-        if self.corner_button(ui, pos2(x - 50.0, cy), glyph, false, tip, "fs-full") {
+        let (glyph, tip) = if on { (ic::EXIT_FULLSCREEN, "Exit full screen") } else { (ic::FULLSCREEN, "Full screen") };
+        let tip = self.keybinds.tip(tip, Action::Fullscreen);
+        if self.corner_button(ui, pos2(x - 50.0, cy), glyph, false, &tip, "fs-full") {
             self.acts.push(Act::Fullscreen(!on));
         }
         let mut end = x - 80.0;
@@ -69,7 +74,7 @@ impl App {
         let Some(name) = self.other_device() else { return };
         let g = line_galley(ui, &name, semi(13.0), TEXT, 200.0);
         let r = Rect::from_min_max(pos2(right.x - g.size().x - 58.0, right.y - 20.0), right + vec2(0.0, 20.0));
-        let tip = format!("Playing on {name}. Click to play on this PC.");
+        let tip = format!("Playing on {name}. Click to play on this {}.", computer!());
         let resp = self.corner(ui, r, &tip, "fs-device");
         let kind = self.pb.remote.as_ref().map_or("", |d| d.kind.as_str());
         paint_device(ui.painter(), pos2(r.left() + 26.0, right.y), 15.0, kind, tone().live);

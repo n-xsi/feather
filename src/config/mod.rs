@@ -10,8 +10,23 @@ pub use files::{
 pub use json::{json_age, load_json, remove_json, save_json, update_json};
 pub use settings::{Settings, UpdateMode, valid_client_id};
 
-/// What the app is called on Linux where names have to differ: its command, menu entry, icon and
-/// folders. There, plain `feather` belongs to Feather Wallet.
+/// What people call the computer Feather runs on.
+#[cfg(target_os = "macos")]
+macro_rules! computer {
+    () => {
+        "Mac"
+    };
+}
+#[cfg(not(target_os = "macos"))]
+macro_rules! computer {
+    () => {
+        "PC"
+    };
+}
+pub(crate) use computer;
+
+/// What the app is called on Linux and macOS where names have to differ: its command, menu entry, icon and
+/// folders. On Linux, plain `feather` belongs to Feather Wallet.
 pub const APP_ID: &str = "feather-player";
 
 pub const REDIRECT_URI: &str = "http://127.0.0.1:8898/login";

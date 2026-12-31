@@ -28,7 +28,8 @@ impl App {
         ui.spacing_mut().item_spacing.y = 0.0;
         page_title(ui, "Recently played");
         if self.history.plays.is_empty() {
-            let how = "Songs show up here after 30 seconds of playing. The list stays on this PC.";
+            let how =
+                concat!("Songs show up here after 30 seconds of playing. The list stays on this ", computer!(), ".");
             return empty(ui, "No songs yet", how);
         }
 

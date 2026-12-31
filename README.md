@@ -5,7 +5,7 @@
 <h1 align="center">Feather</h1>
 
 <p align="center">
-  A light, native Spotify client for Windows and Linux, with synced lyrics and local file playback.
+  A light, native Spotify client for Windows, macOS and Linux, with synced lyrics and local file playback.
 </p>
 
 <p align="center">
@@ -88,6 +88,15 @@ folder. Either way, Feather tells you when there's a new version.
 
 Windows 10 or 11 (64-bit) is required. The installer isn't code-signed, so Windows SmartScreen may
 ask you to confirm: click **More info → Run anyway**.
+
+**macOS.** Download `feather-<version>-macos.dmg` from the
+[latest release](https://github.com/n-xsi/feather/releases/latest), open it and drag **Feather** to
+the Applications folder beside it. You need a Mac with Apple silicon and macOS 13 or newer
+(Spotify has no player for Intel Macs).
+
+The app isn't notarized by Apple, so macOS stops it the first time: open **System Settings →
+Privacy & Security**, scroll down and click **Open Anyway**. When macOS asks whether Feather may find
+devices on your local network, allow it: that's how the Spotify app on your phone sees the player.
 
 **Linux.** Download `feather-<version>-linux.zip` from the
 [latest release](https://github.com/n-xsi/feather/releases/latest), unzip it and run
@@ -181,7 +190,7 @@ That's it. From now on Feather starts the player by itself and keeps it up to da
 ## Keyboard shortcuts
 
 Every shortcut can be changed in **Settings → Shortcuts**: click one and press the new keys. These
-are the defaults:
+are the defaults (on a Mac, <kbd>⌘</kbd> takes the place of <kbd>Ctrl</kbd>):
 
 | Keys | Action |
 |---|---|
@@ -201,6 +210,9 @@ are the defaults:
 | <kbd>F11</kbd> | Full screen |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Settings |
 
+On a Mac, back and forward are <kbd>⌘</kbd><kbd>[</kbd> and <kbd>⌘</kbd><kbd>]</kbd>, and full screen
+is <kbd>⇧</kbd><kbd>⌘</kbd><kbd>F</kbd>.
+
 ## Audio quality
 
 Spotify decides the streaming quality, and Feather has no setting for it: Spotify's player
@@ -209,10 +221,10 @@ files play in full quality.
 
 ## Where your data lives
 
-| What | Windows | Linux |
-|---|---|---|
-| Settings and sign-in | `%APPDATA%\Feather` | `~/.config/feather-player` |
-| Caches (audio, cover art, library data) and logs | `%LOCALAPPDATA%\Feather` | `~/.cache/feather-player` |
+| What | Windows | macOS | Linux |
+|---|---|---|---|
+| Settings and sign-in | `%APPDATA%\Feather` | `~/Library/Application Support/feather-player` | `~/.config/feather-player` |
+| Caches (audio, cover art, library data) and logs | `%LOCALAPPDATA%\Feather` | `~/Library/Caches/feather-player` | `~/.cache/feather-player` |
 
 If you had the app before 0.6.0, its folders are still called `Resona`.
 
@@ -226,13 +238,16 @@ To find lyrics, Feather sends the song's title, artist, album and length to LRCL
 
 You need [Rust](https://rustup.rs) (stable, 1.89 or newer). On Linux, also install the ALSA and
 OpenSSL headers and pkg-config (on Debian and Ubuntu: `sudo apt install libasound2-dev libssl-dev
-pkg-config`).
+pkg-config`). On macOS, install Xcode's command line tools (`xcode-select --install`).
 
 ```powershell
 git clone https://github.com/n-xsi/feather.git
 cd feather
 cargo run --release
 ```
+
+On macOS, `packaging/macos/bundle.sh` puts the release build in an app,
+`target/release/Feather.app`, and `packaging/macos/dmg.sh feather.dmg` puts that in a disk image.
 
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run
 `iscc /DAppVersion=0.5.0 installer\feather.iss` after a release build; the setup file lands in
@@ -244,7 +259,7 @@ with its license, along with a copy whose digits are all equally wide, for times
 logo as letters too: `assets/fonts/mkmark.py` makes that font from `assets/mark.svg` and
 `assets/logo.svg`. The name in the logo is set in [Outfit](https://github.com/Outfitio/Outfit-Fonts).
 
-Linux has neither Segoe UI nor its icons, so there the full-screen player uses
+Linux and macOS have neither Segoe UI nor its icons, so there the full-screen player uses
 [Inter](https://rsms.me/inter/), and icons come from `assets/linux/icons.ttf`:
 [Phosphor](https://phosphoricons.com) icons placed at the Segoe Fluent code points the app uses on
 Windows (`assets/linux/mkicons.py` rebuilds it). Both fonts' licenses are in `assets/linux`. To

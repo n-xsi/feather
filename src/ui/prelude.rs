@@ -15,7 +15,7 @@ pub(super) use super::{
     window::frame_at,
 };
 pub(super) use crate::{
-    config::{self, Settings},
+    config::{self, Settings, computer},
     model::{self, Album, Artist, Me, Playlist, Track},
     spotify::{
         ArtistPage, CacheSizes, Card, Cmd, Collection, DesktopState, Edit, EngineInfo, EngineState, Ev, Home, Kind,

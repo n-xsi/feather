@@ -89,8 +89,33 @@ jobs:
             feather-*-linux.zip*
             resona-*-linux-x86_64.zip*
 
+  macos:
+    # Apple silicon: Spotify's player has no build for Intel Macs.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+
+      - name: Package
+        run: |
+          name="feather-${GITHUB_REF_NAME#v}-macos"
+          packaging/macos/bundle.sh
+          # The disk image is for people, the zip for Feather's own updates.
+          packaging/macos/dmg.sh "$name.dmg"
+          ditto -c -k --norsrc --noextattr --keepParent target/release/Feather.app "$name.zip"
+          for f in "$name.dmg" "$name.zip"; do
+            shasum -a 256 "$f" > "$f.sha256"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: feather-*-macos.*
+
   publish:
-    needs: [windows, linux]
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +134,8 @@ jobs:
           ## Install
 
           **Windows:** download and run \`feather-$version-setup.exe\`. It installs Feather for your user account (no admin rights needed), with a Start menu shortcut and an uninstaller. If you'd rather not install anything, \`feather-$version-windows.zip\` has the same \`feather.exe\` to run from any folder.
+
+          **macOS (Apple silicon):** download \`feather-$version-macos.dmg\`, open it and drag Feather to the Applications folder. The app isn't notarized, so the first time, allow it under System Settings → Privacy & Security → Open Anyway.
 
           **Linux (x86_64):** download \`feather-$version-linux.zip\`, unzip it and run \`./feather-player\`. Nothing needs installing; the [README](https://github.com/${{ github.repository }}#1-install) shows how to add it to your app menu. On Arch Linux, install \`feather-player-bin\` from Feather's signed pacman repository (see the README's Arch Linux section), or build from source with \`packaging/arch/PKGBUILD\`.
 

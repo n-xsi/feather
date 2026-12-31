@@ -20,14 +20,15 @@ impl App {
                 title: name,
                 line: if self.pb.playing { "Playing there now" } else { "Paused there" }.into(),
                 device: Some(self.pb.remote.as_ref().map_or_else(String::new, |d| d.kind.clone())),
-                act: Some(("Play on this PC", Act::Cmd(Cmd::PlayHere))),
+                act: Some((concat!("Play on this ", computer!()), Act::Cmd(Cmd::PlayHere))),
             });
         }
         let (title, line) = match &self.engine.state {
             EngineState::NeedKey => ("Add your Soloist key", "Spotify's player needs it before it can play."),
-            EngineState::Unpaired => {
-                ("Pick \"Feather\" in Spotify", "Once: open Spotify on your phone or PC and tap the devices icon.")
-            }
+            EngineState::Unpaired => (
+                "Pick \"Feather\" in Spotify",
+                "Once: open Spotify on your phone or computer and tap the devices icon.",
+            ),
             EngineState::Failed(e) => ("The player stopped", e.as_str()),
             EngineState::Downloading => ("Getting the player", "Downloading it from Spotify."),
             _ => return None,

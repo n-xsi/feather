@@ -61,6 +61,11 @@ impl Keybinds {
         self.map.get(&a).copied().flatten()
     }
 
+    /// `what` a button does, with the keys that do the same.
+    pub fn tip(&self, what: &str, a: Action) -> String {
+        self.get(a).map_or_else(|| what.to_owned(), |b| format!("{what} ({})", b.text()))
+    }
+
     pub fn is_default(&self, a: Action) -> bool {
         self.get(a) == a.default_binding()
     }
@@ -119,7 +124,9 @@ mod tests {
         ] {
             assert_eq!(Binding::parse(&b.store()), Some(b), "{}", b.store());
         }
-        assert_eq!(Binding::ctrl(Key::ArrowRight).text(), "Ctrl+→");
+        let all = Binding { ctrl: true, shift: true, alt: true, key: Key::ArrowRight };
+        assert_eq!(all.text(), if cfg!(target_os = "macos") { "⌥⇧⌘→" } else { "Ctrl+Alt+Shift+→" });
+        assert_eq!(all.store(), "Ctrl+Alt+Shift+Right", "the same everywhere");
     }
 
     #[test]

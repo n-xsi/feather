@@ -14,6 +14,8 @@ pub const REPO_URL: &str = env!("CARGO_PKG_REPOSITORY");
 /// before 0.6.0 look for: those zips have the program under its old name (see release.yml).
 #[cfg(windows)]
 const ASSET_SUFFIX: &str = "-windows.zip";
+#[cfg(target_os = "macos")]
+const ASSET_SUFFIX: &str = "-macos.zip";
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const ASSET_SUFFIX: &str = "-linux.zip";
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]

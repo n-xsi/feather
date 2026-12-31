@@ -13,6 +13,9 @@ use tokio::{fs, process::Command};
 /// Spotify's build for this platform (listed at developer.spotify.com/documentation/soloist).
 #[cfg(windows)]
 const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
+/// (There's none for Macs with an Intel processor.)
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz";
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz";
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]

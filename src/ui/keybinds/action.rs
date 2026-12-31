@@ -107,6 +107,12 @@ impl Action {
     pub(super) fn default_binding(self) -> Option<Binding> {
         let (ctrl, shift, alt) = (Binding::ctrl, Binding::shift, Binding::alt);
         Some(match self {
+            // What macOS has for these. Alt with an arrow moves through text there, F11 shows the
+            // desktop and ⌘H hides the app.
+            Action::Back if cfg!(target_os = "macos") => ctrl(Key::OpenBracket),
+            Action::Forward if cfg!(target_os = "macos") => ctrl(Key::CloseBracket),
+            Action::Fullscreen if cfg!(target_os = "macos") => Binding { shift: true, ..ctrl(Key::F) },
+            Action::History if cfg!(target_os = "macos") => Binding { shift: true, ..ctrl(Key::H) },
             Action::PlayPause => Binding::plain(Key::Space),
             Action::Next => ctrl(Key::ArrowRight),
             Action::Previous => ctrl(Key::ArrowLeft),

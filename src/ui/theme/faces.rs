@@ -73,10 +73,11 @@ pub(super) fn portable_faces(defs: &mut FontDefinitions) -> Faces {
     if let Some(d) = defs.font_data.get_mut("icons") {
         Arc::make_mut(d).tweak.scale = 1.12;
     }
-    // The installed fonts for other scripts, as fontconfig picks them for each language.
+    // The installed fonts for other scripts, as fontconfig or `installed` picks them for
+    // each language.
     let mut seen = std::collections::HashSet::new();
-    for lang in ["ja", "ko", "zh-cn", "zh-tw", "ar", "he", "th", "hi"] {
-        let Some((path, index)) = fontconfig(&format!(":lang={lang}")) else { continue };
+    for lang in ["ja", "ko", "zh-cn", "zh-tw", "ar", "he", "th", "hi", "sym"] {
+        let Some((path, index)) = installed(lang) else { continue };
         if !seen.insert((path.clone(), index)) {
             continue;
         }
@@ -106,7 +107,7 @@ fn load_file(defs: &mut FontDefinitions, key: &str, path: &Path, index: u32) -> 
     true
 }
 
-/// Fonts that ship with Feather where the Segoe fonts don't exist (Linux): Inter for the
+/// Fonts that ship with Feather where the Segoe fonts don't exist (Linux and macOS): Inter for the
 /// full-screen player and for what Figtree can't write, and Feather's icon font (Phosphor icons at
 /// the Segoe code points `ic` uses; see assets/linux).
 #[cfg(not(windows))]
@@ -129,9 +130,32 @@ fn bundled(name: &str) -> Option<&'static [u8]> {
     Some(Box::leak(bytes.into_boxed_slice()))
 }
 
-/// Where a font that can draw `pattern` is installed, from fontconfig ("file", face index).
-fn fontconfig(pattern: &str) -> Option<(PathBuf, u32)> {
-    let out = std::process::Command::new("fc-match").args(["-f", "%{file}|%{index}", pattern]).output().ok()?;
+/// Where macOS has its font for a language. ("sym" is for symbols, like the keys on a Mac.)
+#[cfg(target_os = "macos")]
+fn installed(lang: &str) -> Option<(PathBuf, u32)> {
+    let file = match lang {
+        "ja" => "ヒラギノ角ゴシック W3.ttc",
+        "ko" => "AppleSDGothicNeo.ttc",
+        "zh-cn" => "Hiragino Sans GB.ttc",
+        "zh-tw" => "STHeiti Light.ttc",
+        "ar" => "SFArabic.ttf",
+        "he" => "SFHebrew.ttf",
+        "th" => "Supplemental/Thonburi.ttc",
+        "hi" => "Kohinoor.ttc",
+        "sym" => "Apple Symbols.ttf",
+        _ => return None,
+    };
+    Some((Path::new("/System/Library/Fonts").join(file), 0))
+}
+
+/// Where a font for a language is installed, from fontconfig ("file", face index).
+#[cfg(not(target_os = "macos"))]
+fn installed(lang: &str) -> Option<(PathBuf, u32)> {
+    if lang == "sym" {
+        return None;
+    }
+    let pattern = format!(":lang={lang}");
+    let out = std::process::Command::new("fc-match").args(["-f", "%{file}|%{index}", &pattern]).output().ok()?;
     let s = String::from_utf8(out.stdout).ok()?;
     let (file, index) = s.trim().split_once('|')?;
     (!file.is_empty()).then(|| (file.into(), index.parse().unwrap_or(0)))

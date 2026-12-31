@@ -48,7 +48,11 @@ impl App {
 
     fn soloist_key_row(&mut self, ui: &mut Ui) {
         let (desc, hint) = if self.settings.soloist_key {
-            let desc = "Saved. Spotify's player keeps it on this PC; Feather never stores or sends it anywhere.";
+            let desc = concat!(
+                "Saved. Spotify's player keeps it on this ",
+                computer!(),
+                "; Feather never stores or sends it anywhere."
+            );
             (desc, "Another key")
         } else {
             ("Spotify's player needs one from your developer account, which takes Premium.", "Paste it here")

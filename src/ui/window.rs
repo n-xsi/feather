@@ -3,6 +3,9 @@
 use crate::ui::prelude::*;
 use egui::ViewportCommand;
 
+/// On macOS the window keeps the system's frame, which looks after its edges.
+const SYSTEM_FRAME: bool = cfg!(target_os = "macos");
+
 /// The room the window's three buttons take.
 pub const BUTTONS_W: f32 = 3.0 * 42.0;
 
@@ -26,16 +29,30 @@ pub fn drag_zone(ui: &mut Ui, r: Rect, id: &str) {
     let ctx = ui.ctx().clone();
     let drag = ui.interact(r, Id::unique(id), POINTER_ONLY);
     if drag.double_clicked() {
-        let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+        let maximized = is_maximized(&ctx);
         ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
     } else if drag.drag_started_by(egui::PointerButton::Primary) {
         ctx.send_viewport_cmd(ViewportCommand::StartDrag);
     }
 }
 
+fn is_maximized(ctx: &egui::Context) -> bool {
+    if SYSTEM_FRAME {
+        // egui only asks macOS for this at the start, so see whether the window is as wide as the screen.
+        return ctx.input(|i| {
+            let v = i.viewport();
+            v.outer_rect.zip(v.monitor_size).is_some_and(|(window, screen)| window.width() >= screen.x - 1.0)
+        });
+    }
+    ctx.input(|i| i.viewport().maximized.unwrap_or(false))
+}
+
 /// Resize from the window edges and corners (lost along with the system frame).
 pub fn resize_edges(ctx: &egui::Context) {
     use egui::ResizeDirection as D;
+    if SYSTEM_FRAME {
+        return;
+    }
     if ctx.input(|i| i.viewport().maximized.unwrap_or(false) || i.viewport().fullscreen.unwrap_or(false)) {
         return;
     }
@@ -70,7 +87,7 @@ pub fn resize_edges(ctx: &egui::Context) {
 /// pointed at, and then on a field of colour `hover`.
 pub fn window_buttons(ui: &mut Ui, right: f32, cy: f32, rest: Color32, hover: Color32) {
     let round = if tone().stage { 8 } else { R_CTRL };
-    let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+    let maximized = is_maximized(ui.ctx());
     let size = if maximized { (ic::WIN_RESTORE, "Restore") } else { (ic::WIN_MAX, "Maximize") };
     let buttons = [
         (ic::WIN_MIN, "Minimize", ViewportCommand::Minimized(true)),
@@ -90,7 +107,23 @@ pub fn window_buttons(ui: &mut Ui, right: f32, cy: f32, rest: Color32, hover: Co
         let col = if resp.hovered() { lit } else { rest };
         ui.painter().text(r.center(), Align2::CENTER_CENTER, glyph, icon(10.0), col);
         if resp.clicked() {
+            #[cfg(target_os = "macos")]
+            if does == ViewportCommand::Minimized(true) {
+                minimize();
+                continue;
+            }
             ui.ctx().send_viewport_cmd(does);
         }
+    }
+}
+
+/// Minimize the window without egui: on macOS that remembers its own command for good, and wouldn't
+/// draw the window again once it's back from the Dock.
+#[cfg(target_os = "macos")]
+fn minimize() {
+    let Some(main) = objc2::MainThreadMarker::new() else { return };
+    let app = objc2_app_kit::NSApplication::sharedApplication(main);
+    if let Some(window) = app.mainWindow().or_else(|| app.keyWindow()) {
+        window.miniaturize(None);
     }
 }

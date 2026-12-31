@@ -10,7 +10,7 @@ mod prefs;
 pub use items::LibItem;
 pub use prefs::{LibKind, LibShow, LibSort, SidePrefs};
 
-use crate::ui::prelude::*;
+use crate::ui::{keybinds::Action, prelude::*};
 use egui::scroll_area::ScrollBarVisibility;
 
 /// What the user has saved on Spotify, and the state of the fields that filter it.
@@ -80,7 +80,8 @@ impl App {
         }
         logo(ui.painter(), pos2(rect.left() + 31.0, cy), 4.0);
         let (c, id) = (pos2(rect.right() - 26.0, cy), Id::unique("side-fold"));
-        if icon_btn(ui, c, 32.0, (ic::PANE_CLOSE, 13.0), false, "Fold the sidebar (Ctrl+B)", id).clicked() {
+        let tip = self.keybinds.tip("Fold the sidebar", Action::ToggleSidebar);
+        if icon_btn(ui, c, 32.0, (ic::PANE_CLOSE, 13.0), false, &tip, id).clicked() {
             self.set_collapsed(true);
         }
     }

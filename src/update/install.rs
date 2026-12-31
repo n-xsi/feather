@@ -1,43 +1,66 @@
 //! Downloading a release and putting its program in place of this one.
 
-use super::{
-    program::exe,
-    release::{Release, client},
-};
+#[cfg(target_os = "macos")]
+use super::program::bundle;
+#[cfg(not(target_os = "macos"))]
+use super::program::exe;
+use super::release::{Release, client};
 use crate::config;
-use anyhow::{Context as _, Result, anyhow, bail};
+use anyhow::{Context as _, Result, bail};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File},
-    io::{self, Cursor, Read},
+    fs,
+    io::Read as _,
     path::{Path, PathBuf},
 };
-use zip::ZipArchive;
 
 /// The program's name inside the release's zip.
+#[cfg(not(target_os = "macos"))]
 const BIN_NAME: &str = if cfg!(windows) { "feather.exe" } else { config::APP_ID };
+/// On macOS it's a folder.
+#[cfg(target_os = "macos")]
+const BIN_NAME: &str = "Feather.app";
 
 fn work_dir() -> PathBuf {
     config::cache_root().join("update")
 }
 
+/// What an update replaces.
+#[cfg(not(target_os = "macos"))]
+fn installed() -> Result<PathBuf> {
+    Ok(exe()?)
+}
+
+#[cfg(target_os = "macos")]
+fn installed() -> Result<PathBuf> {
+    bundle().context("this isn't Feather.app")
+}
+
 /// Where the running program goes while the new one takes its place.
 fn old_exe(exe: &Path) -> PathBuf {
     let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or("feather");
-    exe.with_file_name(if cfg!(windows) { format!("{stem}.old.exe") } else { format!("{stem}.old") })
+    exe.with_file_name(match () {
+        _ if cfg!(windows) => format!("{stem}.old.exe"),
+        _ if cfg!(target_os = "macos") => format!("{stem}.old.app"),
+        _ => format!("{stem}.old"),
+    })
 }
 
 /// Remove what an earlier update left behind.
 pub fn cleanup() {
-    if let Ok(exe) = exe() {
-        let _ = fs::remove_file(old_exe(&exe));
+    if let Ok(exe) = installed() {
+        remove(&old_exe(&exe));
     }
     let _ = fs::remove_dir_all(work_dir());
 }
 
+fn remove(program: &Path) {
+    let _ = if program.is_dir() { fs::remove_dir_all(program) } else { fs::remove_file(program) };
+}
+
 /// Replace this program with the one in `r`; `progress` is told the bytes done and in total.
 pub fn install(r: &Release, progress: impl Fn(u64, u64)) -> Result<()> {
-    download_and_swap(r, &exe()?, progress)?;
+    download_and_swap(r, &installed()?, progress)?;
     #[cfg(windows)]
     list_app("DisplayVersion", &r.version);
     Ok(())
@@ -80,27 +103,62 @@ fn download(r: &Release, progress: impl Fn(u64, u64)) -> Result<Vec<u8>> {
     Ok(zip)
 }
 
-/// Take the program out of the zip.
+/// Take the app out of the zip, with what macOS has to find in it: links and permissions.
+#[cfg(target_os = "macos")]
 fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
-    let mut zip = ZipArchive::new(Cursor::new(zip)).context("not a valid zip")?;
+    let dir = to.parent().context("no folder to unpack in")?;
+    let file = dir.join("update.zip");
+    fs::write(&file, zip)?;
+    ditto(&["-x".as_ref(), "-k".as_ref(), file.as_ref(), dir.as_ref()])?;
+    if !to.join("Contents/MacOS").is_dir() {
+        bail!("{BIN_NAME} is missing from the download");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn ditto(args: &[&std::ffi::OsStr]) -> Result<()> {
+    let out = std::process::Command::new("ditto").args(args).output()?;
+    if !out.status.success() {
+        bail!("{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(())
+}
+
+/// Take the program out of the zip.
+#[cfg(not(target_os = "macos"))]
+fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("not a valid zip")?;
     let name = zip
         .file_names()
         .filter_map(|n| n.ok().map(|n| n.into_owned()))
         .find(|n| n.rsplit(['/', '\\']).next() == Some(BIN_NAME))
-        .ok_or_else(|| anyhow!("{BIN_NAME} is missing from the download"))?;
-    io::copy(&mut zip.by_name(&name)?, &mut File::create(to)?)?;
+        .with_context(|| format!("{BIN_NAME} is missing from the download"))?;
+    std::io::copy(&mut zip.by_name(&name)?, &mut fs::File::create(to)?)?;
     Ok(())
 }
 
 /// Move the running program aside and put the new one in its place.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
     let old = old_exe(exe);
-    let _ = fs::remove_file(&old);
+    remove(&old);
     fs::rename(exe, &old).context("couldn't replace the program file (is the folder read-only?)")?;
-    if let Err(e) = fs::copy(new, exe) {
+    if let Err(e) = put(new, exe) {
+        remove(exe);
         let _ = fs::rename(&old, exe);
         return Err(e).context("couldn't write the new version");
     }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn put(new: &Path, app: &Path) -> Result<()> {
+    ditto(&[new.as_ref(), app.as_ref()])
+}
+
+#[cfg(not(target_os = "macos"))]
+fn put(new: &Path, exe: &Path) -> Result<()> {
+    fs::copy(new, exe)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -134,14 +192,43 @@ pub fn list_app(name: &str, value: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::update::release::latest;
-    use std::cell::Cell;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_update_replaces_the_whole_app() {
+        let dir = std::env::temp_dir().join(format!("feather-app-test-{}", std::process::id()));
+        let app = |at: &str, says: &str| {
+            let app = dir.join(at).join(BIN_NAME);
+            fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+            fs::write(app.join("Contents/MacOS/Feather"), says).unwrap();
+            app
+        };
+        let (running, published) = (app("Applications", "old"), app("release", "new"));
+        let zip = dir.join("release.zip");
+        ditto(&["-c".as_ref(), "-k".as_ref(), "--keepParent".as_ref(), published.as_ref(), zip.as_ref()]).unwrap();
+
+        let new = dir.join("work").join(BIN_NAME);
+        fs::create_dir_all(dir.join("work")).unwrap();
+        unpack(fs::read(&zip).unwrap(), &new).unwrap();
+        swap(&new, &running).unwrap();
+
+        let says = |app: &Path| fs::read_to_string(app.join("Contents/MacOS/Feather")).unwrap();
+        assert_eq!(says(&running), "new");
+        assert_eq!(says(&old_exe(&running)), "old");
+
+        assert!(swap(&dir.join("missing.app"), &running).is_err());
+        assert_eq!(says(&running), "new", "it's back after a failure");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     /// Installs the latest published release over a dummy exe. Needs the network:
     /// `cargo test --release -- --ignored`.
+    #[cfg(not(target_os = "macos"))]
     #[test]
     #[ignore]
     fn installs_latest_release() {
+        use crate::update::release::latest;
+        use std::cell::Cell;
         let dir = std::env::temp_dir().join(format!("feather-update-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let exe = dir.join(BIN_NAME);

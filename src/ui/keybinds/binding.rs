@@ -4,6 +4,7 @@ use eframe::egui::{Key, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Binding {
+    /// Ctrl, or Command on a Mac.
     pub ctrl: bool,
     pub shift: bool,
     pub alt: bool,
@@ -51,8 +52,16 @@ impl Binding {
             )
     }
 
-    /// The keys as they're written in the menus, e.g. "Ctrl+Shift+K".
+    /// The keys as they're written in the menus, e.g. "Ctrl+Shift+K", or "⇧⌘K" on a Mac.
     pub fn text(&self) -> String {
+        if !cfg!(target_os = "macos") {
+            return self.spelled();
+        }
+        let mods = [(self.alt, "⌥"), (self.shift, "⇧"), (self.ctrl, "⌘")];
+        mods.into_iter().filter(|m| m.0).map(|m| m.1).chain([key_text(self.key)]).collect()
+    }
+
+    fn spelled(&self) -> String {
         let mut parts: Vec<&str> = Vec::new();
         if self.ctrl {
             parts.push("Ctrl");
@@ -84,7 +93,7 @@ impl Binding {
 
     /// The form stored in keybinds.json.
     pub(super) fn store(&self) -> String {
-        let mut s = self.text();
+        let mut s = self.spelled();
         // Keys shown as symbols are stored by name so they read back.
         if let Some(sym) = s.rsplit('+').next().filter(|k| text_key(k).is_some()) {
             let len = s.len() - sym.len();

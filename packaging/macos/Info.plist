@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key>
+	<string>Feather</string>
+	<key>CFBundleDisplayName</key>
+	<string>Feather</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.nxsi.feather</string>
+	<key>CFBundleExecutable</key>
+	<string>Feather</string>
+	<key>CFBundleIconFile</key>
+	<string>icon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<!-- What Spotify's player needs. -->
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- Spotify's player, which Feather runs, is found by Spotify's apps on the same network. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Feather's player shows up in the Spotify apps on your network, so you can pair it and pick it there.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_spotify-connect._tcp</string>
+	</array>
+</dict>
+</plist>
