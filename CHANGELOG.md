@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **Feather on the Mac.** For Macs with Apple silicon and macOS 13 or newer. It comes as a disk image:
+  open it and drag Feather to your Applications folder. The app isn't notarized by Apple, so the
+  first time, allow it under **System Settings → Privacy & Security → Open Anyway**.
+- **Shortcuts use ⌘ on a Mac**, with ⌘[ and ⌘] for back and forward and ⇧⌘F for full screen.
+- **Tooltips know your shortcuts.** The sidebar's and full screen's show the keys you picked, not the
+  default ones.
+
 ## 0.6.0
 
 - **Resona is now Feather.** The same app with a new name and logo. Your settings, sign-in and
