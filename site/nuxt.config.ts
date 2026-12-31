@@ -8,7 +8,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'Feather: a light Spotify client for Windows and Linux',
+      title: 'Feather: a light Spotify client for Windows, Mac and Linux',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'color-scheme', content: 'dark' },
@@ -16,10 +16,10 @@ export default defineNuxtConfig({
         {
           name: 'description',
           content:
-            'Feather is a small, native Spotify client for Windows and Linux, with synced lyrics, local files, a real queue and listening history. Free and open source.',
+            'Feather is a small, native Spotify client for Windows, Mac and Linux, with synced lyrics, local files, a real queue and listening history. Free and open source.',
         },
         { property: 'og:title', content: 'Feather' },
-        { property: 'og:description', content: 'A small, native Spotify client for Windows and Linux.' },
+        { property: 'og:description', content: 'A small, native Spotify client for Windows, Mac and Linux.' },
         { property: 'og:image', content: `${SITE_URL}/og.png` },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },

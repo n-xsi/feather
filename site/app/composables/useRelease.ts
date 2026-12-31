@@ -5,16 +5,29 @@ export function useRelease() {
   return useFetch<Release>('/api/release', { key: 'release' })
 }
 
-/** The download offered first: Windows, unless the visitor is on Linux. */
-export function useDownload(rel: Ref<Release | undefined>) {
-  const linux = useState('linux', () => false)
+/** The visitor's system: Windows, unless it's known to be another one Feather runs on. */
+export function useSystem() {
+  const system = useState<'windows' | 'mac' | 'linux'>('system', () => 'windows')
   onMounted(() => {
-    linux.value = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
+    const agent = navigator.userAgent
+    // An iPad says it's a Mac, but has a touchscreen.
+    if (/Macintosh/.test(agent) && navigator.maxTouchPoints < 2) system.value = 'mac'
+    else if (/Linux/.test(agent) && !/Android/.test(agent)) system.value = 'linux'
   })
-  return computed(() => ({
-    label: linux.value ? 'Download for Linux' : 'Download for Windows',
-    url: (linux.value ? rel.value?.linuxUrl : rel.value?.setupUrl) ?? `${REPO_URL}/releases/latest`,
-  }))
+  return system
+}
+
+/** The download offered first: the one for the visitor's system. */
+export function useDownload(rel: Ref<Release | undefined>) {
+  const system = useSystem()
+  return computed(() => {
+    const [name, url] = {
+      windows: ['Windows', rel.value?.setupUrl],
+      mac: ['Mac', rel.value?.macUrl],
+      linux: ['Linux', rel.value?.linuxUrl],
+    }[system.value]
+    return { label: `Download for ${name}`, url: url ?? `${REPO_URL}/releases/latest` }
+  })
 }
 
 export function megabytes(bytes: number) {

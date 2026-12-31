@@ -35,6 +35,19 @@ const shortcuts: { group: string; keys: [combos: string[][], action: string][] }
     ],
   },
 ]
+
+// What differs on a Mac, besides the names of the keys.
+const onMac: Record<string, string[][]> = {
+  'Back or forward': [['⌘', '['], ['⌘', ']']],
+  'Full screen': [['⇧', '⌘', 'F']],
+  Queue: [['⇧', '⌘', 'J']],
+  'Recently played': [['⇧', '⌘', 'H']],
+}
+
+const system = useSystem()
+const macKeys: Record<string, string> = { Ctrl: '⌘', Shift: '⇧' }
+const combosFor = (combos: string[][], action: string) =>
+  system.value === 'mac' ? (onMac[action] ?? combos.map((c) => c.map((k) => macKeys[k] ?? k))) : combos
 </script>
 
 <template>
@@ -47,7 +60,7 @@ const shortcuts: { group: string; keys: [combos: string[][], action: string][] }
         <ul>
           <li v-for="[combos, action] in s.keys" :key="action">
             <span class="combos">
-              <span v-for="(combo, i) in combos" :key="i">
+              <span v-for="(combo, i) in combosFor(combos, action)" :key="i">
                 <kbd v-for="k in combo" :key="k">{{ k }}</kbd>
               </span>
             </span>

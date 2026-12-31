@@ -40,7 +40,7 @@ watch(picked, async (tint) => {
 
     <div class="under">
       <div>
-        <h2>A small, native Spotify client for Windows and Linux</h2>
+        <h2>A small, native Spotify client for Windows, Mac and Linux</h2>
         <p class="lede">Its window takes its colours from the cover that’s playing. Pick another one to see.</p>
       </div>
       <fieldset @pointerenter="all = true" @focusin="all = true">

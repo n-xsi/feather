@@ -4,6 +4,7 @@ const { data: rel } = await useRelease()
 const downloads = computed(() => [
   { name: 'Windows installer', size: megabytes(rel.value?.setupSize ?? 0), url: rel.value?.setupUrl },
   { name: 'Windows zip, no installer', size: megabytes(rel.value?.zipSize ?? 0), url: rel.value?.zipUrl },
+  { name: 'Mac, Apple silicon', size: megabytes(rel.value?.macSize ?? 0), url: rel.value?.macUrl },
   { name: 'Linux zip', size: megabytes(rel.value?.linuxSize ?? 0), url: rel.value?.linuxUrl },
 ])
 </script>
@@ -35,8 +36,14 @@ const downloads = computed(() => [
           <h3>Install</h3>
           <p>
             On Windows, run the installer. It doesn’t need admin rights. If SmartScreen asks, choose
-            <strong>More info</strong>, then <strong>Run anyway</strong>. On Linux, unzip the download and run
-            <code>./feather-player</code>.
+            <strong>More info</strong>, then <strong>Run anyway</strong>.
+          </p>
+          <p>
+            On a Mac, open the download and drag Feather to the Applications folder. macOS stops it the first time: in
+            System Settings, under <strong>Privacy &amp; Security</strong>, click <strong>Open Anyway</strong>.
+          </p>
+          <p>
+            On Linux, unzip the download and run <code>./feather-player</code>.
           </p>
         </li>
         <li>

@@ -13,16 +13,16 @@ const questions = [
     a: 'Spotify heavily limits the shared app IDs that open-source clients use. With an app of your own, the limits are yours alone. It’s free and takes about a minute.',
   },
   {
-    q: 'Windows warned me. Is it safe?',
-    a: 'The installer isn’t code-signed (certificates cost money), so SmartScreen may ask you to confirm: click More info, then Run anyway. The source is public, every release is built from it on GitHub, and each download has a published SHA-256.',
+    q: 'Windows or macOS warned me. Is it safe?',
+    a: 'Feather isn’t signed with a paid certificate, so both ask you to confirm. On Windows, click More info, then Run anyway. On a Mac, open System Settings, then Privacy & Security, and click Open Anyway. The source is public, every release is built from it on GitHub, and each download has a published SHA-256.',
   },
   {
     q: 'Which systems does it run on?',
-    a: 'Windows 10 and 11 (64-bit), and 64-bit Linux from about 2022 on (Ubuntu 22.04, Debian 12, Fedora 36 or newer), on X11 or Wayland. A Mac version isn’t planned yet.',
+    a: 'Windows 10 and 11 (64-bit), macOS 13 or newer on Macs with Apple silicon, and 64-bit Linux from about 2022 on (Ubuntu 22.04, Debian 12, Fedora 36 or newer), on X11 or Wayland. Intel Macs aren’t supported, because Spotify has no player for them.',
   },
   {
     q: 'Where is my data kept?',
-    a: 'On Windows, settings and sign-in are in %APPDATA%\\Feather, caches and logs in %LOCALAPPDATA%\\Feather. On Linux, they’re in ~/.config/feather-player and ~/.cache/feather-player. Nothing is sent anywhere except to Spotify and, for lyrics, the song’s details to LRCLIB and Unison.',
+    a: 'On Windows, settings and sign-in are in %APPDATA%\\Feather, caches and logs in %LOCALAPPDATA%\\Feather. On a Mac, they’re in ~/Library/Application Support/feather-player and ~/Library/Caches/feather-player. On Linux, they’re in ~/.config/feather-player and ~/.cache/feather-player. Nothing is sent anywhere except to Spotify and, for lyrics, the song’s details to LRCLIB and Unison.',
   },
 ]
 </script>
