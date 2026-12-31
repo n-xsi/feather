@@ -90,7 +90,9 @@ pub struct Backend {
     edits: UnboundedSender<edit::Job>,
     /// Media keys and the desktop's player controls.
     #[cfg(target_os = "linux")]
-    pub mpris: Option<crate::mpris::Mpris>,
+    pub controls: Option<crate::mpris::Mpris>,
+    #[cfg(target_os = "macos")]
+    pub controls: Option<crate::now_playing::NowPlaying>,
 }
 
 impl Backend {
@@ -123,8 +125,8 @@ impl Backend {
             radio: Radio::default(),
             home_at: None,
             edits,
-            #[cfg(target_os = "linux")]
-            mpris: None,
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            controls: None,
         }
     }
 
@@ -187,9 +189,9 @@ impl Backend {
             self.pb.rest_total = rest.len();
         }
         self.pb.autoplay = self.radio.suggested.clone();
-        #[cfg(target_os = "linux")]
-        if let Some(m) = &self.mpris {
-            m.update(&self.pb);
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        if let Some(c) = &self.controls {
+            c.update(&self.pb);
         }
         self.emit(Ev::Playback(self.pb.clone()));
     }

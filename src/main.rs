@@ -9,6 +9,8 @@ mod local;
 mod model;
 #[cfg(target_os = "linux")]
 mod mpris;
+#[cfg(target_os = "macos")]
+mod now_playing;
 mod soloist;
 mod spotify;
 #[cfg(windows)]

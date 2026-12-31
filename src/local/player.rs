@@ -1,6 +1,6 @@
 //! Playing music files.
 
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink};
+use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, cpal::BufferSize};
 use std::{
     fs::File,
     path::{Path, PathBuf},
@@ -116,7 +116,10 @@ impl<F: Fn(u64, Option<String>)> Deck<F> {
 }
 
 fn open_output() -> Result<MixerDeviceSink, String> {
-    let mut sink = DeviceSinkBuilder::open_default_sink().map_err(|e| format!("no audio output: {e}"))?;
+    // AirPods don't allow buffers as big as rodio's, so if that fails, the device picks the size.
+    let mut sink = DeviceSinkBuilder::open_default_sink()
+        .or_else(|_| DeviceSinkBuilder::from_default_device()?.with_buffer_size(BufferSize::Default).open_stream())
+        .map_err(|e| format!("no audio output: {e}"))?;
     sink.log_on_drop(false);
     Ok(sink)
 }

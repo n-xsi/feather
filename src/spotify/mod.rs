@@ -54,17 +54,21 @@ pub fn dummy() -> (Handle, Receiver<Ev>) {
 pub fn start(ctx: egui::Context) -> (Handle, Receiver<Ev>) {
     let (tx, commands) = unbounded_channel();
     let (events_tx, events) = channel();
-    #[cfg(target_os = "linux")]
-    let for_mpris = tx.clone();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let for_controls = tx.clone();
     let work = move || {
         let rt =
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio runtime");
         let _inside = rt.enter();
-        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        #[cfg_attr(windows, allow(unused_mut))]
         let mut backend = Backend::new(ctx.clone(), events_tx);
         #[cfg(target_os = "linux")]
         {
-            backend.mpris = Some(crate::mpris::Mpris::start(for_mpris, ctx.clone()));
+            backend.controls = Some(crate::mpris::Mpris::start(for_controls, ctx.clone()));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            backend.controls = Some(crate::now_playing::NowPlaying::start(for_controls));
         }
         rt.block_on(backend.run(commands));
         #[cfg(target_os = "linux")]

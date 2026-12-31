@@ -146,7 +146,7 @@ fn load_art(uri: &str) -> Result<Arc<ColorImage>, String> {
 }
 
 /// The picture as it is at `url`: a file, or from the disk cache, or downloaded into that.
-fn original(url: &str) -> Result<Vec<u8>, String> {
+pub fn original(url: &str) -> Result<Vec<u8>, String> {
     if let Some(path) = url.strip_prefix("file://") {
         return fs::read(path).map_err(|e| e.to_string());
     }
