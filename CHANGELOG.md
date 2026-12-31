@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0
+
+- **Resona is now Feather.** The same app with a new name and logo. Your settings, sign-in and
+  listening history stay, and updates keep coming as before. On Windows, your shortcuts get the new
+  name by themselves.
+- **A new look.** The window takes its colours from the cover that's playing. The player moved to
+  the bottom, and what plays next has the right side to itself, above the places you were just
+  listening.
+- **Themes.** In **Settings → Customization**, the colours can stay with a theme instead: Graphite,
+  Midnight, Forest, Ember, or one you make yourself. Panels can be solid or frosted glass.
+- **The queue in full screen.** See what plays next beside the cover. The lyrics are still one click
+  away, and the buttons there take their colour from the cover too.
+- **A heart on every song.** Like songs right where they're listed: in playlists, albums, search and
+  your history.
+- **Smooth progress.** The progress bar glides along with the song. It used to move in small steps,
+  and jumped when Spotify's player corrected the time.
+- **One used-up limit no longer stops the rest.** Spotify limits how often an app may ask for each
+  kind of thing. When one of those limits was used up, everything else waited with it. Now the rest
+  goes on.
+- **What's new, in the app.** The first start after this update shows what changed. You can open it
+  again under **Settings → About**.
+- **New names on Linux.** The command is `feather-player`, because `feather` is already Feather
+  Wallet's. If you added Resona to your app menu by hand, copy the new files there once for the new
+  name and icon (the README has the commands). On Arch Linux, pacman swaps `resona-bin` for
+  `feather-player-bin` with the next `pacman -Syu`, and the lines you added to `pacman.conf` can
+  stay.
+
 ## 0.5.6
 
 - **Media keys on Linux.** Play, pause and skip with your keyboard's media keys, `playerctl` or
