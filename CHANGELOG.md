@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.5
+
+- Your picture at the top right has a menu now, with your profile, private mode and Log out. The profile shows
+  your plan, your top songs this month and your top artists.
+- Private mode keeps what you play out of Recently played, Jump back in and Last played. It only works in
+  Feather, so Spotify still counts those songs.
+- Windows: the icon in Task Manager, the Start menu and the taskbar could be blank after an update.
+- Changing a setting could reset shuffle and the volume.
+
 ## 0.7.4
 
 - The queue is down to two lists: your queue, and what's next from the album, playlist or song you played. It
