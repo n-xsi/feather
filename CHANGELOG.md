@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.6
+
+- Feather asked you to pick it in Spotify for a few seconds on every start, even when it was already linked. It
+  only asks now when it isn't.
+- When the player loses its connection to Spotify, it says so and keeps trying.
+- When you close Feather or log out, Spotify is told that nothing plays there anymore.
+
 ## 0.7.5
 
 - Your picture at the top right has a menu now, with your profile, private mode and Log out. The profile shows

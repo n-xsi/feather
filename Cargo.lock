@@ -1493,7 +1493,7 @@ dependencies = [
 
 [[package]]
 name = "feather"
-version = "0.7.5"
+version = "0.7.6"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
