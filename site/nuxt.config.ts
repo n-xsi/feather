@@ -15,6 +15,8 @@ export default defineNuxtConfig({
         { name: 'color-scheme', content: 'dark' },
         { name: 'theme-color', content: '#1a1a1c' },
         { name: 'description', content: description },
+        // without og:description, Discord shows only this and the picture
+        { property: 'og:title', content: 'feather' },
         { property: 'og:image', content: `${SITE_URL}/og.png` },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
