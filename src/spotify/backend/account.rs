@@ -66,6 +66,7 @@ impl Backend {
 
     pub(super) async fn logout(&mut self) {
         self.engine.pause();
+        self.sign_off().await;
         self.engine.stop().await;
         self.api.sign_out().await;
         self.api.desktop.cancel().await;

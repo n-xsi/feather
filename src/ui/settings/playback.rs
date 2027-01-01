@@ -18,7 +18,7 @@ impl App {
         setting_row(ui, "Player", engine_status(&self.engine.state), |ui| {
             let (label, look) = match &self.engine.state {
                 EngineState::Failed(_) => ("Try again", Look::Main),
-                EngineState::Ready | EngineState::Unpaired => ("Restart", Look::Soft),
+                EngineState::Ready | EngineState::Unpaired | EngineState::Offline => ("Restart", Look::Soft),
                 _ => return,
             };
             if btn(ui, label, look, true).clicked() {
@@ -72,6 +72,7 @@ fn engine_status(s: &EngineState) -> &str {
         EngineState::Downloading => "Downloading it from Spotify",
         EngineState::Starting => "Starting",
         EngineState::Unpaired => "Waiting for you to pick \"Feather\" in a Spotify app",
+        EngineState::Offline => "No connection to Spotify, still trying",
         EngineState::Ready => "Ready",
         EngineState::Failed(e) => e,
     }

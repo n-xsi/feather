@@ -3,7 +3,7 @@ use crate::{
     clock,
     model::Track,
     spotify::{
-        EngineState, Repeat,
+        Repeat,
         api::{context_key, track_of},
     },
 };
@@ -25,7 +25,8 @@ impl Backend {
         match kind {
             "playback_state" | "track_changed" if self.is_late(v) => return,
             "position_sync" | "context_changed" if self.steering.starting.is_some() => return,
-            "auth_state" => return self.on_auth_state(v["logged_in"].as_bool().unwrap_or(false)),
+            "auth_state" if v["logged_in"] == true => return self.on_logged_in(),
+            "auth_state" => return self.on_logged_out(),
             "error" => return self.on_error(v["message"].as_str().unwrap_or("")),
             "playback_state" => self.on_playback_state(v),
             "track_changed" => {
@@ -63,21 +64,10 @@ impl Backend {
         false
     }
 
-    fn on_auth_state(&mut self, signed_in: bool) {
-        let state = if signed_in { EngineState::Ready } else { EngineState::Unpaired };
-        if self.info.state != state {
-            self.set_engine(state);
-            if signed_in {
-                self.engine.get_state();
-                self.engine.get_queue();
-            }
-        }
-    }
-
     fn on_error(&mut self, message: &str) {
         log::warn!("soloist error: {message}");
         if message.contains("authentication") {
-            self.set_engine(EngineState::Unpaired);
+            self.on_logged_out();
         } else if !message.is_empty() {
             self.toast(format!("Soloist: {message}"));
         }

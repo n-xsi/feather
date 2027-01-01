@@ -1,4 +1,4 @@
-use super::{DEVICE_NAME, cache_dir, data_dir, exe, log_path, process};
+use super::{Account, DEVICE_NAME, cache_dir, data_dir, exe, log_path, process};
 use anyhow::{Result, anyhow};
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::Value;
@@ -29,6 +29,7 @@ const TAIL_LINES: usize = 12;
 pub enum EngineEvent {
     Connected,
     Report(Value),
+    Account(Account),
     Closed,
     /// `tail` is the last of its output.
     Exited {
@@ -104,9 +105,13 @@ impl Engine {
         let stderr = child.stderr.take().map(|p| Box::new(p) as Box<dyn AsyncRead + Unpin + Send>);
         for pipe in [stdout, stderr].into_iter().flatten() {
             let (tail, log, private) = (self.tail.clone(), log.clone(), self.private.clone());
+            let events = self.events.clone();
             tokio::spawn(async move {
                 let mut lines = BufReader::new(pipe).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
+                    if let Some(account) = Account::from_line(&line) {
+                        let _ = events.send(EngineEvent::Account(account));
+                    }
                     if private.load(Relaxed) && line.contains("spotify:") {
                         continue;
                     }

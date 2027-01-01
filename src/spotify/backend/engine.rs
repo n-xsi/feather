@@ -1,6 +1,6 @@
 use super::{Backend, News};
 use crate::{
-    soloist::{self, EngineEvent},
+    soloist::{self, Account, EngineEvent},
     spotify::{EngineState, Ev},
 };
 use anyhow::Result;
@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 
 /// Exit code for "this build is too old"
 const OUTDATED: i32 = 10;
+/// Logging in takes less than a second.
+const LOGIN_MAX: Duration = Duration::from_secs(10);
 
 fn about_the_key(message: &str) -> bool {
     let m = message.to_lowercase();
@@ -28,6 +30,7 @@ impl Backend {
             return self.set_engine(EngineState::Failed(format!("Couldn't download Soloist: {e}")));
         }
         self.set_engine(EngineState::Starting);
+        (self.account, self.logged_out) = (Account::default(), None);
         let cache_mb = self.settings.audio_cache_gb.max(1) * 1024;
         if let Err(e) = self.engine.start(cache_mb, self.volume_percent()).await {
             let msg = e.to_string();
@@ -104,10 +107,11 @@ impl Backend {
 
     pub(super) async fn on_engine(&mut self, e: EngineEvent) {
         match e {
-            EngineEvent::Connected => {
+            // the rest once it's logged in
+            EngineEvent::Connected => self.engine.get_auth_state(),
+            EngineEvent::Account(account) => {
+                self.account = account;
                 self.engine.get_auth_state();
-                self.engine.get_state();
-                self.engine.get_queue();
             }
             EngineEvent::Report(v) => self.on_report(&v),
             EngineEvent::Closed => log::info!("soloist websocket closed"),
@@ -116,6 +120,33 @@ impl Backend {
                 self.on_exit(code, &tail).await;
             }
             EngineEvent::Exited { .. } => {}
+        }
+    }
+
+    pub(super) fn on_logged_in(&mut self) {
+        self.logged_out = None;
+        if self.info.state != EngineState::Ready {
+            log::info!("player: logged in");
+            self.set_engine(EngineState::Ready);
+            self.engine.get_state();
+            self.engine.get_queue();
+        }
+    }
+
+    pub(super) fn on_logged_out(&mut self) {
+        let since = self.logged_out.get_or_insert_with(Instant::now).elapsed();
+        let state = without_login(self.account, since);
+        if self.info.state != state {
+            log::info!("player: {state:?}");
+            self.set_engine(state);
+        }
+    }
+
+    /// Or Spotify keeps showing this as the device that plays, and then can't reach it.
+    pub(super) async fn sign_off(&mut self) {
+        if self.info.state == EngineState::Ready && !self.pb.elsewhere {
+            self.engine.deactivate();
+            tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }
 
@@ -138,5 +169,30 @@ impl Backend {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
         self.start_engine(false).await;
+    }
+}
+
+fn without_login(account: Account, since: Duration) -> EngineState {
+    match account {
+        Account::Missing => EngineState::Unpaired,
+        _ if since < LOGIN_MAX => EngineState::Starting,
+        Account::Saved => EngineState::Offline,
+        Account::Unknown => EngineState::Unpaired,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_to_pair_only_without_account() {
+        let (soon, late) = (Duration::from_millis(600), LOGIN_MAX);
+        assert_eq!(without_login(Account::Saved, soon), EngineState::Starting);
+        assert_eq!(without_login(Account::Saved, late), EngineState::Offline);
+        assert_eq!(without_login(Account::Missing, soon), EngineState::Unpaired);
+        // if its output changes one day
+        assert_eq!(without_login(Account::Unknown, soon), EngineState::Starting);
+        assert_eq!(without_login(Account::Unknown, late), EngineState::Unpaired);
     }
 }

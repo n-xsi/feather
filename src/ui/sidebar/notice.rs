@@ -26,6 +26,7 @@ impl App {
             EngineState::Unpaired => {
                 ("Pick \"Feather\" in Spotify", "Open Spotify on your phone or computer and tap the devices icon.")
             }
+            EngineState::Offline => ("No connection to Spotify", "The player keeps trying."),
             EngineState::Failed(e) => ("The player stopped", e.as_str()),
             EngineState::Downloading => ("Getting the player", "Downloading it from Spotify."),
             _ => return None,

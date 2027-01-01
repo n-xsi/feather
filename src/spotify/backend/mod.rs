@@ -19,7 +19,13 @@ use super::{
     api::{Api, short_err},
     edit,
 };
-use crate::{config::Settings, history::Played, lineup::Lineup, model::Track, soloist};
+use crate::{
+    config::Settings,
+    history::Played,
+    lineup::Lineup,
+    model::Track,
+    soloist::{self, Account},
+};
 use anyhow::Result;
 use devices::Away;
 use eframe::egui;
@@ -64,6 +70,9 @@ pub struct Backend {
     engine: soloist::Engine,
     engine_events: UnboundedReceiver<soloist::EngineEvent>,
     info: EngineInfo,
+    account: Account,
+    /// Since when it isn't logged in
+    logged_out: Option<Instant>,
     crashes: Vec<Instant>,
     /// Nothing to play, the last song has ended
     idle: bool,
@@ -107,6 +116,8 @@ impl Backend {
             news,
             engine_events,
             info: EngineInfo::default(),
+            account: Account::default(),
+            logged_out: None,
             crashes: Vec::new(),
             idle: false,
             pb,
@@ -140,7 +151,7 @@ impl Backend {
             }
         }
         self.settings.save();
-        self.engine.stop().await;
+        self.sign_off().await;
     }
 
     async fn on_news(&mut self, n: News) {
@@ -159,7 +170,7 @@ impl Backend {
         self.check_start();
         self.note_elsewhere();
         self.check_device(false);
-        if self.info.state == EngineState::Unpaired {
+        if matches!(self.info.state, EngineState::Starting | EngineState::Unpaired | EngineState::Offline) {
             self.engine.get_auth_state();
         }
     }

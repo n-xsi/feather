@@ -11,6 +11,7 @@ impl Backend {
         self.toast(match self.info.state {
             EngineState::NeedKey => "Add your Soloist key in Settings to play music.",
             EngineState::Unpaired => "Pick \"Feather\" from the devices list in a Spotify app first.",
+            EngineState::Offline => "The player has no connection to Spotify.",
             EngineState::Downloading | EngineState::Starting => "The player is still starting.",
             _ => "The player isn't running. Check Settings.",
         });

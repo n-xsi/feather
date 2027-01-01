@@ -279,6 +279,6 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
-        self.be.send(Cmd::Quit);
+        self.be.quit();
     }
 }

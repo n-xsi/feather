@@ -27,6 +27,11 @@ impl Engine {
         self.command("activate", json!({}));
     }
 
+    /// Stays in Spotify's list, but isn't the one playing anymore.
+    pub fn deactivate(&self) {
+        self.command("deactivate", json!({}));
+    }
+
     pub fn play(&self) {
         self.command("play", json!({}));
     }

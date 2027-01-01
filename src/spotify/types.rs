@@ -107,6 +107,8 @@ pub enum EngineState {
     Starting,
     /// Waiting for someone to pick "Feather" in a Spotify app
     Unpaired,
+    /// It has an account, but can't log in
+    Offline,
     Ready,
     Failed(String),
 }

@@ -33,6 +33,7 @@ pub fn idle_message(s: &EngineState) -> &'static str {
     match s {
         EngineState::NeedKey => "Add your Soloist key in Settings to play music.",
         EngineState::Unpaired => "Open Spotify on your phone or PC, tap the devices icon and pick \"Feather\".",
+        EngineState::Offline => "The player has no connection to Spotify.",
         EngineState::Downloading | EngineState::Starting => "The player is starting.",
         EngineState::Failed(_) => "The player stopped. Check Settings.",
         _ => "Pick a song to start listening.",

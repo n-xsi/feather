@@ -1,12 +1,14 @@
 //! Spotify's headless Connect player. They don't want it redistributed, so it's downloaded from
 //! their CDN. Builds stop working after 90 days. Controlled over a local WebSocket.
 
+mod account;
 mod commands;
 mod engine;
 mod install;
 mod process;
 mod setup;
 
+pub use account::Account;
 pub use engine::{Engine, EngineEvent};
 pub use install::{download, needs_update, version};
 pub use setup::{pair, save_key};

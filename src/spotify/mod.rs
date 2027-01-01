@@ -28,23 +28,42 @@ pub use types::{
 
 use backend::Backend;
 use eframe::egui;
-use std::sync::mpsc::{Receiver, channel};
+use std::{
+    sync::{
+        Arc,
+        mpsc::{Receiver, channel},
+    },
+    thread::JoinHandle,
+    time::{Duration, Instant},
+};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+const QUIT_MAX: Duration = Duration::from_millis(400);
 
 #[derive(Clone)]
 pub struct Handle {
     tx: UnboundedSender<Cmd>,
+    thread: Option<Arc<JoinHandle<()>>>,
 }
 
 impl Handle {
     pub fn send(&self, c: Cmd) {
         let _ = self.tx.send(c);
     }
+
+    /// Gives it a moment to tell Spotify.
+    pub fn quit(&self) {
+        self.send(Cmd::Quit);
+        let started = Instant::now();
+        while self.thread.as_ref().is_some_and(|t| !t.is_finished()) && started.elapsed() < QUIT_MAX {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
 }
 
 /// For previews
 pub fn dummy() -> (Handle, Receiver<Ev>) {
-    (Handle { tx: unbounded_channel().0 }, channel().1)
+    (Handle { tx: unbounded_channel().0, thread: None }, channel().1)
 }
 
 pub fn start(ctx: egui::Context) -> (Handle, Receiver<Ev>) {
@@ -72,6 +91,6 @@ pub fn start(ctx: egui::Context) -> (Handle, Receiver<Ev>) {
             crate::mpris::finish_quit(&ctx);
         }
     };
-    std::thread::Builder::new().name("feather-backend".into()).spawn(work).expect("spawn backend");
-    (Handle { tx }, events)
+    let thread = std::thread::Builder::new().name("feather-backend".into()).spawn(work).expect("spawn backend");
+    (Handle { tx, thread: Some(Arc::new(thread)) }, events)
 }
