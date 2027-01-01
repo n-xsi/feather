@@ -1,5 +1,3 @@
-//! The settings page: a tab for each group of settings.
-
 mod about;
 mod account;
 mod custom;
@@ -40,20 +38,18 @@ const TABS: [(SettingsTab, &str); 7] = [
     (SettingsTab::About, "About"),
 ];
 
-/// What the settings page is showing, and what's typed into it.
 #[derive(Default)]
 pub struct SettingsPage {
     pub tab: SettingsTab,
-    /// The shortcut being recorded.
     pub recording: Option<Action>,
     pub client_id: String,
     pub key: String,
     pub cache_sizes: Option<CacheSizes>,
-    /// The fields a theme's colours are picked from, once they've been needed.
+    /// Colour fields of the theme editor, made when needed
     pads: Option<Pads>,
-    /// A theme was just made, and its editor should be on screen.
+    /// Scroll to the editor of the new theme
     made_theme: bool,
-    /// The appearance has changed since it was last saved.
+    /// `look` has changes that aren't saved yet
     unsaved: bool,
 }
 
@@ -70,7 +66,7 @@ impl App {
             self.settings_page.recording = None;
         }
 
-        // Changes are saved once the whole page is drawn.
+        // saved after the page is drawn
         let mut s = self.settings.clone();
         match self.settings_page.tab {
             SettingsTab::Account => self.account_settings(ui),

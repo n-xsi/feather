@@ -1,10 +1,8 @@
-//! What Spotify's own apps show but its public Web API doesn't offer: the home page's shelves,
-//! playlists made by Spotify, artist banners and Spotify's lyrics.
+//! What the Web API doesn't have: Spotify's home page and own playlists, artist banners, lyrics.
 //!
-//! These come from the services Spotify's desktop app talks to, which only answer to a login made
-//! with that app's client ID. That login is separate from the normal one, optional, and only made
-//! when the user asks for it (Home or Settings). None of this is documented by Spotify, so every
-//! answer is read leniently and the rest of Feather works without it.
+//! The desktop app gets these from its own services, which want a login with that app's client ID.
+//! So it's a second sign-in, and only if the user wants it. None of it is documented. Everything is
+//! read leniently, and the rest works without it.
 
 mod cards;
 mod lists;
@@ -21,17 +19,14 @@ use super::{Ev, api::Api};
 use crate::model::Track;
 use serde::{Deserialize, Serialize};
 
-/// Whether the extra login is there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DesktopState {
     #[default]
     Off,
-    /// The browser is open on Spotify's login page.
     Waiting,
     On,
 }
 
-/// One titled row of Spotify's home page.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Shelf {
@@ -42,7 +37,7 @@ pub struct Shelf {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Card {
-    /// "playlist:ID", "album:ID", "artist:ID", "liked", or "track:ID" (then `track` is set).
+    /// "playlist:ID", "album:ID", "artist:ID", "liked", or "track:ID" with `track` set
     pub key: String,
     pub title: String,
     pub subtitle: String,
@@ -56,18 +51,16 @@ impl PartialEq for Card {
     }
 }
 
-/// What an artist page shows beyond the Web API's answer.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ArtistExtra {
-    /// Wide picture across the top of their page.
     pub banner: Option<String>,
     pub followers: u64,
     pub monthly_listeners: u64,
 }
 
 impl Api {
-    /// Tell the UI if Spotify ended the extra login.
+    /// Spotify may have ended the login.
     pub async fn check_desktop(&self) {
         if !self.desktop.connected().await {
             self.emit(Ev::Desktop(DesktopState::Off));

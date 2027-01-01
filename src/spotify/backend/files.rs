@@ -1,5 +1,3 @@
-//! Music files on this PC, which Feather plays itself.
-
 use super::{Backend, News};
 use crate::{
     local::{self, Player, PlayerCmd},
@@ -11,11 +9,11 @@ use tokio::{sync::mpsc::UnboundedSender, task::spawn_blocking};
 
 pub(super) struct FilePlayer {
     player: Player,
-    /// The current track is a local file (Spotify's reports are ignored meanwhile).
+    /// Spotify's reports are ignored while this is on.
     pub on: bool,
-    /// Counts plays, to match "ended" reports to the play they belong to.
+    /// Counts plays, so a late "ended" isn't taken for the current one
     run: u64,
-    /// The file finished with nothing after it; play starts it again.
+    /// Ended with nothing after it. Play starts it again.
     done: bool,
 }
 
@@ -40,7 +38,6 @@ impl FilePlayer {
         self.send(PlayerCmd::Load(path, self.run));
     }
 
-    /// Something else plays now.
     pub fn leave(&mut self) {
         if std::mem::take(&mut self.on) {
             self.send(PlayerCmd::Stop);
@@ -90,7 +87,6 @@ impl Backend {
         }
     }
 
-    /// The last one ended.
     pub(super) fn files_are_done(&mut self) {
         self.files.done = true;
         self.pb.playing = false;

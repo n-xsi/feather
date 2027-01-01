@@ -1,8 +1,7 @@
-"""Builds Figtree-digits.ttf from Figtree.ttf: only the digits and what stands between them in a
-time, all digits equally wide, so a running clock doesn't jitter and lengths line up in a list.
-(Figtree has these as its "tnum" feature, which egui can't turn on.)
+"""Figtree-digits.ttf: just Figtree's digits, all equally wide, so times don't jitter. Figtree has
+them as its "tnum" feature, but egui can't turn that on.
 
-Usage: python mkdigits.py        Needs fontTools.
+Usage: python mkdigits.py (needs fontTools)
 """
 
 from pathlib import Path
@@ -13,7 +12,7 @@ from fontTools.ttLib import TTFont
 here = Path(__file__).parent
 font = TTFont(here / "Figtree.ttf")
 
-# What the feature swaps each glyph for.
+# glyph -> its tnum version
 even = {}
 gsub = font["GSUB"].table
 for record in gsub.FeatureList.FeatureRecord:

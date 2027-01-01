@@ -1,4 +1,4 @@
-//! What the backend has to say, taken in at the start of each frame.
+//! The backend's `Ev`s, handled at the start of each frame.
 
 use crate::ui::{
     likes::Likes,
@@ -9,7 +9,7 @@ use crate::ui::{
 
 impl App {
     pub fn take_events(&mut self) {
-        // Previews show made-up data, which nothing may replace.
+        // keep the sample data
         let preview = config::is_preview();
         while let Ok(ev) = self.rx.try_recv() {
             if !preview {
@@ -20,7 +20,7 @@ impl App {
 
     fn take_event(&mut self, ev: Ev) {
         match ev {
-            // Signing in.
+            // sign-in
             Ev::NeedSetup => self.phase = Phase::Setup(Setup::default()),
             Ev::NeedLogin => {
                 self.phase = Phase::Login(Login::default());
@@ -38,7 +38,7 @@ impl App {
                 self.greet();
             }
 
-            // Settings and the player.
+            // settings and player
             Ev::Settings(s) => {
                 self.settings_page.client_id = s.client_id.clone();
                 self.settings = s;
@@ -52,7 +52,7 @@ impl App {
             Ev::CacheInfo(sizes) => self.settings_page.cache_sizes = Some(sizes),
             Ev::Playback(p) => self.pb = p,
 
-            // The library and Home.
+            // library and home
             Ev::Library(playlists) => {
                 self.library.playlists = playlists;
                 self.library.loaded = true;
@@ -69,7 +69,7 @@ impl App {
                 }
             }
 
-            // Pages.
+            // pages
             Ev::Collection(c) => {
                 let (key, ready) = (c.key.clone(), !c.tracks.is_empty());
                 self.colls.insert(key.clone(), c);
@@ -107,18 +107,16 @@ impl App {
         }
     }
 
-    /// The extra sign-in was added or removed.
     fn on_desktop(&mut self, state: DesktopState) {
         self.desktop = state;
         if state == DesktopState::On {
-            // Ask again for pages that couldn't load, or had less to show, without it.
+            // these may have more to show now
             self.requested.retain(|k| !k.starts_with("playlist:") && !k.starts_with("artist:"));
         } else {
             self.shelves.clear();
         }
     }
 
-    /// A song was added to Liked Songs, or removed.
     fn on_saved(&mut self, id: String, on: bool) {
         self.likes.learn(id, on, Instant::now());
         self.colls.remove("liked");
@@ -128,7 +126,7 @@ impl App {
         }
     }
 
-    /// Play a list the user asked for before it was loaded.
+    /// The user pressed play before it was loaded.
     fn play_if_waiting(&mut self, key: &str) {
         if self.pending_play.as_deref() == Some(key) {
             self.pending_play = None;
@@ -136,7 +134,6 @@ impl App {
         }
     }
 
-    /// Forget what belongs to the account that was signed in.
     fn reset_data(&mut self) {
         self.me = None;
         self.library.playlists.clear();

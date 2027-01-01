@@ -1,28 +1,24 @@
-//! Where in the song it is, as everything on screen shows it.
-
 use crate::spotify::Playback;
 
-/// The player reports its position now and then, a little off from where it was expected: a song
-/// starts a moment after it's announced, for one. This clock makes up for that by running slightly
-/// faster or slower, so nothing on screen jumps.
+/// The player's reports are always a bit off, songs start a moment after they're announced for
+/// example. This runs a little faster or slower to catch up, so nothing jumps.
 #[derive(Default)]
 pub struct SongClock {
-    /// The song it's for (its URI).
+    /// URI
     song: String,
     ms: f64,
-    /// When that was, in egui's time.
+    /// In egui's time
     at: f64,
 }
 
 impl SongClock {
-    /// Further off than this, someone went to another part of the song.
+    /// More than this is a seek.
     const JUMP_MS: f64 = 1500.0;
 
-    /// Move on to this frame.
     pub fn follow(&mut self, pb: &Playback, now: f64) {
         let song = pb.track.as_ref().map_or("", |t| &t.uri);
         let (dt, real) = (now - self.at, pb.position_exact());
-        // (Nothing was drawn for a while: nobody saw where it was.)
+        // after a break nobody saw the old position, so it can jump
         let known = self.song == song && dt <= 1.0;
         self.ms = if known { tick(self.ms, real, dt, pb.playing && !pb.loading) } else { real };
         self.at = now;
@@ -31,18 +27,18 @@ impl SongClock {
         }
     }
 
-    /// Someone goes to another part of the song, however near.
+    /// For seeks, also short ones
     pub fn jump(&mut self, ms: u64) {
         self.ms = ms as f64;
     }
 
-    /// The position in ms, with fractions of them.
+    /// With fractions
     pub fn ms(&self) -> f64 {
         self.ms
     }
 }
 
-/// The clock's next time, `dt` seconds after `clock`, when the player's is `real` (both in ms).
+/// `real` is the player's position. Both are in ms, `dt` in seconds.
 fn tick(clock: f64, real: f64, dt: f64, playing: bool) -> f64 {
     let step = if playing { dt * 1000.0 } else { 0.0 };
     let off = real - (clock + step);
@@ -59,9 +55,8 @@ mod tests {
     use std::time::Instant;
 
     #[test]
-    fn small_errors_are_made_up_for_smoothly() {
-        // The player says it's 80 ms behind of what was expected, then 90 ms ahead, then a second
-        // behind.
+    fn catches_up_smoothly() {
+        // 80 ms behind, then 90 ahead, then a second behind
         let (mut clock, mut real) = (10_000.0, 9_920.0);
         for i in 0..1500 {
             real += match i {
@@ -74,13 +69,13 @@ mod tests {
             clock = next;
         }
         assert!((clock - real).abs() < 2.0);
-        // Going elsewhere in the song is immediate, and nothing moves while paused.
+        // seeks are immediate, and nothing moves while paused
         assert_eq!(tick(clock, 60_000.0, 0.008, true), 60_000.0);
         assert_eq!(tick(5000.0, 5060.0, 0.008, false), 5000.0);
     }
 
     #[test]
-    fn another_song_starts_in_place() {
+    fn new_song_in_place() {
         let on = |uri: &str, position_ms| Playback {
             track: Some(Track { uri: uri.into(), duration_ms: 200_000, ..Default::default() }),
             position_ms,
@@ -92,7 +87,7 @@ mod tests {
         assert_eq!(c.ms(), 61_000.0);
         c.follow(&on("b", 60_900), 1.1);
         assert_eq!(c.ms(), 60_900.0);
-        // The same song a moment later: 200 ms off isn't a jump, but choosing to go there is.
+        // 200 ms off isn't a seek, unless someone asked for it
         c.follow(&on("b", 61_100), 1.2);
         assert_eq!(c.ms(), 60_900.0);
         c.jump(61_100);

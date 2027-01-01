@@ -1,4 +1,4 @@
-//! The backend task: owns the player engines and the queue, and answers the UI's commands.
+//! The backend task. Owns the players and the queue.
 
 mod account;
 mod commands;
@@ -34,49 +34,43 @@ use std::{
 use steering::Steering;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-/// Index meaning "start anywhere": a random track when shuffle is on, else the first.
+/// A random song with shuffle on, else the first
 pub const ANY_INDEX: usize = usize::MAX;
 
-/// How often to look after what nothing reports.
+/// For things nobody reports
 const TICK: Duration = Duration::from_secs(3);
-/// Songs of the list being played that the UI is told about.
+/// The UI doesn't need the whole list.
 const UPCOMING_MAX: usize = 300;
 const KNOWN_MAX: usize = 20_000;
 
-/// News from work the backend has going on beside it.
+/// From tasks and threads
 enum News {
     TrackInfo(Box<Track>),
-    /// A local file finished (or failed); the number says which play it was.
+    /// Which play, and the error if there was one
     FileEnded(u64, Option<String>),
     Paired(Result<()>),
-    /// Radio songs for the lineup started as number `.0`.
+    /// For the lineup with this number
     Radio(u64, Vec<Track>),
-    /// Spotify's own recently played list, to fill in the history.
     Recent(Vec<Played>),
-    /// Which device is playing.
     Device(Result<Option<Device>>),
 }
 
 pub struct Backend {
     api: Api,
     settings: Settings,
-    /// Tasks and threads send their news here.
     tell: UnboundedSender<News>,
     news: UnboundedReceiver<News>,
 
     engine: soloist::Engine,
     engine_events: UnboundedReceiver<soloist::EngineEvent>,
     info: EngineInfo,
-    /// When Soloist stopped by itself, lately.
     crashes: Vec<Instant>,
-    /// Soloist reported it has nothing playing (the last song ended).
+    /// Nothing to play, the last song has ended
     idle: bool,
 
-    /// What's playing, as the UI is told.
     pb: Playback,
-    /// What plays next (see `lineup`).
     lineup: Lineup,
-    /// Full track objects seen in lists, by URI; Soloist's own track info is sparser.
+    /// By URI. Soloist's own track info has less.
     known: HashMap<String, Track>,
     steering: Steering,
     away: Away,
@@ -84,11 +78,9 @@ pub struct Backend {
     files: FilePlayer,
     history: Listening,
 
-    /// Last home refresh.
     home_at: Option<Instant>,
-    /// Playlist changes, made one after another by `Api::edit_playlists`.
+    /// To `Api::edit_playlists`
     edits: UnboundedSender<edit::Job>,
-    /// Media keys and the desktop's player controls.
     #[cfg(target_os = "linux")]
     pub controls: Option<crate::mpris::Mpris>,
     #[cfg(target_os = "macos")]
@@ -96,7 +88,7 @@ pub struct Backend {
 }
 
 impl Backend {
-    /// Call this inside the runtime: it starts tasks.
+    /// Needs the runtime, it starts tasks.
     pub fn new(ctx: egui::Context, events: Sender<Ev>) -> Self {
         let settings = Settings::load();
         let api = Api::new(&settings.client_id, events, ctx);
@@ -179,7 +171,6 @@ impl Backend {
         self.api.toast(text);
     }
 
-    /// Tell the UI, and the desktop's player controls, what's playing.
     fn emit_playback(&mut self) {
         if self.lineup.managed {
             let rest = self.lineup.rest();
@@ -196,7 +187,7 @@ impl Backend {
         self.emit(Ev::Playback(self.pb.clone()));
     }
 
-    /// The song with all its details, if a list had it.
+    /// With all its details, if a list had it
     fn full(&self, t: &Track) -> Track {
         self.known.get(&t.uri).unwrap_or(t).clone()
     }
@@ -216,7 +207,7 @@ impl Backend {
         }
     }
 
-    /// Ask Spotify for something in the background. The user is told if it fails.
+    /// Shows the user if it fails.
     fn spawn<Fut>(&self, ask: impl FnOnce(Api) -> Fut)
     where
         Fut: Future<Output = Result<()>> + Send + 'static,
@@ -226,7 +217,7 @@ impl Backend {
         self.spawn_quiet(|_| async move { asked.await.inspect_err(|e| api.toast(short_err(e))) });
     }
 
-    /// The same for what the user didn't ask for: failures are only logged.
+    /// Only logs errors, for things the user didn't ask for.
     fn spawn_quiet<Fut>(&self, ask: impl FnOnce(Api) -> Fut)
     where
         Fut: Future<Output = Result<()>> + Send + 'static,

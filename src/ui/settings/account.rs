@@ -1,13 +1,10 @@
-//! Settings, Account: signing out, and how Feather reaches Spotify.
-
 use super::parts::{section, setting_row};
 use crate::ui::{open::open_link, prelude::*};
 
-/// What connecting gives and what it means, for Home and Settings.
-pub const CONNECT_INFO: &str = "Connect Spotify's own home page to get its shelves and the playlists it makes \
-    for you, plus artist banners and Spotify's lyrics. This signs in the way Spotify's desktop app does, in your \
-    browser. Spotify doesn't support that for other apps: it can stop working, and Spotify could act against \
-    accounts that use it.";
+/// For Home and Settings
+pub const CONNECT_INFO: &str = "Adds Spotify's own home page with Daily Mix, Discover Weekly and so on, artist \
+    banners and Spotify's lyrics. It's a second sign-in, with the ID of Spotify's desktop app. Spotify doesn't \
+    support this. It can stop working at any time, and Spotify could act against your account.";
 
 impl App {
     pub(super) fn account_settings(&mut self, ui: &mut Ui) {
@@ -20,14 +17,14 @@ impl App {
                 }
             });
             let desc = match self.desktop {
-                DesktopState::On => "Connected: its shelves, playlists, banners and lyrics.",
-                DesktopState::Waiting => "Finish signing in in your browser.",
+                DesktopState::On => "Connected. You have Spotify's shelves, artist banners and lyrics.",
+                DesktopState::Waiting => "Waiting for your browser.",
                 DesktopState::Off => CONNECT_INFO,
             };
             setting_row(ui, "Spotify's home page", desc, |ui| self.connect_button(ui));
         });
         section(ui, "Your Spotify developer app", |ui| {
-            let desc = "Feather reaches Spotify through it. Changing it means signing in again.";
+            let desc = "If you change it, you have to sign in again.";
             setting_row(ui, "Client ID", desc, |ui| {
                 let id = self.settings_page.client_id.trim();
                 let ok = config::valid_client_id(id) && id != self.settings.client_id;
@@ -48,7 +45,7 @@ impl App {
         });
     }
 
-    /// Connect, cancel or disconnect the extra Spotify sign-in, whichever comes next.
+    /// Connect, cancel or disconnect
     pub fn connect_button(&mut self, ui: &mut Ui) {
         let (label, look, cmd) = match self.desktop {
             DesktopState::Off => ("Connect", Look::Main, Cmd::DesktopLogin),

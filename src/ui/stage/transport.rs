@@ -1,10 +1,7 @@
-//! The full-screen player's progress and transport.
-
 use crate::ui::{player::progress_line, prelude::*, surface::Backdrop};
 
 impl App {
-    /// Progress, `w` wide and centred on `at`, then the transport row with the volume button at its
-    /// end.
+    /// The progress bar, then the buttons with the volume at the end
     pub(super) fn stage_transport(&mut self, ui: &mut Ui, at: Pos2, w: f32, backdrop: Backdrop) {
         let (l, r) = (at.x - w / 2.0, at.x + w / 2.0);
         let dur = self.pb.track.as_ref().map_or(0, |t| t.duration_ms);
@@ -17,14 +14,14 @@ impl App {
         time(l, Align2::LEFT_TOP, now);
         let end = time(r, Align2::RIGHT_TOP, dur);
 
-        // The volume button sits under the song's length; the others close up if that's tight.
+        // the volume goes below the song's length, and the others move closer together if it's
+        // tight
         let (c, vx) = (pos2(at.x, at.y + 66.0), end.center().x);
         let step = ((vx - c.x - 46.0) / 130.0).clamp(0.6, 1.0);
         self.stage_controls(ui, c, step);
         self.stage_volume(ui, pos2(vx, c.y), backdrop);
     }
 
-    /// The song's progress, with a knob.
     fn stage_progress(&mut self, ui: &mut Ui, rect: Rect, dur: u64) {
         let shown = self.progress(dur);
         let resp = ui.interact(rect, Id::unique("fs-seek"), Sense::click_and_drag());
@@ -36,7 +33,7 @@ impl App {
         } else {
             None
         };
-        // (Where it's let go counts, not where it last was before that.)
+        // where it's let go counts, not the last position before that
         self.seek_drag = at.filter(|_| dur > 0).or(self.seek_drag);
         self.seek_with(&resp, at, dur);
 
@@ -50,7 +47,7 @@ impl App {
         p.circle_filled(knob, if hot { 3.0 } else { 2.5 }, INK);
     }
 
-    /// Shuffle, previous, play, next and repeat around `c`; `step` below 1 brings them closer.
+    /// `step` below 1 moves them closer together.
     fn stage_controls(&mut self, ui: &mut Ui, c: Pos2, step: f32) {
         let at = |dx: f32| c + vec2(dx * step, 0.0);
         let shuffle = self.pb.shuffle;
@@ -65,9 +62,9 @@ impl App {
         }
         let repeat = self.pb.repeat;
         let (glyph, tip) = match repeat {
-            Repeat::Off => (ic::REPEAT_ALL, "Enable repeat"),
-            Repeat::All => (ic::REPEAT_ALL, "Enable repeat one"),
-            Repeat::One => (ic::REPEAT_ONE, "Disable repeat"),
+            Repeat::Off => (ic::REPEAT_ALL, "Repeat all"),
+            Repeat::All => (ic::REPEAT_ALL, "Repeat this song"),
+            Repeat::One => (ic::REPEAT_ONE, "Turn repeat off"),
         };
         if self.stage_control(ui, at(130.0), glyph, Some(repeat != Repeat::Off), tip, "fs-repeat") {
             self.cmd(Cmd::Repeat(repeat.next()));
@@ -83,8 +80,8 @@ impl App {
         }
     }
 
-    /// A button of the transport. One that's switched on or off (`on`) is dim while it's off, and
-    /// has a dot under it while it's on. Returns whether it was clicked.
+    /// `on` is for shuffle and repeat. They're dim while off and have a dot while on. Returns
+    /// whether it was clicked.
     fn stage_control(&mut self, ui: &mut Ui, c: Pos2, glyph: &str, on: Option<bool>, tip: &str, id: &str) -> bool {
         let resp = ui
             .interact(Rect::from_center_size(c, vec2(40.0, 40.0)), Id::unique(id), Sense::click())

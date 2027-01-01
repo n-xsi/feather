@@ -1,5 +1,3 @@
-//! Settings, Customization: what the interface is made of, and its colours.
-
 use super::{
     SettingsTab,
     parts::{section, setting_row, toggle},
@@ -14,11 +12,11 @@ impl App {
     pub(super) fn customization(&mut self, ui: &mut Ui) {
         let before = self.look.clone();
         section(ui, "", |ui| self.style_settings(ui));
-        // The editor of a theme that was just made may be further down than the window shows.
+        // the new theme's editor may be below the window
         let made = std::mem::take(&mut self.settings_page.made_theme);
         let mut new = false;
         section(ui, "Themes", |ui| {
-            quiet(ui, "Pick one, or start your own from the colours you see now.");
+            quiet(ui, "Pick one or make your own. New ones start with the colours you have now.");
             ui.add_space(14.0);
             new = self.themes(ui);
         });
@@ -30,7 +28,7 @@ impl App {
                 }
             }
             section(ui, "", |ui| {
-                let desc = "The full-screen player takes its colours from the cover, not from the theme.";
+                let desc = "Full screen still takes its colours from the cover.";
                 setting_row(ui, "Covers in full screen", desc, |ui| {
                     toggle(ui, &mut self.look.stage_follows, "Covers in full screen");
                 });
@@ -39,7 +37,7 @@ impl App {
         if new {
             self.new_theme(ui.ctx());
         }
-        // Saved once the mouse lets go, not on every step of a slider.
+        // save when the mouse lets go, not on every step of a slider
         self.settings_page.unsaved |= self.look != before;
         if self.settings_page.unsaved && !ui.input(|i| i.pointer.any_down()) {
             self.settings_page.unsaved = false;
@@ -47,7 +45,7 @@ impl App {
         }
     }
 
-    /// Start a theme of the user's own from the colours on screen, and open its editor.
+    /// Starts with the colours on screen.
     pub fn new_theme(&mut self, ctx: &egui::Context) {
         self.look.add(Colors::of(self.tint.now(ctx)));
         self.settings_page.tab = SettingsTab::Customization;
@@ -57,26 +55,19 @@ impl App {
     }
 
     fn style_settings(&mut self, ui: &mut Ui) {
-        let desc = if self.look.glass {
-            "Frosted panels that let the colours behind them through."
-        } else {
-            "Plain panels on a dark window."
-        };
+        let desc =
+            if self.look.glass { "See-through panels that blur what's behind them." } else { "Plain dark panels." };
         setting_row(ui, "Style", desc, |ui| {
             segments(ui, &mut self.look.glass, &[(false, "Solid"), (true, "Frosted glass")], "style");
         });
-        let desc = if self.look.changing {
-            "They follow the cover of what's playing."
-        } else {
-            "They stay with the theme you pick below."
-        };
+        let desc =
+            if self.look.changing { "Follow the cover that's playing." } else { "Stay with the theme you pick below." };
         setting_row(ui, "Colours", desc, |ui| {
             segments(ui, &mut self.look.changing, &[(true, "Changing"), (false, "Static")], "colours");
         });
     }
 
-    /// Every theme as a small window in its colours, and a place for a new one. Returns whether that
-    /// was clicked.
+    /// Returns whether the card for a new one was clicked.
     fn themes(&mut self, ui: &mut Ui) -> bool {
         const GAP: f32 = 16.0;
         let presets = PRESETS.iter().map(|(name, c)| (Pick::Preset((*name).to_owned()), (*name).to_owned(), *c));

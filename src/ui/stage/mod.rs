@@ -1,6 +1,5 @@
-//! The full-screen player: the cover, the controls, and the lyrics or the queue, over a drifting
-//! gradient of the cover's colours. With the pointer at rest, or outside the window, the controls
-//! leave.
+//! The full-screen player: the cover and controls, and the lyrics or the queue next to them. The
+//! controls hide when the pointer rests or leaves the window.
 
 mod beside;
 mod corners;
@@ -16,7 +15,6 @@ use crate::ui::{prelude::*, surface::Backdrop, tint::Tint, window::drag_zone};
 use field::Wash;
 use rest::Rest;
 
-/// Round enough for the cover, and the volume's panel.
 const ROUND: u8 = 12;
 /// Narrower windows only have room for the cover.
 const ROOM: f32 = 600.0;
@@ -25,18 +23,18 @@ const ROOM: f32 = 600.0;
 pub struct Stage {
     pub open: bool,
     pub beside: Beside,
-    /// The window is in real full screen, which it only is with this player.
+    /// Real full screen, which always has this player
     pub fullscreen: bool,
-    /// A change of that to send to the window.
+    /// A change of that, to tell the window
     pending: Option<bool>,
     rest: Rest,
     wash: Wash,
-    /// Its own colours, while the rest of the window stays with a theme.
+    /// Its own colours, for when the rest of the window has a theme
     pub tint: Tint,
 }
 
 impl Stage {
-    /// Open the player, or leave it (and with it, real full screen).
+    /// Closing it also leaves real full screen.
     pub fn show(&mut self, on: bool) {
         self.open = on;
         if !on {
@@ -54,7 +52,6 @@ impl Stage {
         }
     }
 
-    /// Tell the window about a change to real full screen, or from it.
     pub fn send_fullscreen(&mut self, ctx: &egui::Context) {
         if let Some(on) = self.pending.take() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
@@ -68,7 +65,7 @@ impl App {
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
         self.stage.rest.update(&ctx, now, self.pb.volume);
-        // In a window, the top strip moves it (buttons drawn later take their clicks).
+        // the top moves the window, buttons are drawn later and get their own clicks
         if !self.stage.fullscreen {
             drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), 84.0)), "fs-drag");
         }
@@ -82,7 +79,7 @@ impl App {
         field.paint(ui.painter());
         let backdrop = Backdrop::Field(field);
 
-        // 0 with the controls up, 1 with them gone. Without them the cover grows into their place.
+        // 1 when the controls are hidden. The cover grows into their place
         let away = self.stage.rest.away.x;
         let beside = self.stage.beside != Beside::Nothing && track.is_some();
         let (left, right) = halves(full, self.fit == Fit::Slim, beside);
@@ -97,10 +94,10 @@ impl App {
             self.stage_beside(ui, r, full, backdrop, live);
         }
 
-        // Everything below fades and sinks away at rest.
+        // all of this fades out at rest
         if away < 0.99 {
             let sink = vec2(0.0, 24.0 * away);
-            // Wide enough for the buttons, however small the cover is.
+            // wide enough for the buttons, even with a small cover
             let w = cover.width().max(380.0).min(left.width() - 40.0);
             inside(ui, full, |ui| {
                 if !live {
@@ -114,8 +111,8 @@ impl App {
     }
 }
 
-/// Where the song goes, and what's beside it. The transport needs its room: narrow windows give it
-/// more of the width, and the narrowest all of it (the lyrics and the queue have pages too).
+/// The song's part, and the one next to it. Narrow windows give the song more of the width, very
+/// narrow ones all of it.
 fn halves(full: Rect, narrow: bool, beside: bool) -> (Rect, Option<Rect>) {
     if !beside || full.width() < ROOM {
         return (full, None);
@@ -127,7 +124,7 @@ fn halves(full: Rect, narrow: bool, beside: bool) -> (Rect, Option<Rect>) {
     (Rect::from_min_max(full.min, pos2(split, full.bottom())), Some(right))
 }
 
-/// The cover's place: centred in its half, with room for what goes below it.
+/// Centred, with room for what's below it
 fn cover_in(half: Rect, away: f32) -> Rect {
     let size = |share: f32, high: f32, most: f32| (half.width() * share).min(half.height() * high).min(most).max(160.0);
     let w = egui::lerp(size(0.62, 0.46, 520.0)..=size(0.70, 0.56, 560.0), away);
@@ -143,7 +140,7 @@ fn stage_cover(ui: &Ui, cover: Rect, track: Option<&Track>) {
     art_for(ui, cover, track.and_then(|t| t.image(px)).as_deref(), ROUND, ic::NOTE, 560.0);
 }
 
-/// The song and its artists, centred below `at`. Returns where the controls go.
+/// Returns where the controls go.
 fn song_names(ui: &Ui, at: Pos2, w: f32, track: Option<&Track>) -> f32 {
     let p = ui.painter();
     let Some(t) = track else {

@@ -1,5 +1,3 @@
-//! The home page's own shelves: what was played lately, tops and saved albums.
-
 use super::{Api, context_key};
 use crate::{
     clock, config,
@@ -10,13 +8,12 @@ use anyhow::Result;
 use serde_json::Value;
 use std::collections::HashSet;
 
-/// Tops and saved albums change slowly; they're fetched again at most this often.
+/// Tops and saved albums don't change much.
 const SLOW_SECS: u64 = 6 * 3600;
-/// Places to jump back into.
 const JUMP_MAX: usize = 8;
 
 impl Api {
-    /// The home page. What can't be loaded stays as it was the last time.
+    /// What can't be loaded stays as it was.
     pub async fn home(&self) -> Result<()> {
         let mut home: Home = config::load_json("home").unwrap_or_default();
         let old = clock::now_secs().saturating_sub(home.slow_at) > SLOW_SECS;
@@ -57,8 +54,7 @@ impl Api {
         }
     }
 
-    /// Distinct albums, playlists and artists from recently played. The ones in `known`, from the
-    /// last home load, aren't looked up again.
+    /// `known` ones are from last time and aren't looked up again.
     async fn jump_back_in(&self, recent: &Value, known: &[Shortcut]) -> Vec<Shortcut> {
         let mut out: Vec<Shortcut> = Vec::new();
         for played in recent["items"].as_array().into_iter().flatten() {
@@ -79,19 +75,18 @@ impl Api {
         out
     }
 
-    /// The place this song was played from. Artists get their names from `name_artists`.
+    /// Artists have no name yet, see `name_artists`.
     async fn shortcut(&self, key: &str, played: &Value) -> Option<Shortcut> {
         let (kind, id) = key.split_once(':').unwrap_or((key, ""));
         let (title, subtitle, images) = match kind {
             "liked" => ("Liked Songs".into(), "Your library".into(), Vec::new()),
             "album" => {
-                // It comes with the song.
                 let al: Album = serde_json::from_value::<Track>(played["track"].clone()).ok()?.album?;
                 let by = model::names(&al.artists);
                 (al.name, by, al.images)
             }
             "playlist" => {
-                // Spotify's own editorial playlists can't be read by personal apps: those are skipped.
+                // fails for Spotify's own playlists, so those are skipped
                 let url = format!("/playlists/{id}?fields=name,images,owner(display_name)");
                 let pl: Playlist = serde_json::from_value(self.get(&url).await.ok()?).unwrap_or_default();
                 (pl.name, format!("Playlist by {}", pl.owner.display_name), pl.images)
@@ -102,7 +97,6 @@ impl Api {
         Some(Shortcut { key: key.to_owned(), title, subtitle, image: model::pick_image(&images, 120) })
     }
 
-    /// Look up the artists that have no name yet, all at once.
     async fn name_artists(&self, places: &mut [Shortcut]) {
         let nameless = places.iter().filter(|s| s.title.is_empty());
         let ids: Vec<&str> = nameless.filter_map(|s| s.key.strip_prefix("artist:")).collect();

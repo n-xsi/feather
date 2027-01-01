@@ -1,7 +1,5 @@
-//! Spotify Soloist, the official headless Spotify Connect player, run as a hidden child process.
-//! Feather downloads it from Spotify's CDN into its own folder (Spotify asks third parties not to
-//! redistribute the binary), keeps it updated (builds expire after 90 days), and talks to it over
-//! its local WebSocket API.
+//! Spotify's headless Connect player. They don't want it redistributed, so it's downloaded from
+//! their CDN. Builds stop working after 90 days. Controlled over a local WebSocket.
 
 mod commands;
 mod engine;
@@ -16,7 +14,7 @@ pub use setup::{pair, save_key};
 use crate::config;
 use std::path::PathBuf;
 
-/// What Spotify's apps show in their list of devices.
+/// The name in Spotify's list of devices
 pub const DEVICE_NAME: &str = "Feather";
 
 const EXE_NAME: &str = if cfg!(windows) { "soloist.exe" } else { "soloist" };

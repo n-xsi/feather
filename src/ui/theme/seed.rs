@@ -1,8 +1,7 @@
-//! The interface's colours, worked out from a few numbers: those of a cover, or of a theme.
+//! All colours come from a few numbers, of a cover or a theme.
 //!
-//! Only hue and strength are free, and how light the surfaces are within limits. What's left is fixed
-//! for each surface and text, so everything stays as readable over a yellow cover as over a black
-//! one. The maths is done in OKLab, where equal steps look equal whatever the hue.
+//! Only hue and strength are free, and the lightness of the surfaces within limits. The rest is
+//! fixed, so text is as readable with a yellow cover as with a black one.
 
 use super::Tones;
 use crate::ui::{
@@ -11,37 +10,35 @@ use crate::ui::{
 };
 use eframe::egui::{self, Color32};
 
-/// Where the colours start from. Hues are directions in OKLab (its a and b), as long as they're
-/// strong: 1 for a colourful cover, 0 for grey.
+/// Hues are directions in OKLab (a, b) and their length is the strength: 1 for a colourful cover, 0
+/// for grey.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Seed {
-    /// The surfaces, and the window's far corner.
+    /// Surfaces, and the window's far corner
     pub main: [f32; 2],
     pub other: [f32; 2],
-    /// What's playing.
+    /// What's playing
     pub live: [f32; 2],
-    /// How much lighter the surfaces are than usual.
+    /// Added to the lightness of the surfaces
     pub level: f32,
 }
 
 impl Seed {
-    /// As light as surfaces may get while hints on them stay readable.
+    /// Hints aren't readable on anything lighter.
     pub const BRIGHTEST: f32 = 0.035;
 
-    /// The colours of a cover.
     pub fn of(pal: &Palette) -> Self {
         let hue = |c: [f32; 3]| {
             let [_, a, b] = oklab(c);
             let len = a.hypot(b);
-            // Grey covers leave the window grey, but it doesn't take much.
+            // grey covers leave the window grey, but a little colour is enough
             let k = ((len - 0.006) / 0.04).clamp(0.0, 1.0) / len.max(1e-6);
             [a * k, b * k]
         };
         Seed { main: hue(pal[0]), other: hue(pal[1]), live: hue(pal[0]), level: 0.0 }
     }
 
-    /// Part of the way to another one. Opposite hues meet in grey rather than passing through
-    /// every hue between them.
+    /// Opposite hues go through grey, not through all the hues in between.
     pub fn mix(self, to: Seed, t: f32) -> Seed {
         let one = |a: f32, b: f32| egui::lerp(a..=b, t);
         let two = |a: [f32; 2], b: [f32; 2]| [one(a[0], b[0]), one(a[1], b[1])];
@@ -53,7 +50,7 @@ impl Seed {
         }
     }
 
-    /// Four colours as a cover would give them, for the full-screen player.
+    /// For full screen, like from a cover
     pub fn palette(self) -> Palette {
         let strength = |hue: [f32; 2]| hue[0].hypot(hue[1]).min(1.3);
         [(0.50, self.main, 0.110), (0.34, self.other, 0.070), (0.46, self.live, 0.090), (0.24, self.main, 0.045)].map(
@@ -67,7 +64,7 @@ impl Seed {
     pub fn tones(self) -> Tones {
         let strength = |hue: [f32; 2]| hue[0].hypot(hue[1]);
         let on = |l: f32, chroma: f32| paint((l + self.level).max(0.0), self.main, chroma * strength(self.main));
-        // Text is as light as ever on dark surfaces, and lighter on light ones.
+        // lighter text on lighter surfaces
         let text = |l: f32| paint(l + self.level.max(0.0), self.main, 0.018 * strength(self.main).min(1.0));
         let k = strength(self.live);
         let far = paint((0.172 + self.level).max(0.0), self.other, 0.026 * strength(self.other));
@@ -89,8 +86,7 @@ impl Seed {
         }
     }
 
-    /// The same on glass. What lies on a panel lets it through, and text is lighter: so are the
-    /// lightest places it lies on.
+    /// Surfaces are see-through on glass. Text is lighter, because glass can be lighter too.
     pub fn on_glass(self) -> Tones {
         let t = self.tones();
         let white = Color32::from_white_alpha;
@@ -129,7 +125,7 @@ pub mod tests {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
-    /// Every hue, from grey to stronger than any cover, on the darkest surfaces to the lightest.
+    /// Every hue, grey to very strong, dark to light
     pub fn seeds() -> impl Iterator<Item = Seed> {
         (0..72).flat_map(|h| {
             let hue = move |by: f32, k: f32| {
@@ -148,7 +144,7 @@ pub mod tests {
     }
 
     #[test]
-    fn text_is_readable_in_every_colour() {
+    fn text_contrast() {
         for s in seeds() {
             let t = s.tones();
             for (what, ink, on, least) in [
@@ -171,7 +167,7 @@ pub mod tests {
     }
 
     #[test]
-    fn surfaces_step_up_from_the_frame() {
+    fn surface_order() {
         for s in seeds() {
             let t = s.tones();
             let steps = [t.frame[1], t.frame[0], t.page, t.hover, t.raised, t.lifted].map(luminance);
@@ -180,7 +176,7 @@ pub mod tests {
     }
 
     #[test]
-    fn grey_covers_leave_the_window_grey() {
+    fn grey_cover() {
         let t = Seed::of(&[[0.4; 3], [0.2; 3], [0.6; 3], [0.1; 3]]).tones();
         for c in [t.page, t.raised, t.dim, t.live, t.frame[0]] {
             let (hi, lo) = (c.r().max(c.g()).max(c.b()), c.r().min(c.g()).min(c.b()));

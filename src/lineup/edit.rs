@@ -1,5 +1,3 @@
-//! Changing the queue, and what's left of the list.
-
 use super::Lineup;
 use crate::model::Track;
 
@@ -18,7 +16,6 @@ impl Lineup {
         }
     }
 
-    /// Remove the `j`-th track of `rest()` from this run of the list.
     pub fn remove_rest(&mut self, j: usize) {
         let k = self.pos + 1 + j;
         if k < self.seq.len() {
@@ -26,7 +23,7 @@ impl Lineup {
         }
     }
 
-    /// Move queue item `from` so it ends up at position `to` (both of the queue as it is now).
+    /// Both are positions in the queue as it is now.
     pub fn move_to(&mut self, from: usize, to: usize) {
         if from < self.queue.len() && from != to {
             let t = self.queue.remove(from);
@@ -34,7 +31,6 @@ impl Lineup {
         }
     }
 
-    /// Move the `j`-th track of `rest()` into the queue, to play next.
     pub fn rest_to_queue(&mut self, j: usize) {
         let k = self.pos + 1 + j;
         if k < self.seq.len() {

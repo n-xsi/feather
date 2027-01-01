@@ -1,9 +1,6 @@
-//! The menu of a playlist, album or artist, wherever it's shown.
-
 use crate::ui::prelude::*;
 
 impl App {
-    /// What can be done with a place (by key).
     pub fn place_menu(&mut self, ui: &mut Ui, key: &str) {
         if menu_pick(ui, ic::PLAY, "Play") {
             self.acts.push(Act::PlayKey(key.to_owned()));
@@ -19,7 +16,7 @@ impl App {
         }
     }
 
-    /// Pin a place of the library to the sidebar, or unpin it. (Liked Songs is always there.)
+    /// Not for Liked Songs, that's always there.
     fn pin_item(&mut self, ui: &mut Ui, key: &str) {
         let pinned = self.side.pins.iter().any(|k| k == key);
         if key == "liked" || !(pinned || self.lib_items(64).iter().any(|it| it.key == key)) {

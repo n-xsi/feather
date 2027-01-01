@@ -1,5 +1,3 @@
-//! The pages, one module each.
-
 mod artist;
 mod collection;
 mod history;

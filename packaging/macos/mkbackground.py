@@ -1,6 +1,5 @@
-"""Draws what's behind the icons in the disk image's window: an arrow from the app to the folder it
-goes in. The folder is drawn too, because macOS 26 shows none for a link to /Applications; where
-macOS does, its own covers this one. Needs Pillow.
+"""Background of the disk image: an arrow and a folder. The folder is there because macOS 26 doesn't
+show one for the link to /Applications. Older versions draw theirs over it. Needs Pillow.
 
     python packaging/macos/mkbackground.py
 
@@ -13,11 +12,11 @@ from PIL import Image, ImageDraw
 OUT = Path(__file__).parents[2] / "assets" / "macos"
 SIZE = (560, 360)
 SUPERSAMPLE = 8
-# Finder writes the names in black over a picture, so it's a light one.
+# light, Finder's text is black
 BACK = (236, 236, 239)
 ARROW = (150, 150, 158)
 FOLDER, FRONT, SIGN = (92, 165, 214), (122, 192, 236), (70, 140, 190)
-# The middles of the icons, as in dmg.py.
+# icon positions, same as in dmg.py
 APP, APPS = (150, 160), (410, 160)
 
 
@@ -42,7 +41,7 @@ def draw() -> Image.Image:
     box(x - 48, y - 40, x - 4, y, 7, FOLDER)
     box(x - 48, y - 31, x + 48, y + 38, 7, FOLDER)
     box(x - 48, y - 20, x + 48, y + 39, 7, FRONT)
-    # An A of three strokes, as on the system's.
+    # the A
     line([(x - 13, y + 24), (x + 1, y - 5)], 4, SIGN)
     line([(x - 1, y - 5), (x + 13, y + 24)], 4, SIGN)
     line([(x - 17, y + 15), (x + 17, y + 15)], 4, SIGN)

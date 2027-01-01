@@ -1,5 +1,3 @@
-//! Giving Soloist its key, and pairing it with the user's account.
-
 use super::{
     DEVICE_NAME, data_dir, exe,
     process::{hidden, spawn},
@@ -8,7 +6,7 @@ use anyhow::{Result, anyhow};
 use std::{process::Stdio, time::Duration};
 use tokio::{fs, io::AsyncWriteExt as _, process::Command};
 
-/// Store the API key in Soloist's data dir (Soloist reads it from stdin and saves it itself).
+/// Soloist reads it from stdin and stores it.
 pub async fn save_key(key: &str) -> Result<()> {
     fs::create_dir_all(data_dir()).await?;
     let mut child = hidden(
@@ -34,8 +32,7 @@ pub async fn save_key(key: &str) -> Result<()> {
     }
 }
 
-/// Run Soloist's pairing mode: it replaces the stored Connect session once the user picks
-/// "Feather" in a Spotify app, then exits. The daemon must not be running.
+/// Waits until someone picks "Feather" in a Spotify app. The player can't run at the same time.
 pub async fn pair() -> Result<()> {
     let mut child = spawn(
         Command::new(exe())

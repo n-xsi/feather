@@ -1,5 +1,3 @@
-//! What the pages show, as the backend sends it and keeps it on disk.
-
 use super::ArtistExtra;
 use crate::model::{Album, Artist, ArtistRef, Playlist, Track};
 use serde::{Deserialize, Serialize};
@@ -37,15 +35,13 @@ pub struct Home {
     pub top_tracks: Vec<Track>,
     pub top_artists: Vec<Artist>,
     pub albums: Vec<Album>,
-    /// Top tracks over all time.
     pub all_time: Vec<Track>,
-    /// Albums, playlists and artists played lately, newest first.
+    /// Recently played albums, playlists and artists
     pub jump: Vec<Shortcut>,
-    /// Unix seconds when the slow-changing parts (tops, albums) were fetched.
+    /// When the tops and albums were fetched, in Unix seconds
     pub slow_at: u64,
 }
 
-/// The rest of the library beside playlists.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LibraryMore {
@@ -53,7 +49,7 @@ pub struct LibraryMore {
     pub artists: Vec<Artist>,
 }
 
-/// A place to jump back into: "album:ID", "playlist:ID", "artist:ID" or "liked".
+/// "album:ID", "playlist:ID", "artist:ID" or "liked"
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Shortcut {
@@ -69,12 +65,12 @@ pub struct ArtistPage {
     pub artist: Artist,
     pub top: Vec<Track>,
     pub albums: Vec<Album>,
-    /// Only with the extra Spotify sign-in.
+    /// Only with the second sign-in
     pub extra: ArtistExtra,
 }
 
 impl ArtistPage {
-    /// Their own releases, without those they only appear on.
+    /// Without the ones they only appear on
     pub fn own_releases(&self) -> impl Iterator<Item = &Album> {
         self.albums.iter().filter(|al| al.album_group != "appears_on")
     }
@@ -90,7 +86,6 @@ pub struct SearchResults {
 }
 
 impl SearchResults {
-    /// Nothing was found.
     pub fn is_empty(&self) -> bool {
         self.tracks.is_empty() && self.artists.is_empty() && self.albums.is_empty() && self.playlists.is_empty()
     }
@@ -110,7 +105,7 @@ pub enum EngineState {
     NeedKey,
     Downloading,
     Starting,
-    /// Running, waiting for the user to pick "Feather" in a Spotify app.
+    /// Waiting for someone to pick "Feather" in a Spotify app
     Unpaired,
     Ready,
     Failed(String),

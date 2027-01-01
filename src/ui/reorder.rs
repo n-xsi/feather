@@ -1,10 +1,7 @@
-//! Dragging rows to another place.
-
 use crate::ui::prelude::*;
 
-/// Dragging for a list of rows laid out top to bottom. `started` is the row whose drag began this
-/// frame. While dragging, a line shows where the row will land; when it's dropped, returns where it
-/// was and where it goes.
+/// For rows from top to bottom. `started` is the one whose drag began this frame. Returns (from,
+/// to) when it's dropped.
 pub fn reorder(ui: &mut Ui, rows: &[Rect], started: Option<usize>, salt: &str) -> Option<(usize, usize)> {
     let key = Id::unique(("reorder", salt));
     if let Some(i) = started {
@@ -19,7 +16,7 @@ pub fn reorder(ui: &mut Ui, rows: &[Rect], started: Option<usize>, salt: &str) -
     if gone {
         return None;
     }
-    // Where it would go: before the first row whose middle is below the pointer.
+    // before the first row whose middle is below the pointer
     let slot = pointer.map_or(from, |p| rows.iter().take_while(|r| r.center().y < p.y).count());
     let to = if slot > from { slot - 1 } else { slot };
     if !down {
@@ -40,7 +37,6 @@ pub fn reorder(ui: &mut Ui, rows: &[Rect], started: Option<usize>, salt: &str) -
     None
 }
 
-/// Scroll while something is dragged near the top or bottom edge.
 fn scroll_near_edge(ui: &Ui, y: f32) {
     const EDGE: f32 = 48.0;
     let clip = ui.clip_rect();

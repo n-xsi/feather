@@ -1,5 +1,3 @@
-//! The user's choices for the sidebar.
-
 use crate::config;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -32,7 +30,7 @@ pub enum LibKind {
     Artist,
 }
 
-/// What the sidebar lists under its navigation, besides what's pinned.
+/// What the sidebar lists, besides pins
 #[derive(Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum LibShow {
     #[default]
@@ -54,7 +52,7 @@ impl LibShow {
         }
     }
 
-    /// The one kind it is, if it isn't everything.
+    /// None for everything
     pub fn kind(self) -> Option<LibKind> {
         match self {
             LibShow::Playlists => Some(LibKind::Playlist),
@@ -65,7 +63,6 @@ impl LibShow {
     }
 }
 
-/// Sidebar choices, kept between runs in the data folder.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SidePrefs {
@@ -73,11 +70,11 @@ pub struct SidePrefs {
     pub compact: bool,
     pub sort: LibSort,
     pub show: LibShow,
-    /// Keys pinned to the top of the library.
+    /// Keys
     pub pins: Vec<String>,
-    /// Keys of what was played, newest first (for "Last played").
+    /// Keys, newest first. For "Last played".
     pub recent: Vec<String>,
-    /// Folders searched for local music; none set means the Music folder.
+    /// None is the Music folder
     pub local_dirs: Option<Vec<String>>,
 }
 
@@ -91,7 +88,6 @@ impl SidePrefs {
     }
 
     pub fn save(&self) {
-        // Previews use sample data; never write it over the real choices.
         if config::is_preview() {
             return;
         }
@@ -105,9 +101,9 @@ impl SidePrefs {
 mod tests {
     use super::*;
 
-    /// Version 0.5.6 and older also kept which part of the library was shown, as `kind`.
+    /// 0.5.6 and older also saved `kind`.
     #[test]
-    fn choices_saved_by_older_versions_still_load() {
+    fn loads_old_prefs() {
         let old = r#"{"collapsed": true, "compact": true, "sort": "Creator", "kind": "Album",
             "pins": ["playlist:a"], "recent": ["album:b", "liked"], "local_dirs": ["D:\\Music"]}"#;
         let p: SidePrefs = serde_json::from_str(old).unwrap();

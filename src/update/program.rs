@@ -1,17 +1,15 @@
-//! The program's own file: where it is, whether an update may replace it, and starting it again.
-
 use crate::config;
 use anyhow::Result;
 use std::{io, path::PathBuf, process::Command, sync::OnceLock};
 
-/// Command-line flag a restarted Feather gets: wait for this process id to exit first.
+/// Followed by the process id to wait for
 const WAIT_FLAG: &str = "--wait-for";
 
-/// Where this program was started from. Asking again after an update gives the wrong answer on
-/// Linux: it follows the running file, by then renamed to `feather-player.old`.
+/// Remembered, because after an update Linux gives the running file's new name,
+/// `feather-player.old`.
 static EXE: OnceLock<PathBuf> = OnceLock::new();
 
-/// Called first thing in `main`, before anything can be renamed.
+/// First thing in `main`, before anything is renamed.
 pub fn remember_exe() {
     let _ = exe();
 }
@@ -24,7 +22,7 @@ pub(super) fn exe() -> io::Result<PathBuf> {
     Ok(EXE.get_or_init(|| p).clone())
 }
 
-/// The app this program is in (`Feather.app/Contents/MacOS/Feather`), which an update replaces whole.
+/// `Feather.app`, if we're in one
 #[cfg(target_os = "macos")]
 pub(super) fn bundle() -> Option<PathBuf> {
     let app = exe().ok()?.ancestors().nth(3)?.to_owned();
@@ -36,11 +34,10 @@ pub fn in_app_bundle() -> bool {
     bundle().is_some()
 }
 
-/// Start the (new) program and let this one close. The new process waits for this one to exit,
-/// so the two never run Spotify's player at the same time.
+/// The new process waits until this one is gone, so two never run Spotify's player at once.
 pub fn restart() -> Result<()> {
     let mut start = Command::new(exe()?);
-    // macOS starts apps itself, so that they're not part of whatever started them.
+    // let macOS start it, or it belongs to this process
     #[cfg(target_os = "macos")]
     if let Some(app) = bundle() {
         start = Command::new("open");
@@ -50,8 +47,7 @@ pub fn restart() -> Result<()> {
     Ok(())
 }
 
-/// Called at startup with the command-line arguments: after a restart, wait (up to 15 s) for
-/// the previous process to exit.
+/// After a restart, waits up to 15 s for the old process.
 pub fn wait_for_previous(args: &[String]) {
     let after_flag = args.iter().skip_while(|a| *a != WAIT_FLAG).nth(1);
     if let Some(pid) = after_flag.and_then(|a| a.parse().ok()) {
@@ -65,7 +61,7 @@ fn wait_for_exit(pid: u32) {
         Foundation::CloseHandle,
         System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
     };
-    // Safety: the handle is checked, and closed after its only use.
+    // SAFETY: the handle is checked, and closed after its only use
     unsafe {
         let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
         if !h.is_null() {
@@ -78,7 +74,7 @@ fn wait_for_exit(pid: u32) {
 #[cfg(not(windows))]
 fn wait_for_exit(pid: u32) {
     use std::time::{Duration, Instant};
-    // Safety: signal 0 only asks whether the process is there.
+    // SAFETY: signal 0 only asks whether the process is there
     #[cfg(target_os = "macos")]
     let running = || unsafe { libc::kill(pid as i32, 0) == 0 };
     #[cfg(not(target_os = "macos"))]
@@ -89,7 +85,7 @@ fn wait_for_exit(pid: u32) {
     }
 }
 
-/// Why this copy can't update itself, if it can't.
+/// The reason, if it can't
 pub(super) fn cannot_update() -> Option<&'static str> {
     if config::is_preview() {
         return Some("Updates are off in preview mode.");
@@ -98,23 +94,23 @@ pub(super) fn cannot_update() -> Option<&'static str> {
         return Some("Updates are off in debug builds.");
     }
     let exe = exe().ok()?;
-    // Built from a source checkout: updating would overwrite the developer's own build.
+    // a build from a checkout, don't overwrite it
     if exe.ancestors().skip(1).any(|d| d.join("Cargo.toml").is_file()) {
-        return Some("This copy was built from source; update it with git.");
+        return Some("This copy was built from source. Update it with git.");
     }
     #[cfg(target_os = "macos")]
     {
         if bundle().is_none() {
             return Some("Only Feather.app can update itself.");
         }
-        // macOS runs a downloaded app from a read-only copy until it has been moved.
+        // macOS runs a downloaded app from a read-only copy until it's moved
         if exe.components().any(|c| c.as_os_str() == "AppTranslocation") {
             return Some("Move Feather to your Applications folder to get updates.");
         }
     }
-    // Installed by a package manager (the AUR package, say), which then does the updating.
+    // installed by a package manager, which does the updates
     if cfg!(not(windows)) && (exe.starts_with("/usr") || exe.starts_with("/opt")) {
-        return Some("Feather was installed by your package manager; it updates Feather too.");
+        return Some("Your package manager installed Feather and updates it too.");
     }
     None
 }

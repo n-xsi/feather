@@ -1,41 +1,33 @@
-//! Other devices: noticing that a phone or speaker is the one playing, and bringing playback back
-//! here when asked.
-
 use super::{Backend, News};
 use crate::spotify::{Device, EngineState};
 use anyhow::Result;
 use std::time::{Duration, Instant};
 
-/// Another device playing this long has taken over (see `Backend::note_elsewhere`).
+/// Spotify passes playback around for a moment while starting it, so it has to last this long.
 const TAKEN_OVER: Duration = Duration::from_secs(3);
-/// While another device plays, Spotify is asked which one it is this often, or this often after
-/// it refused.
+/// How often to ask which device it is
 const ASK_EVERY: Duration = Duration::from_secs(15);
 const ASK_AFTER_REFUSAL: Duration = Duration::from_secs(300);
 
-/// What's known about another device being the one that plays.
 #[derive(Default)]
 pub(super) struct Away {
-    /// Since when it has been, until that counts as a move.
+    /// Cleared after `TAKEN_OVER`
     pub since: Option<Instant>,
-    /// When Spotify was last asked which device it is, whether it's still answering, and
-    /// whether it refused the last time.
     asked_at: Option<Instant>,
     asking: bool,
     refused: bool,
 }
 
 impl Backend {
-    /// Whether Soloist is the device playing. While another device (a phone, say) is, Feather
-    /// starts nothing by itself: what plays is shown, and only played here when asked.
+    /// While a phone or something else plays, we don't start anything. That would stop the music
+    /// there.
     pub(super) fn set_active(&mut self, active: bool) {
         if self.pb.elsewhere != active {
             return;
         }
         self.pb.elsewhere = !active;
         if active {
-            // Back before it counted as a move: Spotify can pass playback around for a moment
-            // while starting it, and the lineup carries on.
+            // too short, Spotify does this while starting playback
             self.away.since = None;
             self.pb.remote = None;
             return;
@@ -47,8 +39,7 @@ impl Backend {
         self.check_device(true);
     }
 
-    /// Ask Spotify which device is playing, while it isn't this PC: right away when `now` (unless
-    /// it refused not long ago), else every `ASK_EVERY`.
+    /// `now` doesn't wait for `ASK_EVERY`, unless Spotify just refused.
     pub(super) fn check_device(&mut self, now: bool) {
         if !self.pb.elsewhere || self.away.asking || self.info.state != EngineState::Ready {
             return;
@@ -65,7 +56,7 @@ impl Backend {
         self.away.asked_at = Some(Instant::now());
         let (api, tell) = (self.api.clone(), self.tell.clone());
         tokio::spawn(async move {
-            // A moment for Spotify to catch up with the switch.
+            // Spotify needs a moment after a switch
             if now {
                 tokio::time::sleep(Duration::from_millis(800)).await;
             }
@@ -86,8 +77,8 @@ impl Backend {
         }
     }
 
-    /// Called every few seconds: once another device has been playing for a while, what plays
-    /// next is up to it, and Feather follows along.
+    /// Called every few seconds. After a while the other device decides what plays, and we only
+    /// show it.
     pub(super) fn note_elsewhere(&mut self) {
         if self.away.since.is_none_or(|t| t.elapsed() < TAKEN_OVER) {
             return;
@@ -102,8 +93,7 @@ impl Backend {
         }
     }
 
-    /// Becoming the active device takes over what the other one was playing, where it was; if it
-    /// was playing, it plays on here.
+    /// Becoming the active device also takes over the song and position.
     pub(super) fn play_here(&mut self) {
         if self.files.on || !self.ready() {
             return;

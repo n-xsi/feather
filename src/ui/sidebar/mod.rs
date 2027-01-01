@@ -1,5 +1,4 @@
-//! The left sidebar: places to go, the library, what the player needs from the user, and the rail it
-//! folds to.
+//! The sidebar. Folded, it's a rail with just icons and covers.
 
 mod items;
 mod list;
@@ -13,23 +12,21 @@ pub use prefs::{LibKind, LibShow, LibSort, SidePrefs};
 use crate::ui::{keybinds::Action, prelude::*};
 use egui::scroll_area::ScrollBarVisibility;
 
-/// What the user has saved on Spotify, and the state of the fields that filter it.
 #[derive(Default)]
 pub struct Library {
     pub playlists: Vec<Playlist>,
-    /// Saved albums and followed artists.
+    /// Saved albums and followed artists
     pub more: LibraryMore,
     pub loaded: bool,
     pub filter: String,
-    /// The sidebar's filter field is open, and wants focus.
+    /// The filter field in the sidebar: it's open, and wants focus
     pub filtering: bool,
     pub focus: bool,
-    /// The library page's filter.
     pub page_filter: String,
 }
 
 impl App {
-    /// Whether the sidebar is its rail: the user folded it, or the window is too narrow for it.
+    /// By the user, or because the window is too narrow
     pub fn folded(&self) -> bool {
         self.side.collapsed || self.fit != Fit::Full
     }
@@ -51,7 +48,7 @@ impl App {
         ui.scope_builder(egui::UiBuilder::new().max_rect(inner).id_salt("sidebar"), |ui| {
             ui.set_clip_rect(inner.intersect(ui.clip_rect()));
             ui.spacing_mut().item_spacing.y = 0.0;
-            // The list scrolls on its own, or with everything else if that leaves it hardly any room.
+            // scroll everything if there's hardly any room for the list
             let apart = inner.height() - places::height(folded) >= 150.0;
             if apart {
                 self.side_places(ui, folded);
@@ -73,7 +70,6 @@ impl App {
         });
     }
 
-    /// The logo, and a button that folds all this to the rail.
     fn side_head(&mut self, ui: &mut Ui, rect: Rect, folded: bool) {
         let cy = rect.top() + TOP_LINE;
         if folded {
@@ -87,7 +83,7 @@ impl App {
         }
     }
 
-    /// Remember what was played lately, for the "Last played" order.
+    /// For "Last played"
     fn remember_context(&mut self) {
         let Some(key) = self.pb.context.clone() else { return };
         if self.side.recent.first() != Some(&key) {

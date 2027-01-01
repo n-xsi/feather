@@ -1,24 +1,22 @@
-//! Text drawn out of focus.
-
 use super::blur::gaussian;
 use eframe::egui::{
     self, Color32, ColorImage, Galley, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2, pos2, vec2,
 };
 
-/// A line at a few strengths of blur, to fade between.
+/// A line at a few strengths of blur, to fade between
 pub struct SoftText {
     levels: Vec<TextureHandle>,
-    /// Where the textures go relative to the galley's origin, in points.
+    /// Relative to the galley's origin, in points
     rect: Rect,
 }
 
 impl SoftText {
-    /// Blur strengths, as fractions of the text size.
+    /// As fractions of the text size
     const SIGMA: [f32; 3] = [0.04, 0.08, 0.125];
     pub const LEVELS: f32 = Self::SIGMA.len() as f32;
 
-    /// `atlas` is the font atlas's image, taken after `g` was laid out. `g` can be laid out larger
-    /// than it's shown: `shrink` pixels of it become one.
+    /// `atlas` has to be taken after `g` was laid out. `g` can be larger than it's shown: `shrink`
+    /// pixels become one.
     pub fn new(ctx: &egui::Context, g: &Galley, size: f32, shrink: usize, atlas: &ColorImage) -> Option<Self> {
         let ppp = g.pixels_per_point;
         let b = g.mesh_bounds;
@@ -38,7 +36,7 @@ impl SoftText {
         let mut small = shrunk(&full, n, w, h);
         let mut done = 0.0f32;
         let levels = Self::SIGMA.map(|s| {
-            // Blurring what's already blurred adds up: only the difference is needed.
+            // it's already blurred, so only the difference
             let s = s * size * ppp / n as f32;
             gaussian(&mut small, w, h, 1, (s * s - done * done).max(0.0).sqrt());
             done = s;
@@ -49,8 +47,7 @@ impl SoftText {
         Some(SoftText { levels: levels.into(), rect: Rect::from_min_size(origin / ppp, shown) })
     }
 
-    /// Paint at `origin`, scaled by `scale` about it, `level` blurred (from 0, where the caller's
-    /// sharp text takes over, to `LEVELS`).
+    /// `level` is the blur, from 0 (use the sharp text then) to `LEVELS`.
     pub fn paint(&self, p: &Painter, origin: Pos2, scale: f32, level: f32, alpha: f32) {
         let r = Rect::from_min_size(origin + self.rect.min.to_vec2() * scale, self.rect.size() * scale);
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
@@ -65,8 +62,7 @@ impl SoftText {
     }
 }
 
-/// How much of each pixel the letters cover, copied out of the atlas at full resolution. `origin`
-/// is the top left pixel.
+/// Copies the letters out of the atlas. `origin` is the top left pixel.
 fn glyphs(g: &Galley, atlas: &ColorImage, origin: Vec2, w: usize, h: usize) -> Vec<u8> {
     let mut out = vec![0u8; w * h];
     for row in &g.rows {
@@ -81,7 +77,7 @@ fn glyphs(g: &Galley, atlas: &ColorImage, origin: Vec2, w: usize, h: usize) -> V
                         continue;
                     }
                     let a = atlas.pixels()[y as usize * atlas.width() + x as usize].a();
-                    // Where letters overlap (joined scripts) they don't add up.
+                    // joined letters overlap, don't add them up
                     let to = &mut out[dy as usize * w + dx as usize];
                     *to = (*to).max(a);
                 }
@@ -91,7 +87,7 @@ fn glyphs(g: &Galley, atlas: &ColorImage, origin: Vec2, w: usize, h: usize) -> V
     out
 }
 
-/// `px` made `n` times smaller, to `w` by `h`, by averaging.
+/// `n` times smaller, by averaging
 fn shrunk(px: &[u8], n: usize, w: usize, h: usize) -> Vec<f32> {
     let mut out = vec![0.0f32; w * h];
     for (y, row) in px.chunks_exact(w * n).enumerate() {

@@ -1,30 +1,28 @@
-//! What a window needs without a system frame: something to drag it by, its buttons and its edges.
+//! Replaces the system's window frame: dragging, buttons, resizing.
 
 use crate::ui::prelude::*;
 use egui::ViewportCommand;
 
-/// On macOS the window keeps the system's frame, which looks after its edges.
+/// macOS keeps its frame, which does the resizing.
 const SYSTEM_FRAME: bool = cfg!(target_os = "macos");
 
-/// The room the window's three buttons take.
+/// All three
 pub const BUTTONS_W: f32 = 3.0 * 42.0;
 
-/// The frame's colour at `p`: from one corner of the window to the other.
+/// It's a gradient from corner to corner.
 pub fn frame_at(full: Rect, p: Pos2) -> Color32 {
     let t = (p.x - full.left()) / full.width().max(1.0) + (p.y - full.top()) / full.height().max(1.0);
     frame_between(tone().frame, t / 2.0)
 }
 
-/// Part of the way (`t`, 0..1) from the frame's first colour to its second.
 pub fn frame_between(frame: [Color32; 2], t: f32) -> Color32 {
     lerp_color(frame[0], frame[1], t.clamp(0.0, 1.0))
 }
 
-/// What can be clicked and dragged without being a stop for the keyboard.
+/// Clicks and drags, but no stop for the Tab key
 pub const POINTER_ONLY: Sense = Sense::CLICK.union(Sense::DRAG);
 
-/// Moves the window when dragged, and maximizes it when double-clicked. Whatever is drawn after
-/// it takes its own clicks.
+/// Draw this first, or it takes the clicks of what's on it.
 pub fn drag_zone(ui: &mut Ui, r: Rect, id: &str) {
     let ctx = ui.ctx().clone();
     let drag = ui.interact(r, Id::unique(id), POINTER_ONLY);
@@ -38,7 +36,7 @@ pub fn drag_zone(ui: &mut Ui, r: Rect, id: &str) {
 
 fn is_maximized(ctx: &egui::Context) -> bool {
     if SYSTEM_FRAME {
-        // egui only asks macOS for this at the start, so see whether the window is as wide as the screen.
+        // egui only asks macOS once at the start, so compare with the screen's width
         return ctx.input(|i| {
             let v = i.viewport();
             v.outer_rect.zip(v.monitor_size).is_some_and(|(window, screen)| window.width() >= screen.x - 1.0)
@@ -47,7 +45,6 @@ fn is_maximized(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().maximized.unwrap_or(false))
 }
 
-/// Resize from the window edges and corners (lost along with the system frame).
 pub fn resize_edges(ctx: &egui::Context) {
     use egui::ResizeDirection as D;
     if SYSTEM_FRAME {
@@ -83,8 +80,7 @@ pub fn resize_edges(ctx: &egui::Context) {
     }
 }
 
-/// Minimize, maximize and close, ending at `right` and centred on `cy`. They're `rest` until
-/// pointed at, and then on a field of colour `hover`.
+/// `rest` is the colour of the icons, `hover` the background under the pointer.
 pub fn window_buttons(ui: &mut Ui, right: f32, cy: f32, rest: Color32, hover: Color32) {
     let round = if tone().stage { 8 } else { R_CTRL };
     let maximized = is_maximized(ui.ctx());
@@ -117,8 +113,8 @@ pub fn window_buttons(ui: &mut Ui, right: f32, cy: f32, rest: Color32, hover: Co
     }
 }
 
-/// Minimize the window without egui: on macOS that remembers its own command for good, and wouldn't
-/// draw the window again once it's back from the Dock.
+/// Not through egui. On macOS it keeps thinking the window is minimized and doesn't draw it when
+/// it's back from the Dock.
 #[cfg(target_os = "macos")]
 fn minimize() {
     let Some(main) = objc2::MainThreadMarker::new() else { return };

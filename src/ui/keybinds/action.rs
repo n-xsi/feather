@@ -1,5 +1,3 @@
-//! What a keyboard shortcut can do.
-
 use super::Binding;
 use eframe::egui::Key;
 use serde::{Deserialize, Serialize};
@@ -72,7 +70,7 @@ impl Action {
             Action::Search => "Search",
             Action::Back => "Go back",
             Action::Forward => "Go forward",
-            Action::ToggleSidebar => "Collapse / expand the sidebar",
+            Action::ToggleSidebar => "Fold / unfold the sidebar",
             Action::ToggleQueue => "Show / hide up next",
             Action::Lyrics => "Lyrics",
             Action::NowPlaying => "Full-screen player",
@@ -83,7 +81,7 @@ impl Action {
         }
     }
 
-    /// Which group the action is listed under in Settings.
+    /// Heading in Settings
     pub fn group(self) -> &'static str {
         match self {
             Action::PlayPause
@@ -99,7 +97,7 @@ impl Action {
         }
     }
 
-    /// Holding the keys repeats the action (for stepping volume or position).
+    /// Repeats while held, for volume and seeking
     pub fn repeats(self) -> bool {
         matches!(self, Action::SeekForward | Action::SeekBack | Action::VolumeUp | Action::VolumeDown)
     }
@@ -107,8 +105,8 @@ impl Action {
     pub(super) fn default_binding(self) -> Option<Binding> {
         let (ctrl, shift, alt) = (Binding::ctrl, Binding::shift, Binding::alt);
         Some(match self {
-            // What macOS has for these. Alt with an arrow moves through text there, F11 shows the
-            // desktop and ⌘H hides the app.
+            // on macOS, Alt and an arrow moves through text, F11 shows the desktop and ⌘H hides the
+            // app
             Action::Back if cfg!(target_os = "macos") => ctrl(Key::OpenBracket),
             Action::Forward if cfg!(target_os = "macos") => ctrl(Key::CloseBracket),
             Action::Fullscreen if cfg!(target_os = "macos") => Binding { shift: true, ..ctrl(Key::F) },

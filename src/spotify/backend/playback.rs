@@ -1,11 +1,9 @@
-//! Starting songs.
-
 use super::{ANY_INDEX, Backend, reports::is_list};
 use crate::{lineup, local, model::Track, spotify::EngineState};
 use std::time::Duration;
 
 impl Backend {
-    /// Whether Soloist can play; if not, the user is told why.
+    /// Tells the user why, if not.
     pub(super) fn ready(&self) -> bool {
         if self.info.state == EngineState::Ready {
             return true;
@@ -19,9 +17,8 @@ impl Backend {
         false
     }
 
-    /// Play these songs, starting with the one at `index`. `key` is the page they're on.
     pub(super) async fn play(&mut self, key: String, tracks: Vec<Track>, index: usize) {
-        // Local files play without Spotify.
+        // files don't need Soloist
         if key != "local" && !self.ready() {
             return;
         }
@@ -32,7 +29,7 @@ impl Backend {
         for t in tracks.iter().filter(|t| !t.uri.is_empty()) {
             self.remember(t);
         }
-        // Songs picked from search or home play like on Spotify: that song, then autoplay radio.
+        // one song from search or home is followed by radio, like on Spotify
         let radio = key != "local" && !is_list(&key);
         self.lineup.start(&key, &tracks, &first, shuffle, radio);
         self.radio.new_batch();
@@ -43,7 +40,6 @@ impl Backend {
         self.top_up_radio();
     }
 
-    /// Play this song now, and the lineup after it.
     pub(super) async fn start_track(&mut self, t: Track) {
         match local::path_of(&t.uri) {
             Some(path) => self.start_file(&t, path),
@@ -51,7 +47,6 @@ impl Backend {
         }
     }
 
-    /// Hand Spotify the lineup, starting with this song.
     async fn start_on_spotify(&mut self, t: Track) {
         self.files.leave();
         if !self.ready() {
@@ -60,21 +55,21 @@ impl Backend {
         }
         self.steering.handoff = None;
         let restore = self.flush_stale_queue().await;
-        // Spotify gets the list up to the next local file; that one is started from here.
+        // up to the next local file, Spotify can't play that
         let uris: Vec<String> = self.lineup.uris_from(&t).into_iter().take_while(|u| !local::is_local(u)).collect();
         self.show_started(&t);
         self.pb.loading = true;
         self.emit_playback();
 
         self.away.since = None;
-        // Spotify's shuffle stays off: the list above is already in shuffled order.
+        // the list is already shuffled
         self.engine.set_shuffle(false);
         self.engine.activate();
         let device = self.api.device_id().await;
         match self.api.start_playback(device.as_deref(), &uris).await {
             Ok(()) => self.lineup.sent(uris),
             Err(e) => {
-                // Play just this track; the rest is sent again when it ends.
+                // only this song, the rest is sent when it ends
                 log::warn!("Web API play failed, using Soloist directly: {e:#}");
                 self.engine.play_song(&t.uri);
                 self.lineup.sent(vec![t.uri]);
@@ -86,8 +81,6 @@ impl Backend {
         }
     }
 
-    /// Show this song as playing from its start. It's one of ours, so there's nothing to put
-    /// right.
     pub(super) fn show_started(&mut self, t: &Track) {
         self.steering.fix_at = None;
         self.steering.foreign = false;
@@ -97,8 +90,8 @@ impl Backend {
         self.pb.set_position(0);
     }
 
-    /// Skip through old entries in Spotify's own queue with the volume down. Returns the
-    /// volume to restore once the new playback has started.
+    /// Skips what's left in Spotify's own queue, with the volume down. Returns the volume to go
+    /// back to.
     async fn flush_stale_queue(&mut self) -> Option<u32> {
         let n = std::mem::take(&mut self.steering.stale);
         if n == 0 {
@@ -115,8 +108,7 @@ impl Backend {
     }
 }
 
-/// The song at `index`, or the next one that can be played. For `ANY_INDEX` it's the first, or a
-/// random one with shuffle on.
+/// Skips songs that can't be played.
 fn first_to_play(tracks: &[Track], index: usize, shuffle: bool) -> Option<Track> {
     if index != ANY_INDEX {
         return tracks.iter().skip(index).find(|t| t.playable()).cloned();

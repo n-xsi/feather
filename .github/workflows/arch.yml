@@ -1,10 +1,6 @@
-# Feather's pacman repository: builds feather-player-bin from a release's Linux zip, signs it,
-# publishes it with a signed index to the "arch" release (the repository's server), then installs it
-# from there to check it. Also pushes the package to the AUR when the AUR_SSH_KEY secret is set.
-# Run by each release, or by hand (Actions > Arch Linux repository) to rebuild from a release.
-#     [feather]
-#     Server = https://feather.nxsi.dev/arch/$arch
-# (The website redirects those paths to the arch release; see site/public/_redirects.)
+# The pacman repository is the "arch" release, feather.nxsi.dev/arch redirects there (site/public/_redirects).
+# This packages a release's Linux zip, signs and uploads it, and installs it from there as a test.
+# With an AUR_SSH_KEY it also pushes to the AUR.
 name: Arch Linux repository
 
 on:
@@ -43,12 +39,11 @@ jobs:
           sed -i "s/@VERSION@/$version/; s/@SHA256@/$sha/" /pkg/PKGBUILD
           chown -R builder /pkg
           cd /pkg
-          # Installing the dependencies also checks that each one exists in Arch's repositories.
+          # also checks that Arch has all the dependencies
           (. ./PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}")
           sudo -u builder makepkg -f --noconfirm
           sudo -u builder makepkg --printsrcinfo > .SRCINFO
 
-          # Sign the package and the repository index with Feather's packaging key.
           printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
           key=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
           mkdir /repo && cp feather-player-bin-[0-9]*.pkg.tar.zst /repo/
@@ -58,8 +53,8 @@ jobs:
             test -f "$p.sig"
           done
           repo-add --sign --key "$key" feather.db.tar.zst feather-player-bin-*.pkg.tar.zst
-          # GitHub release assets can't be symlinks: upload the index under the names pacman asks for.
-          # Whoever added the repository before 0.6.0 has it as [resona].
+          # release assets can't be symlinks, so copy the index to the names pacman asks for.
+          # [resona] is for people who added it before 0.6.0
           rm -f feather.db feather.db.sig feather.files feather.files.sig
           for name in feather resona; do
             for f in db files; do
@@ -74,12 +69,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd /repo
-          # One line, spaces only: the clean-up below matches asset names against it.
+          # one line with spaces, the clean-up below looks for names in it
           upload="$(echo feather.db feather.db.sig feather.files feather.files.sig \
             resona.db resona.db.sig resona.files resona.files.sig \
             feather-player-bin-*.pkg.tar.zst feather-player-bin-*.pkg.tar.zst.sig)"
           echo "Uploading: $upload"
-          notes="Feather's pacman repository. These files are updated with each release; see the README's Arch Linux section to use it."
+          notes="Feather's pacman repository, updated with each release. How to add it: https://feather.nxsi.dev/arch"
           if gh release view arch -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release edit arch -R "$GITHUB_REPOSITORY" --notes "$notes"
           else
@@ -87,7 +82,7 @@ jobs:
               --title "Arch Linux repository" --notes "$notes"
           fi
           gh release upload arch -R "$GITHUB_REPOSITORY" --clobber $upload
-          # Drop packages of earlier versions.
+          # old packages
           for old in $(gh release view arch -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
             case " $upload " in
               *" $old "*) ;;
@@ -101,13 +96,13 @@ jobs:
           pacman-key --init
           pacman-key --add packaging/arch/feather.asc
           pacman-key --lsign-key "$(gpg --show-keys --with-colons packaging/arch/feather.asc | awk -F: '/^fpr/ {print $10; exit}')"
-          # The address users add, which the website redirects to the arch release.
+          # the address people add
           printf '\n[feather]\nServer = https://feather.nxsi.dev/arch/$arch\n' >> /etc/pacman.conf
           pacman -Sy --noconfirm feather-player-bin
           pacman -Qi feather-player-bin | head -3
           test -x /usr/bin/feather-player
 
-      # The website lists the repository's files; rebuild it so the list is current.
+      # the website lists the files
       - name: Rebuild the website
         env:
           HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
@@ -134,7 +129,7 @@ jobs:
           git commit -m "Update to ${TAG#v}"
           git push origin HEAD:master
 
-      # Whoever added the repository before 0.6.0 has this name and address in their pacman.conf.
+      # for people who added it before 0.6.0
       - name: Check the old name and address
         run: |
           printf '\n[resona]\nServer = https://resona.nxsi.dev/arch/$arch\n' >> /etc/pacman.conf

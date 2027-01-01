@@ -1,9 +1,7 @@
-//! Changing a theme of the user's own: its name, and colours picked from two fields.
-
 use crate::ui::{appearance::Colors, oklab::paint, prelude::*};
 use egui::{TextureHandle, TextureOptions, epaint::RectShape};
 
-/// What the two fields show: every hue from left to right, and from strong down to grey.
+/// Hue from left to right, strong to grey from top to bottom
 pub struct Pads {
     surfaces: TextureHandle,
     accent: TextureHandle,
@@ -21,7 +19,7 @@ impl Pads {
             ctx.load_texture(name, egui::ColorImage::new(SIZE, px.collect()), TextureOptions::LINEAR)
         };
         Pads {
-            // (The surfaces themselves are too dark to tell their hues apart.)
+            // lighter than the real ones, those are too dark to tell the hues apart
             surfaces: make("surfaces", |c| paint(0.46, c.seed().main, 0.065 * c.color * 2.0)),
             accent: make("accent", |c| c.seed().tones().live),
         }
@@ -29,7 +27,7 @@ impl Pads {
 }
 
 impl App {
-    /// What a theme of the user's own is made of. Returns where it's drawn.
+    /// Returns where it's drawn.
     pub(super) fn theme_editor(&mut self, ui: &mut Ui, at: usize) -> Rect {
         let pads = self.settings_page.pads.get_or_insert_with(|| Pads::new(ui.ctx()));
         let pads = [pads.surfaces.id(), pads.accent.id()];
@@ -83,7 +81,7 @@ fn label(ui: &Ui, at: Pos2, text: &str) {
     ui.painter().text(at, Align2::LEFT_TOP, text, semi(13.5), TEXT);
 }
 
-/// A field to pick a hue (0 to 360) and its strength (0 to 1) from, by mouse or with the arrow keys.
+/// Hue (0..360) and strength (0..1). Works with the arrow keys too.
 fn pad(ui: &mut Ui, r: Rect, field: egui::TextureId, shown: Color32, v: [&mut f32; 2], name: &str) {
     let [hue, strong] = v;
     let resp = held(ui, r, name);
@@ -102,7 +100,7 @@ fn pad(ui: &mut Ui, r: Rect, field: egui::TextureId, shown: Color32, v: [&mut f3
     knob(ui, c, shown, &resp);
 }
 
-/// A line to slide along, for a value from 0 to 1.
+/// 0..1
 fn slider(ui: &mut Ui, r: Rect, v: &mut f32, name: &str) {
     let resp = held(ui, r, name);
     let line = Rect::from_center_size(r.center(), vec2(r.width() - 18.0, 4.0));
@@ -117,14 +115,14 @@ fn slider(ui: &mut Ui, r: Rect, v: &mut f32, name: &str) {
     knob(ui, pos2(x, line.center().y), TEXT, &resp);
 }
 
-/// Something in `r` to press and drag, which arrow keys work on too.
+/// Can be dragged, or focused for the arrow keys.
 fn held(ui: &mut Ui, r: Rect, name: &str) -> Response {
     let resp = ui.interact(r, Id::unique(("theme-pad", name)), Sense::click_and_drag());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, name));
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// How far the arrow keys move what has the keyboard, in steps to the right and down.
+/// In steps to the right and down
 fn arrows(ui: &Ui, resp: &Response) -> Vec2 {
     if !resp.has_focus() {
         return Vec2::ZERO;

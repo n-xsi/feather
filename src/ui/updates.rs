@@ -1,5 +1,3 @@
-//! Updates in the interface: looking for them, the button in the page's top row and the settings.
-
 use crate::{
     config::UpdateMode,
     ui::{
@@ -10,24 +8,21 @@ use crate::{
     update::{self, State, Updater},
 };
 
-/// How often a running Feather looks for a new version.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 pub struct Updates {
     pub updater: Updater,
-    /// When to look for a new version next (unless updates are off).
     next_check: Instant,
 }
 
 impl Updates {
     pub fn new(ctx: egui::Context) -> Self {
-        // Starting comes first.
+        // not right at the start
         Updates { updater: Updater::new(ctx), next_check: Instant::now() + Duration::from_secs(8) }
     }
 }
 
 impl App {
-    /// Check for a new version a few seconds after start, then every few hours.
     pub fn auto_update(&mut self, ctx: &egui::Context) {
         let mode = self.settings.updates;
         if mode == UpdateMode::Off {
@@ -41,7 +36,6 @@ impl App {
         ctx.request_repaint_after(self.updates.next_check.saturating_duration_since(now));
     }
 
-    /// Start the new version and close this one.
     fn restart_to_update(&mut self, ctx: &egui::Context) {
         match update::restart() {
             Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
@@ -49,8 +43,7 @@ impl App {
         }
     }
 
-    /// A button in the page's top row once there's something to do about an update. It ends at
-    /// `right`, and says all of it if there's `room`; returns where the row's next thing ends.
+    /// Only if there's something to do. `room` is for the longer text. Returns the left end.
     pub fn update_badge(&mut self, ui: &mut Ui, right: Pos2, room: bool) -> f32 {
         let restart = if room { "Restart to update" } else { "Restart" };
         let (label, tip) = match self.updates.updater.state() {
@@ -73,7 +66,6 @@ impl App {
         r.left() - 6.0
     }
 
-    /// The "Updates" rows on the settings page. Changes to the mode go into `s`.
     pub fn update_settings(&mut self, ui: &mut Ui, s: &mut Settings) {
         let state = self.updates.updater.state();
         let desc = match &state {
@@ -86,7 +78,7 @@ impl App {
                 let pct = if *total > 0 { (*done as f64 / *total as f64 * 100.0).round() as u32 } else { 0 };
                 format!("Downloading {version}, {pct}%")
             }
-            State::Ready(v) => format!("Version {v} is installed. Restart Feather to start using it."),
+            State::Ready(v) => format!("Version {v} is installed. Restart Feather to use it."),
             State::Failed(e) => e.clone(),
         };
         setting_row(ui, &format!("Feather {}", update::VERSION), &desc, |ui| match &state {
@@ -113,7 +105,7 @@ impl App {
             }
         });
         if !matches!(state, State::Disabled(_)) {
-            setting_row(ui, "New versions", "Feather looks when it starts, and every few hours.", |ui| {
+            setting_row(ui, "New versions", "Feather looks for them when it starts and every few hours.", |ui| {
                 choice(ui, &mut s.updates, &UpdateMode::ALL.map(|m| (m, m.label())));
             });
         }

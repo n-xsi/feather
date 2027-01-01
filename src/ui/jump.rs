@@ -1,14 +1,12 @@
-//! "Jump back in": places to go back to, in the column or on Home.
+//! "Jump back in", in the column or on Home.
 
 use crate::ui::prelude::*;
 
-/// Height of a place to go back to.
 pub const JUMP_H: f32 = 54.0;
-/// How many places there are at most.
 const MOST: usize = 8;
 
 impl App {
-    /// Places to go back to: `recent` ones first, then Liked Songs and playlists to fill up.
+    /// Filled up with Liked Songs and playlists.
     fn jump_items(&self, recent: &[Shortcut]) -> Vec<Shortcut> {
         let me = self.me.as_ref().map_or("", |m| &m.id);
         let what = |p: &Playlist| {
@@ -39,14 +37,13 @@ impl App {
         out
     }
 
-    /// The places at the foot of the column, `inner`: as many as leave the queue most of its height.
-    /// Returns the height they take.
+    /// As many as fit without taking much from the queue. Returns their height.
     pub fn column_jumps(&mut self, ui: &mut Ui, inner: Rect) -> f32 {
         const STEP: f32 = JUMP_H + 8.0;
         let mut items = self.home.as_ref().map(|h| self.jump_items(&h.jump)).unwrap_or_default();
         let room = ((inner.height() - 420.0) / STEP).floor().clamp(0.0, 5.0) as usize;
         items.truncate(if room < 2 { 0 } else { room });
-        // (Home has them if this doesn't.)
+        // if not, Home shows them
         self.page.column_jumps = !items.is_empty();
         if items.is_empty() {
             return 0.0;
@@ -62,12 +59,12 @@ impl App {
         h
     }
 
-    /// The same as rows of cards, for Home. `gap` is left below them.
+    /// For Home, with `gap` below
     pub fn jump_shelf(&mut self, ui: &mut Ui, recent: &[Shortcut], gap: f32) {
         let mut items = self.jump_items(recent);
         let w = ui.available_width();
         let cols = ((w + 10.0) / 250.0).floor().clamp(1.0, 4.0) as usize;
-        // Whole rows only, two of them at most (or a few single ones).
+        // full rows only, two at most
         let keep = items.len().min(if cols == 1 { 4 } else { cols * 2 });
         items.truncate(if keep >= cols { keep - keep % cols } else { keep });
         if items.is_empty() {
@@ -86,7 +83,6 @@ impl App {
         ui.add_space(gap - 4.0);
     }
 
-    /// A place to go back to, on a card of colour `fill`.
     fn jump_card(&mut self, ui: &mut Ui, r: Rect, it: &Shortcut, fill: Color32) {
         let resp = ui.interact(r, Id::unique(("jump", &it.key)), Sense::click());
         let resp = resp.on_hover_cursor(CursorIcon::PointingHand);

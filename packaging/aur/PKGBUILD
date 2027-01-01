@@ -1,5 +1,5 @@
 # Maintainer: n-xsi
-# The release workflow fills in pkgver and sha256sums and publishes this to the AUR.
+# The release workflow fills in pkgver and sha256sums.
 pkgname=feather-player-bin
 pkgver=@VERSION@
 pkgrel=1
@@ -7,8 +7,7 @@ pkgdesc='A light, native Spotify client with synced lyrics and local files (need
 arch=('x86_64')
 url='https://feather.nxsi.dev'
 license=('MIT')
-# libatomic and libpulse are for Soloist, Spotify's player, which Feather downloads on first use;
-# xdg-utils opens the browser to sign in.
+# libatomic and libpulse are for Spotify's player, xdg-utils opens the browser
 depends=('alsa-lib' 'openssl' 'libgcc' 'glibc' 'libxkbcommon' 'libxkbcommon-x11' 'wayland'
          'libx11' 'libxcursor' 'libxi' 'libxrandr' 'vulkan-icd-loader' 'libglvnd' 'fontconfig'
          'libatomic' 'libpulse' 'xdg-utils' 'hicolor-icon-theme')
@@ -18,9 +17,9 @@ optdepends=('pipewire-pulse: sound through PipeWire (or use PulseAudio)'
             'noto-fonts-cjk: Chinese, Japanese and Korean titles and lyrics')
 provides=('feather-player')
 conflicts=('feather-player' 'resona')
-# Its name before 0.6.0: pacman swaps the packages with the next update.
+# before 0.6.0
 replaces=('resona-bin')
-# The release binary is already stripped: no separate debug package.
+# already stripped
 options=('!debug')
 source=("https://github.com/n-xsi/feather/releases/download/v$pkgver/feather-$pkgver-linux.zip")
 sha256sums=('@SHA256@')

@@ -1,6 +1,5 @@
-//! The interface: one `App` that holds its state, drawn anew every frame. Each page and part of the
-//! window has a module of its own, which adds methods to `App` and keeps what it needs between
-//! frames in a struct.
+//! `App` has all the state and is drawn every frame. Pages and parts of the window have their own
+//! modules, which add methods to it.
 
 mod acts;
 mod appearance;
@@ -75,56 +74,54 @@ use updates::Updates;
 use window::resize_edges;
 
 pub struct App {
-    // The backend, and what this frame wants from it and from the interface itself.
+    // backend
     be: Handle,
     rx: Receiver<Ev>,
     acts: Vec<Act>,
 
-    // The window.
+    // window
     phase: Phase,
     welcome: Welcome,
     fit: Fit,
     nav: Nav,
     page: PageState,
-    /// How it looks: the user's choices, and the colours of the moment.
     look: Appearance,
     tint: Tint,
     glass: Glass,
     toasts: Vec<(String, Instant)>,
     keybinds: Keybinds,
     updates: Updates,
-    /// What plays next is shown in a column of its own.
+    /// The column on the right
     show_queue: bool,
-    /// When the wheel last moved something.
+    /// When the wheel last moved something
     last_scroll: f64,
-    /// When unused cover art was last freed.
     evicted_at: Instant,
 
-    // The account and the player.
+    // account and player
     settings: Settings,
     me: Option<Me>,
     desktop: DesktopState,
     engine: EngineInfo,
     pb: Playback,
     clock: SongClock,
-    /// Where in the song the pointer has dragged its progress to, 0..1.
+    /// 0..1 while the progress bar is dragged
     seek_drag: Option<f32>,
     vol_before_mute: f32,
-    /// A list to play once it's loaded.
+    /// Key of a list to play once it's loaded
     pending_play: Option<String>,
 
-    // What the pages show.
+    // pages
     library: Library,
     side: SidePrefs,
     local: LocalFiles,
     likes: Likes,
-    /// Playlists, albums and other lists of songs that were opened, by key.
+    /// Opened playlists, albums, ... by key
     colls: HashMap<String, Collection>,
     artists: Artists,
-    /// Keys of what has been asked for.
+    /// Keys of what we already asked for
     requested: HashSet<String>,
     home: Option<Home>,
-    /// Spotify's own shelves for Home, with the extra sign-in.
+    /// Spotify's, with the second sign-in
     shelves: Vec<Shelf>,
     history: History,
     search: Search,
@@ -148,7 +145,7 @@ impl App {
                 crate::instance::mark(cc);
             }
         }
-        // Previews never start the backend: it would take over the player that's running.
+        // the real backend would stop the player that's running
         let (be, rx) = if preview { spotify::dummy() } else { spotify::start(ctx.clone()) };
         let mut app = App {
             be,
@@ -198,7 +195,6 @@ impl App {
         app
     }
 
-    /// Let go of cover art that hasn't been on screen for two minutes.
     fn free_art(&mut self, ctx: &egui::Context) {
         if self.evicted_at.elapsed() > Duration::from_secs(10) {
             self.evicted_at = Instant::now();
@@ -206,7 +202,7 @@ impl App {
         }
     }
 
-    /// Colours for this frame. In the full-screen player (`stage`), they come with its typefaces.
+    /// Full screen (`stage`) also has its own fonts.
     fn colour(&mut self, ctx: &egui::Context, stage: bool) {
         glass::pause();
         let last = || self.home.as_ref().and_then(|h| h.recent.first());
@@ -230,7 +226,7 @@ impl App {
         }
     }
 
-    /// Colours for everything but the full-screen player, on solid surfaces or on glass.
+    /// For everything but full screen
     fn surfaces(&mut self, ctx: &egui::Context, cover: Option<&str>) -> Tones {
         let seed = self.tint.now(ctx);
         if !self.look.glass {

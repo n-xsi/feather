@@ -1,8 +1,5 @@
-//! Text that leads somewhere.
-
 use crate::ui::prelude::*;
 
-/// Text that leads somewhere: lit and underlined under the pointer.
 pub fn text_link(ui: &mut Ui, at: Pos2, g: Arc<Galley>, id: Id) -> Response {
     let r = Rect::from_min_size(at, g.size());
     let resp = ui.interact(r, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
@@ -15,7 +12,6 @@ pub fn text_link(ui: &mut Ui, at: Pos2, g: Arc<Galley>, id: Id) -> Response {
     resp
 }
 
-/// How the names of a song's artists are written.
 pub struct Names {
     pub font: FontId,
     pub color: Color32,
@@ -23,7 +19,7 @@ pub struct Names {
 }
 
 impl App {
-    /// Text that leads to a page, if it's known to which.
+    /// Plain text if `to` is none
     pub fn page_link(&mut self, ui: &mut Ui, at: Pos2, g: Arc<Galley>, to: Option<Route>, id: Id) {
         let Some(to) = to else {
             ui.painter().galley(at, g, TEXT);
@@ -34,8 +30,7 @@ impl App {
         }
     }
 
-    /// A song's artists after each other, each leading to their page, cut off where there's no more
-    /// room.
+    /// Each name is a link. Cut off where there's no more room.
     pub fn artist_links(&mut self, ui: &mut Ui, at: Pos2, artists: &[model::ArtistRef], look: Names, id: Id) {
         let Names { font, color, max_w } = look;
         let mut x = at.x;

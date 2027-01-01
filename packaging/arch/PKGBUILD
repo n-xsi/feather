@@ -1,10 +1,7 @@
 # Maintainer: n-xsi
+# From this checkout: cd packaging/arch && makepkg -si
 #
-# Builds and installs Feather from this checkout:
-#     cd packaging/arch && makepkg -si
-#
-# This file isn't in the repository root on purpose: makepkg works in "<folder>/src", which there
-# would be Feather's own source code, and `makepkg -c`/`-C` delete that folder.
+# Don't move this to the root. makepkg works in "src" and deletes it with -c.
 
 pkgname=feather-player
 pkgver=0.0.0
@@ -13,8 +10,7 @@ pkgdesc='A light, native Spotify client with synced lyrics and local files (need
 arch=('x86_64' 'aarch64')
 url='https://feather.nxsi.dev'
 license=('MIT')
-# libatomic and libpulse are for Soloist, Spotify's player, which Feather downloads on first use;
-# xdg-utils opens the browser to sign in.
+# libatomic and libpulse are for Spotify's player, xdg-utils opens the browser
 depends=('alsa-lib' 'openssl' 'libgcc' 'glibc' 'libxkbcommon' 'libxkbcommon-x11' 'wayland'
          'libx11' 'libxcursor' 'libxi' 'libxrandr' 'vulkan-icd-loader' 'libglvnd' 'fontconfig'
          'libatomic' 'libpulse' 'xdg-utils' 'hicolor-icon-theme')
@@ -25,28 +21,25 @@ optdepends=('pipewire-pulse: sound through PipeWire (or use PulseAudio)'
             'noto-fonts-cjk: Chinese, Japanese and Korean titles and lyrics')
 provides=('feather-player')
 conflicts=('feather-player-bin' 'resona')
-# Its name before 0.6.0.
+# before 0.6.0
 replaces=('resona')
-# makepkg's link-time optimization turns the bundled C code (aws-lc) into objects Rust's
-# linker can't use; Cargo does its own LTO. The program is stripped by Cargo too, so there's
-# nothing for the debug package makepkg would otherwise build and install along with this one.
+# makepkg's LTO breaks the bundled C code (aws-lc) for Rust's linker. Cargo does LTO and strips by itself
 options=('!lto' '!debug')
 
-# The repository this file sits in.
 _repo="$(realpath "$startdir/../..")"
 
 _cargo() {
-    # Where package() looks, whatever the user's own Cargo setup says.
+    # or the user's Cargo config can put it somewhere else
     RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR="$_repo/target" cargo "$@"
 }
 
 pkgver() {
-    # 0.5.1, or 0.5.1.r3.g1a2b3c4 for three commits after the v0.5.1 tag.
+    # 0.5.1, or 0.5.1.r3.g1a2b3c4 three commits later
     local described
     if described="$(git -C "$_repo" describe --long --tags --abbrev=7 2>/dev/null)"; then
         printf '%s\n' "$described" | sed 's/^v//; s/-0-g[0-9a-f]*$//; s/\([^-]*-g\)/r\1/; s/-/./g'
     else
-        # No git history (a source download): the version Cargo.toml names.
+        # no git history
         sed -n 's/^version = "\(.*\)"/\1/p' "$_repo/Cargo.toml" | head -n1
     fi
 }

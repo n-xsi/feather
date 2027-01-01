@@ -1,5 +1,3 @@
-//! Getting Soloist from Spotify, and knowing when it's time for a newer build.
-
 use super::{EXE_NAME, bin_dir, exe, process::hidden, root};
 use crate::clock;
 use anyhow::{Context as _, Result, anyhow};
@@ -10,10 +8,10 @@ use std::{
 };
 use tokio::{fs, process::Command};
 
-/// Spotify's build for this platform (listed at developer.spotify.com/documentation/soloist).
+/// From developer.spotify.com/documentation/soloist
 #[cfg(windows)]
 const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_windows_x86_64.zip";
-/// (There's none for Macs with an Intel processor.)
+/// none for Intel
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_osx_arm64.tar.gz";
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -21,7 +19,7 @@ const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_releas
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 const DOWNLOAD_URL: &str = "https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz";
 
-/// Builds stop working 90 days after they're built; refresh a little before that.
+/// Builds stop working after 90 days.
 const MAX_BUILD_AGE: Duration = Duration::from_secs(80 * 24 * 3600);
 
 /// "soloist 2.0.0.24 build 1797012125 (20261211) ..." -> ("2.0.0.24", build time)
@@ -42,7 +40,6 @@ pub async fn needs_update() -> bool {
     }
 }
 
-/// Download the current build for this platform from Spotify and install it in bin/.
 pub async fn download(http: &reqwest::Client) -> Result<()> {
     let answer = http.get(DOWNLOAD_URL).timeout(Duration::from_secs(300)).send().await?;
     let bytes = answer.error_for_status()?.bytes().await?;
@@ -72,8 +69,7 @@ async fn unpack(archive: &Path, to: &Path) -> std::io::Result<ExitStatus> {
     }
 }
 
-/// Put a new build in place. The old one may still be running, so it's moved aside rather than
-/// overwritten.
+/// The old one may be running, so it's moved out of the way.
 async fn install(new: &Path) -> Result<()> {
     fs::create_dir_all(bin_dir()).await?;
     let old = bin_dir().join(if cfg!(windows) { "soloist.old.exe" } else { "soloist.old" });

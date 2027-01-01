@@ -1,5 +1,3 @@
-//! Soloist as a process of this PC: hidden, and never outliving Feather.
-
 use super::data_dir;
 use std::{io, time::Duration};
 use tokio::{
@@ -7,14 +5,14 @@ use tokio::{
     process::{Child, Command},
 };
 
-/// Keep a console window from flashing up on Windows.
+/// No console window
 pub fn hidden(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     cmd
 }
 
-/// Start Soloist so that it ends with Feather, even if that crashes.
+/// Stops with Feather, even if that crashes.
 pub fn spawn(cmd: &mut Command) -> io::Result<Child> {
     #[cfg(target_os = "linux")]
     bind_to_app_on_spawn(cmd);
@@ -24,8 +22,7 @@ pub fn spawn(cmd: &mut Command) -> io::Result<Child> {
     Ok(child)
 }
 
-/// A job object that kills everything in it when Feather exits (even on a crash), so Soloist
-/// never keeps playing after the window is gone.
+/// Windows kills what's in the job when we exit.
 #[cfg(windows)]
 fn bind_to_app(child: &Child) {
     use std::sync::OnceLock;
@@ -55,10 +52,10 @@ fn bind_to_app(child: &Child) {
     }
 }
 
-/// Linux: have the kernel stop Soloist when Feather exits (even on a crash).
+/// The kernel kills it when we exit.
 #[cfg(target_os = "linux")]
 fn bind_to_app_on_spawn(cmd: &mut Command) {
-    // Safety: prctl is async-signal-safe, as pre_exec requires.
+    // SAFETY: prctl is async-signal-safe, as pre_exec requires
     unsafe {
         cmd.pre_exec(|| {
             libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
@@ -67,8 +64,8 @@ fn bind_to_app_on_spawn(cmd: &mut Command) {
     }
 }
 
-/// macOS can't tie one process to another, so a small shell script does it: it's told about every
-/// Soloist through a pipe, which closes when Feather exits (even on a crash). Then it stops the last.
+/// macOS has nothing for this. A shell script gets the pid through a pipe and kills it when the
+/// pipe closes.
 #[cfg(target_os = "macos")]
 fn bind_to_app(child: &Child) {
     use std::{
@@ -76,13 +73,13 @@ fn bind_to_app(child: &Child) {
         process::{ChildStdin, Command, Stdio},
         sync::{LazyLock, Mutex},
     };
-    /// By then the number may be another process's, so it looks at the name first.
+    /// The pid may be something else's by then, so it checks the name.
     const WATCH: &str = r#"while read -r p; do last=$p; done
 case "$(ps -o comm= -p "$last")" in */soloist) kill "$last";; esac"#;
     static WATCHER: LazyLock<Mutex<Option<ChildStdin>>> = LazyLock::new(|| {
         let mut sh = Command::new("/bin/sh");
         sh.args(["-c", WATCH]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
-        // Ctrl+C in a terminal shouldn't stop it before it has done its work.
+        // or Ctrl+C in a terminal stops this too
         std::os::unix::process::CommandExt::process_group(&mut sh, 0);
         let started = sh.spawn().inspect_err(|e| log::warn!("nothing will stop Soloist after a crash: {e}"));
         Mutex::new(started.ok().and_then(|mut sh| sh.stdin.take()))
@@ -92,7 +89,7 @@ case "$(ps -o comm= -p "$last")" in */soloist) kill "$last";; esac"#;
     }
 }
 
-/// Kill a Soloist left behind by a previous run of Feather (it would hold the data dir lock).
+/// One left from a crash still has the data dir locked.
 pub async fn kill_stale() {
     if let Ok(s) = fs::read_to_string(data_dir().join("soloist.pid")).await
         && let Ok(pid) = s.trim().parse::<u32>()
@@ -104,7 +101,6 @@ pub async fn kill_stale() {
     let _ = fs::remove_file(data_dir().join("ws.addr")).await;
 }
 
-/// Stop process `pid` if it's a Soloist; true if it was.
 #[cfg(windows)]
 async fn kill_if_soloist(pid: u32) -> bool {
     let filter = format!("PID eq {pid}");
@@ -121,7 +117,7 @@ async fn kill_if_soloist(pid: u32) -> bool {
     if !process_name(pid).await.starts_with("soloist") {
         return false;
     }
-    // Safety: plain kill(2) on a process we've just identified.
+    // SAFETY: plain kill(2) on a process we just checked
     unsafe { libc::kill(pid as i32, libc::SIGKILL) };
     true
 }
@@ -134,7 +130,6 @@ async fn process_name(pid: u32) -> String {
 #[cfg(target_os = "macos")]
 async fn process_name(pid: u32) -> String {
     let out = Command::new("ps").args(["-o", "comm=", "-p", &pid.to_string()]).output().await;
-    // The whole path of the program.
     let path = out.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();
     path.rsplit('/').next().unwrap_or_default().to_owned()
 }

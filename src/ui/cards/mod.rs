@@ -1,5 +1,3 @@
-//! Cards: a cover with a title and a line under it, in rows and grids.
-
 mod kinds;
 mod shelf;
 
@@ -8,17 +6,15 @@ pub use shelf::CardRow;
 
 use crate::ui::prelude::*;
 
-/// What a card shows.
 pub struct Face<'a> {
     pub image: Option<&'a str>,
-    /// Its cover is a circle, as it is for artists.
+    /// For artists
     pub round: bool,
     pub title: &'a str,
     pub subtitle: &'a str,
 }
 
 impl App {
-    /// The card of a page, which opens when it's clicked.
     pub fn page_card(&mut self, ui: &mut Ui, rect: Rect, id: Id, to: Route, face: Face) {
         let key = to.key().unwrap_or_default();
         if self.card(ui, rect, id, &key, face).clicked() {
@@ -26,7 +22,6 @@ impl App {
         }
     }
 
-    /// A card whose button plays the list with this key.
     pub fn card(&mut self, ui: &mut Ui, rect: Rect, id: Id, key: &str, face: Face) -> Response {
         let here = self.is_ctx(key);
         let (card, play) = self.card_face(ui, rect, id, face, here);
@@ -36,8 +31,7 @@ impl App {
         card
     }
 
-    /// Draws a card; `here` is whether it's what's on now. Returns its response, and whether its
-    /// play button was clicked.
+    /// `here`: it's what's playing. Also returns whether play was clicked.
     fn card_face(&self, ui: &mut Ui, rect: Rect, id: Id, face: Face, here: bool) -> (Response, bool) {
         let resp = ui.interact(rect, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         describe(&resp, face.title);
@@ -59,8 +53,8 @@ impl App {
             ui.painter().galley(pos2(rect.left(), cover.bottom() + y), g, color);
         }
 
-        // The button's spot always plays, even in a frame where hover is off and it isn't
-        // drawn, so a click there never falls through to the card and opens it instead.
+        // the button works even when it isn't drawn (hover can be off), or the click would open the
+        // card
         let playing = here && self.pb.playing;
         let inset = if face.round { cover.width() * 0.17 } else { 30.0 };
         let c = cover.right_bottom() - vec2(inset, inset);
@@ -74,16 +68,15 @@ impl App {
     }
 }
 
-/// Darkens a cover under the pointer, so that its play button stands out.
 pub fn shade_cover(ui: &Ui, cover: Rect, round: u8, lit: f32) {
     if lit > 0.0 {
         ui.painter().rect_filled(cover, round, Color32::from_black_alpha((70.0 * lit) as u8));
     }
 }
 
-/// The play button on a cover, `d` wide, as visible as `shown` (0..1). Returns whether it was clicked.
+/// `d` is the diameter, `shown` the opacity. Returns whether it was clicked.
 pub fn cover_play(ui: &mut Ui, c: Pos2, d: f32, playing: bool, shown: f32, id: Id) -> bool {
-    // Not in a `ui.scope`: that takes up space, so the page would jump as the button comes and goes.
+    // not a `ui.scope`, that takes up space and the page jumps on hover
     let before = ui.opacity();
     ui.multiply_opacity(shown);
     let clicked = play_dot(ui, c, d, playing, id).clicked();

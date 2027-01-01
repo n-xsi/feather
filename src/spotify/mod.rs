@@ -1,11 +1,7 @@
-//! Everything that talks to Spotify, on a thread of its own. The UI sends `Cmd`s and receives
-//! `Ev`s; nothing here blocks the UI.
+//! Everything that talks to Spotify, on its own thread. The UI sends `Cmd`s and gets `Ev`s.
 //!
-//! Lists, search and metadata come from the Web API with the user's own developer app. What that
-//! leaves out (Spotify's home page, its own playlists, artist banners) comes from the services
-//! behind its desktop app, if the user connects them (see `desktop`). Audio is played by Spotify
-//! Soloist, a separate process (see `soloist`), or by Feather itself for music files on this PC
-//! (see `local`).
+//! Data is from the Web API with the user's developer app, and from `desktop` if they connected
+//! that. Sound is from `soloist`, or `local` for files.
 
 mod api;
 mod auth;
@@ -46,7 +42,7 @@ impl Handle {
     }
 }
 
-/// A handle that goes nowhere, for layout previews (no backend, so no Soloist).
+/// For previews
 pub fn dummy() -> (Handle, Receiver<Ev>) {
     (Handle { tx: unbounded_channel().0 }, channel().1)
 }

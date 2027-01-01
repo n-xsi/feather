@@ -1,15 +1,9 @@
-; Feather's Windows installer (Inno Setup 6).
+; For Inno Setup 6. After a release build:
 ;
-; Installs for the current user only, without an admin prompt, to
-; %LOCALAPPDATA%\Programs\Feather, so Feather's own updater can replace its exe in place.
-; Before 0.6.0 the app was called Resona. Installing over that replaces its program and shortcuts,
-; and leaves its folders as they are.
+;   iscc /DAppVersion=0.7.2 installer\feather.iss
 ;
-; Build a release binary first, then:
-;
-;   iscc /DAppVersion=0.4.1 installer\feather.iss
-;
-; The setup file is written to target\installer.
+; Installs for the current user, so there's no admin prompt and the updater can replace the exe.
+; Over an old Resona (before 0.6.0) it replaces the program and shortcuts.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -18,11 +12,11 @@
   #define AppExe "..\target\release\feather.exe"
 #endif
 
-; Never change this: Windows knows an installed Feather by it (and so does the updater).
+; don't change this, Windows and the updater find Feather by it
 #ifndef AppId
   #define AppId "D9E05330-9B48-4FB9-BBD0-120B39FE3973"
 #endif
-; Only changed to try the installer out without touching a real install.
+; for testing without touching a real install
 #ifndef AppName
   #define AppName "Feather"
 #endif
@@ -74,16 +68,16 @@ Source: "..\assets\fonts\LICENSE-*.txt"; DestDir: "{app}\licenses"; Flags: ignor
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\feather.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\feather.exe"; Tasks: desktopicon
-; A button that was pinned to the taskbar under the old name goes on working.
+; keeps a taskbar button from before 0.6.0 working
 Name: "{#Pinned}"; Filename: "{app}\feather.exe"; Check: FileExists(ExpandConstant('{#Pinned}.lnk'))
 
 [Run]
 Filename: "{app}\feather.exe"; Description: "Open Feather"; Flags: nowait postinstall skipifsilent
 
 [InstallDelete]
-; Left over from an update Feather installed itself.
+; left by the updater
 Type: files; Name: "{app}\feather.old.exe"
-; From when it was called Resona.
+; before 0.6.0
 Type: files; Name: "{app}\resona.exe"
 Type: files; Name: "{app}\resona.old.exe"
 Type: files; Name: "{autoprograms}\{#OldName}.lnk"

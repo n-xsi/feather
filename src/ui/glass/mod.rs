@@ -1,9 +1,6 @@
-//! The frosted glass style: matte panels that let the colours behind them through, with a thin line
-//! of light around them.
-//!
-//! What's behind the panels never moves by itself, so two small pictures do for all of it: one of
-//! what shows between the panels, and one of the same seen through them, blurred, milky and dark
-//! enough for text. They're made when the music or the theme changes, and fade over.
+//! Frosted glass. What's behind the panels doesn't move, so two small pictures are enough: one for
+//! between the panels, and the same blurred and darkened for the panels. They're made when the
+//! cover or the theme changes.
 
 mod pane;
 mod picture;
@@ -24,19 +21,16 @@ use eframe::egui::{
 use picture::{GAIN, Pictures};
 use std::{cell::RefCell, rc::Rc};
 
-/// How much darker a panel gets from its top left corner, where the light comes from, to the opposite
-/// one.
+/// Panels get this much darker towards the bottom right.
 const SHADE: f32 = 0.20;
 
-/// What the pictures are made from.
 #[derive(Clone, PartialEq)]
 enum Scene {
-    /// A cover's address.
+    /// URL
     Cover(String),
     Colours(Seed),
 }
 
-/// The pictures, and how far they've faded over from the ones before.
 #[derive(Default)]
 pub struct Glass {
     scene: Option<Scene>,
@@ -46,7 +40,6 @@ pub struct Glass {
     shown: Option<Shown>,
 }
 
-/// The pictures on screen.
 struct Shown {
     open: TextureHandle,
     glass: TextureHandle,
@@ -57,13 +50,11 @@ struct Now {
     open: TextureId,
     glass: TextureId,
     pixels: Rc<Pictures>,
-    /// The panels drawn so far.
     panels: Vec<Rect>,
 }
 
 impl Now {
-    /// How bright a point of a panel is, next to the brightest there is. That changes evenly along the
-    /// panel, so any mesh of a part of it looks the same as the panel itself.
+    /// Linear across the panel, so a mesh over any part of it looks the same as the panel.
     fn lit(&self, p: Pos2) -> f32 {
         self.panels.iter().rev().find(|r| r.contains(p)).map_or(1.0, |r| {
             let at = (p - r.min) / r.size();
@@ -76,12 +67,10 @@ thread_local! {
     static NOW: RefCell<Option<Now>> = const { RefCell::new(None) };
 }
 
-/// Whether to draw with glass.
 pub fn on() -> bool {
     NOW.with_borrow(Option::is_some)
 }
 
-/// Draw without glass from here on.
 pub fn pause() {
     NOW.set(None);
 }
@@ -89,7 +78,7 @@ pub fn pause() {
 impl Glass {
     const FADE: f64 = 0.8;
 
-    /// Show a cover's colours, once it has loaded.
+    /// Once it has loaded
     pub fn follow(&mut self, ctx: &egui::Context, cover: &str) {
         let scene = Scene::Cover(cover.to_owned());
         if self.scene.as_ref() != Some(&scene) {
@@ -102,7 +91,7 @@ impl Glass {
         self.show(ctx);
     }
 
-    /// Show a theme's colours. They fade by themselves when another one is picked.
+    /// The seed fades by itself.
     pub fn stay(&mut self, ctx: &egui::Context, seed: Seed) {
         let scene = Scene::Colours(seed);
         if self.scene.as_ref() != Some(&scene) {
@@ -126,7 +115,6 @@ impl Glass {
         self.scene = Some(scene);
     }
 
-    /// Put the pictures of this moment on screen.
     fn show(&mut self, ctx: &egui::Context) {
         let Some(to) = &self.to else { return };
         let t = ((ctx.input(|i| i.time) - self.at) / Self::FADE) as f32;
@@ -164,7 +152,6 @@ impl Glass {
 }
 
 impl Pictures {
-    /// Part of the way to other ones.
     fn mix(&self, to: &Pictures, t: f32) -> Pictures {
         let one = |a: &ColorImage, b: &ColorImage| {
             let px = a.pixels().iter().zip(b.pixels()).map(|(a, b)| lerp_color(*a, *b, t));
@@ -174,30 +161,28 @@ impl Pictures {
     }
 }
 
-/// A colour for what lies over the panels, like menus: what they show on average, with some white in
-/// it. Menus can't be seen through, or whatever is under them would make them hard to read.
+/// For menus: the average of the panels plus some white. They aren't see-through, that would be
+/// hard to read.
 pub fn over(white: f32) -> Color32 {
     NOW.with_borrow(|n| n.as_ref().map_or(Color32::BLACK, |n| lerp_color(n.pixels.mean(), Color32::WHITE, white)))
 }
 
-/// Where a point of a window filling `full` is in the pictures, 0..1.
+/// Position in the pictures, 0..1
 pub fn uv(full: Rect, p: Pos2) -> Pos2 {
     ((p - full.min) / full.size()).to_pos2()
 }
 
-/// The texture of what shows between the panels, or of what's seen through one.
+/// `through` is the one for panels.
 pub fn texture(through: bool) -> Option<TextureId> {
     NOW.with_borrow(|n| n.as_ref().map(|n| if through { n.glass } else { n.open }))
 }
 
-/// A corner of a mesh with that texture, `alpha` strong.
 pub fn vertex(full: Rect, pos: Pos2, through: bool, alpha: f32) -> Vertex {
     let light = NOW.with_borrow(|n| n.as_ref().filter(|_| through).map_or(1.0, |n| n.lit(pos)));
     let color = Color32::from_gray((255.0 * light / GAIN).round() as u8).gamma_multiply(alpha);
     Vertex { pos, uv: uv(full, pos), color }
 }
 
-/// The colour of a panel at a point.
 pub fn at(full: Rect, p: Pos2) -> Color32 {
     NOW.with_borrow(|n| {
         let Some(n) = n else { return Color32::BLACK };

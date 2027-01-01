@@ -1,9 +1,9 @@
-//! OKLab, a way to write colours where equal steps look equal whatever the hue: how light a colour
-//! is (`l`), and its hue and strength together (`a` and `b`, both zero for grey).
+//! OKLab. Equal steps look equal, whatever the hue. `l` is lightness, `a` and `b` are hue and
+//! strength, both 0 for grey.
 
 use eframe::egui::Color32;
 
-/// sRGB (0..1) to OKLab.
+/// From sRGB, 0..1
 pub fn oklab(c: [f32; 3]) -> [f32; 3] {
     let [r, g, b] = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
     let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
@@ -16,7 +16,7 @@ pub fn oklab(c: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-/// OKLab to linear sRGB, which may lie outside 0..1.
+/// Can be outside 0..1
 fn linear(l: f32, a: f32, b: f32) -> [f32; 3] {
     let p = |v: f32| v * v * v;
     let (x, y, z) = (
@@ -31,13 +31,13 @@ fn linear(l: f32, a: f32, b: f32) -> [f32; 3] {
     ]
 }
 
-/// The colour of lightness `l` in the hue of `ab`, as strong as `chroma` or as the screen can show.
+/// In the hue of `ab`, with `chroma` or the most the screen can show
 pub fn paint(l: f32, ab: [f32; 2], chroma: f32) -> Color32 {
     let [r, g, b] = srgb(l, ab, chroma).map(|v| (v * 255.0).round() as u8);
     Color32::from_rgb(r, g, b)
 }
 
-/// The same as red, green and blue, 0..1.
+/// 0..1
 pub fn srgb(l: f32, ab: [f32; 2], chroma: f32) -> [f32; 3] {
     let len = ab[0].hypot(ab[1]).max(1e-6);
     let mut c = chroma;
@@ -57,7 +57,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colours_survive_the_round_trip() {
+    fn oklab_round_trip() {
         for c in [[0.2, 0.5, 0.3], [0.9, 0.1, 0.1], [0.05, 0.05, 0.4], [0.5, 0.5, 0.5]] {
             let [l, a, b] = oklab(c);
             let out = paint(l, [a, b], a.hypot(b));

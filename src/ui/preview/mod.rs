@@ -1,5 +1,4 @@
-//! What `FEATHER_PREVIEW` shows: any page, with made-up data, so layouts can be checked without an
-//! account. The README lists what can be set.
+//! Sample data for `FEATHER_PREVIEW`, see docs/development.md.
 
 mod home;
 mod library;
@@ -14,22 +13,21 @@ use crate::{
 };
 use sample::Sample;
 
-/// What `FEATHER_PREVIEW_<name>` is set to.
+/// `FEATHER_PREVIEW_<name>`
 fn var(name: &str) -> Option<String> {
     std::env::var(format!("FEATHER_PREVIEW_{name}")).ok()
 }
 
-/// How far down pages start, to check their lower parts.
+/// Pages start this far down.
 pub fn scroll() -> Option<f32> {
     var("SCROLL")?.parse().ok()
 }
 
-/// The full-screen player's controls stay up so they show in screenshots, unless asked not to.
+/// For screenshots, unless `IDLE` is set
 pub fn keeps_controls() -> bool {
     config::is_preview() && var("IDLE").is_none()
 }
 
-/// An open menu, to check its size.
 pub fn menu(ctx: &egui::Context) {
     if var("MENU").is_none() {
         return;
@@ -47,7 +45,6 @@ pub fn menu(ctx: &egui::Context) {
 }
 
 impl App {
-    /// Fill the interface with made-up data, and open the page that's asked for.
     pub fn preview(&mut self) {
         let s = Sample::new();
         self.phase = Phase::Ready;
@@ -66,7 +63,6 @@ impl App {
         self.preview_page(&s);
     }
 
-    /// States of the interface to choose from.
     fn preview_options(&mut self) {
         if let Some(tab) = var("TAB") {
             self.settings_page.tab = match tab.as_str() {
@@ -100,7 +96,6 @@ impl App {
         }
     }
 
-    /// A song that's on, what comes after it, and which songs are liked.
     fn preview_player(&mut self, s: &Sample) {
         self.pb.track = s.tracks.get(2).cloned();
         self.pb.context = Some("playlist:p1".into());
@@ -108,14 +103,14 @@ impl App {
         self.pb.queue = s.tracks.iter().skip(14).take(2).cloned().collect();
         self.pb.upcoming = s.tracks.iter().skip(3).take(10).cloned().collect();
         self.engine = EngineInfo { state: EngineState::Ready, version: "2.0.0.24".into() };
-        // Another device can have the music, as "name|kind" ("Kitchen|speaker").
+        // "name|kind", like "Kitchen|speaker"
         if let Some(v) = var("REMOTE") {
             let (name, kind) = v.split_once('|').unwrap_or((&v, "smartphone"));
             self.pb.elsewhere = true;
             self.pb.playing = true;
             self.pb.remote = (!name.is_empty()).then(|| Device { name: name.into(), kind: kind.into() });
         }
-        // About every third song is liked.
+        // every third song is liked
         for (i, t) in s.made_up.iter().chain(&s.tracks).enumerate() {
             self.likes.learn(t.id.clone(), i % 3 == 1, Instant::now());
         }

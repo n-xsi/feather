@@ -1,11 +1,8 @@
-//! Home: the songs on repeat, then shelves.
-
 mod featured;
 
 use crate::ui::{prelude::*, settings::CONNECT_INFO};
 use featured::{GUTTER, featured_size};
 
-/// Space between the page's sections.
 const SECTION: f32 = 38.0;
 
 impl App {
@@ -16,7 +13,7 @@ impl App {
         let shelves = std::mem::take(&mut self.shelves);
         let has = |title: &str| shelves.iter().any(|s| s.title.eq_ignore_ascii_case(title));
 
-        // The songs played most lately, or for a new listener, just the last ones.
+        // top songs, or recent ones for new accounts
         let (title, key, songs) = if home.top_tracks.is_empty() {
             ("Recently played", "recent", &home.recent)
         } else {
@@ -26,7 +23,7 @@ impl App {
             self.featured(ui, title, key, songs);
             ui.add_space(SECTION);
         }
-        // The column has these too, when it's there and tall enough.
+        // the column has these if there's room
         if !self.page.column_jumps {
             self.jump_shelf(ui, &home.jump, SECTION);
         }
@@ -34,7 +31,7 @@ impl App {
             self.home_section(ui, "Recently played", |s, ui| s.track_cards(ui, "recent", &home.recent));
         }
 
-        // Spotify's own shelves, then Feather's for what those don't have.
+        // Spotify's shelves first, then ours for what those don't have
         for shelf in &shelves {
             self.home_section(ui, &shelf.title, |s, ui| s.spotify_cards(ui, &shelf.title, &shelf.cards));
         }
@@ -64,7 +61,7 @@ impl App {
         ui.add_space(SECTION);
     }
 
-    /// Offer Spotify's own shelves, until they're connected or turned down.
+    /// Until it's connected or turned down
     fn connect_offer(&mut self, ui: &mut Ui) {
         let offered = match self.desktop {
             DesktopState::Off => self.settings.offer_connect,
@@ -86,11 +83,11 @@ impl App {
             ui.horizontal(|ui| {
                 self.connect_button(ui);
                 if self.desktop == DesktopState::Waiting {
-                    quiet(ui, "Finish signing in in your browser.");
+                    quiet(ui, "Waiting for your browser.");
                 } else if btn(ui, "Not now", Look::Soft, true).clicked() {
                     self.settings.offer_connect = false;
                     self.be.send(Cmd::ApplySettings(self.settings.clone()));
-                    self.toast("You can connect it later in Settings, under Account");
+                    self.toast("You can still connect it in Settings > Account");
                 }
             });
         });
@@ -98,7 +95,7 @@ impl App {
     }
 }
 
-/// The page's shapes, while the first load is on its way.
+/// Placeholder for the first load
 fn bones(ui: &mut Ui) {
     let w = ui.available_width();
     let o = ui.cursor().min;

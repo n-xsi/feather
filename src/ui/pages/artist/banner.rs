@@ -1,4 +1,4 @@
-//! The picture behind the top of the artist page, which melts into it.
+//! The picture behind the top of the artist page.
 
 use crate::{
     art::art_uri,
@@ -6,21 +6,20 @@ use crate::{
 };
 use egui::{SizeHint, TextureHandle, TextureOptions, load::ImagePoll};
 
-/// How many artists' blurred pictures are kept, for going back and forth between them.
+/// For going back and forth
 const KEPT: usize = 6;
 
-/// Blurred copies of an artist's banner or photo.
+/// Blurred copies of a banner or photo
 #[derive(Clone)]
 pub struct Wash {
     light: TextureHandle,
     heavy: TextureHandle,
-    /// How bright the picture is as a whole: 0 for most, 1 for ones that are nearly white.
+    /// 0 for most pictures, 1 for nearly white ones
     bright: f32,
 }
 
 impl App {
-    /// Paint an artist's banner in `rect`, or without one, the colours of their photo. `t` is where
-    /// their name starts, 0..1 down the rect.
+    /// Without a banner it's the colours of their photo. `t` is where the name starts, 0..1.
     pub(super) fn banner(&mut self, ui: &Ui, rect: Rect, t: f32, banner: Option<&str>, photo: Option<&str>) {
         match (banner, photo) {
             (Some(url), _) => self.sharp_banner(ui, rect, t, url),
@@ -37,17 +36,17 @@ impl App {
         shade(p, rect, |y| egui::lerp(least..=1.0, smooth(y)));
     }
 
-    /// Sharp at the top, then more and more blurred and dimmed from `t`, and gone at the bottom.
+    /// Sharp at the top, more blurred and dimmer from `t` on, gone at the bottom
     fn sharp_banner(&mut self, ui: &Ui, rect: Rect, t: f32, url: &str) {
         let Some((sharp, shown)) = art_texture(ui, url, rect.width()) else { return };
         let soft = self.wash(ui, url, 256.0, [0.012, 0.05]);
         let bright = soft.as_ref().map_or(0.5, |w| w.bright);
-        // Faces are mostly in the upper half: keep more of the top than of the bottom.
+        // faces are mostly in the upper half, so cut more from the bottom
         let crop = |size: Vec2| {
             let uv = cover_uv(size, rect);
             uv.translate(vec2(0.0, uv.top() * (0.35 / 0.5 - 1.0)))
         };
-        // From 0 to 1 between two heights.
+        // 0 to 1 between two heights
         let between = |from: f32, to: f32| move |y: f32| smooth((y - from) / (to - from).max(0.01));
 
         let p = ui.painter();
@@ -60,14 +59,13 @@ impl App {
         let (deep, gone) = (between(0.1, t + 0.2), between(t + 0.15, 1.0));
         let darkest = egui::lerp(0.62..=0.80, bright);
         shade(p, rect, |y| egui::lerp(egui::lerp(0.18..=darkest, deep(y))..=1.0, gone(y)));
-        // The buttons at the top need some dark behind them.
+        // darker behind the buttons at the top
         let top = Rect::from_min_size(rect.min, vec2(rect.width(), TOP_H + 60.0));
         let dark = Backdrop::Flat(Color32::from_black_alpha(egui::lerp(60.0..=150.0, bright) as u8));
         fade(p, top, dark, 1.0, false);
     }
 
-    /// Two blurred copies of a picture, made from a version `px` wide. `sigma` is how blurred each
-    /// is, as a fraction of its width. `None` while the picture loads.
+    /// `px` is the width it's blurred at, `sigma` a fraction of that. None while the picture loads.
     fn wash(&mut self, ui: &Ui, url: &str, px: f32, sigma: [f32; 2]) -> Option<Wash> {
         let washes = &mut self.artists.washes;
         if let Some((_, w)) = washes.iter().find(|(u, _)| u == url) {
@@ -88,7 +86,7 @@ impl App {
     }
 }
 
-/// Covers `rect` with the page again, as strongly as `alpha` says for each height (0..1).
+/// Fades to the page. `alpha` takes a height, 0..1.
 fn shade(p: &Painter, rect: Rect, alpha: impl Fn(f32) -> f32) {
     let back = Backdrop::panel(p.ctx());
     strips_of(p, rect, back.texture(), alpha, |at, a| back.vertex(at, a));

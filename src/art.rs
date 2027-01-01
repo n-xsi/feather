@@ -1,12 +1,6 @@
-//! Cover art loader. Art URIs carry the size they're drawn at ("https://...#px=96"). Worker
-//! threads read the original from the disk cache (or download it), decode it and scale it to
-//! that size, so the GPU never has to shrink a big cover (wgpu has no mipmaps here, and shrunk
-//! textures shimmer while they scroll). The UI thread never touches the disk or the network,
-//! and the newest request is served first, so what's on screen loads before what scrolled past.
-//!
-//! Memory: decoded pixels are handed over once and dropped (egui keeps only the GPU texture),
-//! and covers that haven't been drawn for a while are forgotten (see `evict_unused`); they're
-//! decoded again from the disk cache if they come back into view.
+//! Cover art. URIs carry the size to draw at ("https://...#px=96"): wgpu has no mipmaps here, and
+//! big covers shimmer when the GPU scales them down. The newest request goes first, so what's on
+//! screen loads before what scrolled past.
 
 use crate::config::{hash_name, image_dir, trim_dir};
 use eframe::egui::{
@@ -22,23 +16,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How many covers load at the same time.
 const WORKERS: usize = 4;
-/// Most space for covers on the disk, in bytes.
 const DISK_SPACE: u64 = 400 * 1024 * 1024;
 
-/// When each art URI was last drawn.
 static LAST_USED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
 
-/// URI for drawing `url` at `px` wide: the size is rounded up to a few buckets so the same cover
-/// isn't decoded at many sizes.
+/// Rounds `px` up to a few sizes, or the same cover gets decoded over and over.
 pub fn art_uri(url: &str, px: f32) -> String {
     let sizes = [48u32, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536];
     let px = sizes.into_iter().find(|b| *b as f32 >= px).unwrap_or(2048);
     format!("{url}#px={px}")
 }
 
-/// Note that `uri` is on screen (or about to be).
 pub fn touch(uri: &str) {
     let now = Instant::now();
     let mut used = LAST_USED.lock().unwrap();
@@ -50,8 +39,7 @@ pub fn touch(uri: &str) {
     }
 }
 
-/// Free the textures of art not drawn in the last `max_age` (their GPU memory, and egui's
-/// bookkeeping). Cheap; call it every few seconds.
+/// Drops covers not drawn for `max_age`. They come back from the disk cache.
 pub fn evict_unused(ctx: &Context, max_age: Duration) {
     let now = Instant::now();
     let old: Vec<String> = {
@@ -66,11 +54,10 @@ pub fn evict_unused(ctx: &Context, max_age: Duration) {
     }
 }
 
-/// A cover that's loading, or what came of it.
 type Entry = Poll<Result<Arc<ColorImage>, String>>;
 type Covers = Arc<Mutex<HashMap<String, Entry>>>;
 
-/// URIs to load, the newest last.
+/// Newest last.
 #[derive(Default)]
 struct Jobs {
     queue: Mutex<Vec<String>>,
@@ -83,7 +70,6 @@ impl Jobs {
         self.added.notify_one();
     }
 
-    /// The next one to load, once there is one.
     fn take(&self) -> String {
         let mut queue = self.queue.lock().unwrap();
         loop {
@@ -114,7 +100,6 @@ impl ArtLoader {
     }
 }
 
-/// Loads one cover after the other.
 fn work(covers: &Covers, jobs: &Jobs, ctx: &Context) {
     loop {
         let uri = jobs.take();
@@ -145,7 +130,6 @@ fn load_art(uri: &str) -> Result<Arc<ColorImage>, String> {
     Ok(Arc::new(ColorImage::from_rgba_unmultiplied(size, rgba.as_raw())))
 }
 
-/// The picture as it is at `url`: a file, or from the disk cache, or downloaded into that.
 pub fn original(url: &str) -> Result<Vec<u8>, String> {
     if let Some(path) = url.strip_prefix("file://") {
         return fs::read(path).map_err(|e| e.to_string());
@@ -173,8 +157,7 @@ impl ImageLoader for ArtLoader {
         }
         let mut covers = self.covers.lock().unwrap();
         match covers.get(uri) {
-            // Handed over once: egui turns it into a texture (or the caller keeps what it needs), so
-            // the pixels aren't kept here too. Asked again, it's decoded again.
+            // egui keeps the texture, no need for a second copy
             Some(Poll::Ready(Ok(image))) => {
                 let image = image.clone();
                 covers.remove(uri);

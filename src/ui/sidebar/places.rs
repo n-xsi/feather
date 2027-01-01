@@ -1,9 +1,7 @@
-//! The sidebar's places: Home, the library, and what's under "Your music".
-
 use super::LibKind;
 use crate::ui::prelude::*;
 
-/// Height of a place, and of one on the rail.
+/// Height of a place, and on the rail
 const NAV_H: f32 = 40.0;
 const RAIL_H: f32 = 44.0;
 
@@ -28,16 +26,16 @@ static PLACES: [Place; 7] = [
     place(ic::FOLDER, "Local files", Route::Local),
 ];
 
-/// Height of all of them, with the heading of the list below.
+/// With the heading of the list below
 pub fn height(folded: bool) -> f32 {
     if folded { 6.0 * RAIL_H } else { 7.0 * NAV_H + 70.0 }
 }
 
 impl App {
-    /// The one that's open has a field behind it, which slides to the next.
+    /// The highlight slides to the open one.
     pub(super) fn side_places(&mut self, ui: &mut Ui, folded: bool) {
         let top = ui.cursor().top();
-        // The rail has no room for all of them; Library leads to the others.
+        // no room for all of them on the rail, the others are in Library
         let shown = |p: &Place| !folded || !matches!(p.to, Route::Library(Some(_)));
         let open = PLACES.iter().position(|p| shown(p) && self.is_open(&p.to));
         let back = ui.painter().add(egui::Shape::Noop);
@@ -90,7 +88,6 @@ impl App {
         self.open(to.clone());
     }
 
-    /// Whether the page that's open is this place.
     fn is_open(&self, to: &Route) -> bool {
         match (&self.nav.route, to) {
             (Route::Library(Some(LibKind::Playlist)), Route::Library(None)) => true,
@@ -99,12 +96,11 @@ impl App {
     }
 }
 
-/// Where the field behind the open place is this frame, and how much it shows. `top` is where the
-/// places start, `behind` the open one.
+/// Position and opacity of the highlight. `top` is where the places start, `behind` the open one.
 fn slide(ui: &Ui, top: f32, behind: Option<Rect>, folded: bool) -> Option<(Rect, f32)> {
     let id = Id::unique(("side-pill", folded));
     let lit = ui.ctx().animate_bool_with_time(id, behind.is_some(), 0.14);
-    // (Without an open place, it fades out where it was.)
+    // nothing open, fade out where it was
     let y = behind.map_or_else(|| ui.data(|d| d.get_temp(id.with("y"))).unwrap_or(0.0), |r| r.top() - top);
     ui.data_mut(|d| d.insert_temp(id.with("y"), y));
     let y = top + ui.ctx().animate_value_with_time(id.with("slide"), y, if lit < 0.5 { 0.0 } else { 0.14 });
@@ -113,7 +109,6 @@ fn slide(ui: &Ui, top: f32, behind: Option<Rect>, folded: bool) -> Option<(Rect,
     (lit > 0.0).then_some((r, lit))
 }
 
-/// A quiet label over a group of places.
 fn side_label(ui: &mut Ui, t: &str) {
     ui.add_space(10.0);
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());

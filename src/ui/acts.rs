@@ -1,12 +1,11 @@
-//! What a frame asks for. Pages are taken apart while they're drawn, so nothing changes under them:
-//! it's all done together once the frame is finished.
+//! What a frame asks for. It's all done after drawing, so nothing changes under a page while it's
+//! drawn.
 
 use crate::{spotify::ANY_INDEX, ui::prelude::*};
 
 pub enum Act {
-    /// Open the full-screen player, or leave it.
     Stage(bool),
-    /// Real full screen, which always has the full-screen player.
+    /// Real full screen, always with the full-screen player
     Fullscreen(bool),
     Go(Route),
     Back,
@@ -16,37 +15,33 @@ pub enum Act {
         tracks: Vec<Track>,
         index: usize,
     },
-    /// Play a collection by key, loading it first if needed.
+    /// Loads it first if needed
     PlayKey(String),
-    /// Change the songs of a playlist (by id).
     EditPlaylist(String, Edit),
     Cmd(Cmd),
 }
 
 impl Act {
-    /// Play a song of a list, and then what follows it there.
+    /// And then what comes after it in the list
     pub fn play(key: &str, tracks: &[Track], index: usize) -> Self {
         Act::Play { key: key.to_owned(), tracks: tracks.to_vec(), index }
     }
 }
 
 impl App {
-    /// Tell the backend something, once this frame is drawn.
     pub fn cmd(&mut self, c: Cmd) {
         self.acts.push(Act::Cmd(c));
     }
 
-    /// Open a page, once this frame is drawn.
     pub fn open(&mut self, r: Route) {
         self.acts.push(Act::Go(r));
     }
 
-    /// What a play button does: start something, or if it's `here`, on now, pause or go on.
+    /// For play buttons. If it's already playing (`here`), this pauses or resumes.
     pub fn play_or_pause(&mut self, here: bool, start: Act) {
         self.acts.push(if here { Act::Cmd(Cmd::TogglePause) } else { start });
     }
 
-    /// Do what this frame asked for.
     pub fn apply(&mut self) {
         for act in std::mem::take(&mut self.acts) {
             match act {
@@ -80,7 +75,7 @@ impl App {
         self.nav.open(r);
     }
 
-    /// Load what a page shows, unless that was asked for before.
+    /// Only asks once.
     pub fn request(&mut self, r: &Route) {
         let Some(key) = r.key() else { return };
         if !self.requested.insert(key) {
@@ -98,11 +93,10 @@ impl App {
         });
     }
 
-    /// Play a list, now or as soon as it's loaded.
     pub fn play_key(&mut self, key: &str) {
         match self.tracks_for(key) {
             Some(tracks) if !tracks.is_empty() => {
-                // The backend picks a random start when shuffle is on.
+                // the backend picks a random one with shuffle on
                 self.be.send(Cmd::Play { key: key.to_owned(), tracks, index: ANY_INDEX });
             }
             _ => {
@@ -115,8 +109,7 @@ impl App {
         }
     }
 
-    /// Changes to a playlist are shown right away; the backend sends it again once they're saved,
-    /// or if they couldn't be.
+    /// Shown right away. The backend sends the real playlist once it's saved, or if that failed.
     fn edit_playlist(&mut self, id: String, edit: Edit) {
         if let Some(c) = self.colls.get_mut(&format!("playlist:{id}")) {
             edit.apply(c);

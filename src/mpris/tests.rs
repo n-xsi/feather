@@ -1,5 +1,3 @@
-//! The media controls, with everything behind them.
-
 use super::{NAME, PATH, PLAYER};
 use crate::{local, model::Track, spotify::Cmd};
 use eframe::egui;
@@ -9,7 +7,6 @@ use zbus::{
     zvariant::OwnedValue,
 };
 
-/// A minute of silence: 8 kHz, 16 bit, mono.
 fn silence() -> Vec<u8> {
     let len = 60 * 16_000u32;
     let mut wav = b"RIFF".to_vec();
@@ -23,7 +20,6 @@ fn silence() -> Vec<u8> {
     wav
 }
 
-/// A silent song in this folder.
 fn song(dir: &Path, name: &str) -> Track {
     let path = dir.join(name);
     fs::write(&path, silence()).unwrap();
@@ -36,7 +32,6 @@ fn song(dir: &Path, name: &str) -> Track {
     }
 }
 
-/// Check again and again until it's true.
 fn wait(what: &str, ok: impl Fn() -> bool) {
     for _ in 0..100 {
         if ok() {
@@ -47,11 +42,10 @@ fn wait(what: &str, ok: impl Fn() -> bool) {
     panic!("never happened: {what}");
 }
 
-/// Feather's player as another program sees it.
 struct Remote(Connection);
 
 impl Remote {
-    /// Uncached, so each check asks Feather.
+    /// Without zbus's cache
     fn get<T: TryFrom<OwnedValue>>(&self, property: &str) -> Option<T> {
         let what = (PLAYER, property);
         let answer =
@@ -76,15 +70,14 @@ impl Remote {
     }
 }
 
-/// Plays a silent file through the real backend and controls it from another connection, as a
-/// media key would. Needs a sound output, and a bus and folders of its own:
+/// Needs a sound output and its own bus:
 /// `dbus-run-session -- cargo test --release -- --ignored media_controls`
 #[test]
 #[ignore = "needs a session bus and sound"]
 fn media_controls_reach_the_player() {
     let dir = std::env::temp_dir().join(format!("feather-mpris-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    // Safety: run on its own (see above), so nothing else reads the environment meanwhile.
+    // SAFETY: runs on its own, see above
     unsafe {
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         std::env::set_var("XDG_CACHE_HOME", &dir);

@@ -1,33 +1,30 @@
-//! Keeping Spotify on the lineup: it plays through the list it was given last, so when that no
-//! longer matches ours, it has to be told before the current song ends.
+//! Spotify plays the last list it got. If ours has changed since, it has to know before the song
+//! ends.
 
 use super::Backend;
 use crate::{local, spotify::Repeat};
 use std::time::{Duration, Instant};
 
-/// How long before a song ends our next one is put in Spotify's queue.
+/// Our next song goes into Spotify's queue this long before the end.
 const HANDOFF_MS: u64 = 10_000;
-/// How long before a song ends to switch over ourselves, just before Spotify would play its own
-/// next.
+/// Just before Spotify would play its own next song
 const SWITCH_MS: u64 = 700;
 
 #[derive(Default)]
 pub(super) struct Steering {
-    /// When set, re-send the lineup at this time (Spotify drifted off it).
+    /// When to send the lineup again, if Spotify went off it
     pub fix_at: Option<Instant>,
-    /// Soloist was asked whether it's still the device playing before the lineup is re-sent:
-    /// another device taking over also looks like Spotify drifting off it.
+    /// Asked Soloist if it's still the active device. Another device taking over looks the same.
     pub fix_asked: bool,
-    /// Our next track, put in Spotify's queue so it follows the current one without a gap.
+    /// Our next song, already in Spotify's queue so there's no gap
     pub handoff: Option<String>,
-    /// The current track isn't part of the lineup (autoplay or another app).
+    /// Not one of ours (autoplay or another app)
     pub foreign: bool,
-    /// Old entries in Spotify's own queue (Feather never adds there); cleared on the next play.
+    /// Left over in Spotify's queue, skipped on the next play
     pub stale: usize,
 }
 
 impl Backend {
-    /// When the run loop should wake up for lineup work.
     pub(super) fn next_wake(&self) -> Instant {
         let far = Instant::now() + Duration::from_secs(3600);
         if self.files.on {
@@ -40,8 +37,7 @@ impl Backend {
             return far;
         }
         let Some(left) = self.time_left() else { return far };
-        // Hand our next track to Spotify's queue a little before the end; if that can't be done
-        // (or it went stale), switch over ourselves.
+        // if the handoff didn't work or is out of date, switch ourselves
         let hand_over = self.handoff_target().is_some() && self.steering.handoff.is_none();
         let before = if hand_over { HANDOFF_MS } else { SWITCH_MS };
         Instant::now() + Duration::from_millis(left.saturating_sub(before))
@@ -67,7 +63,7 @@ impl Backend {
                 return;
             }
         } else if self.steering.handoff.is_some() && self.steering.handoff == target {
-            // It still matches the lineup, so it will play by itself.
+            // still the right one, it plays by itself
             return;
         }
         if left <= SWITCH_MS + 200 {
@@ -75,14 +71,13 @@ impl Backend {
         }
     }
 
-    /// Spotify played something we didn't send.
     async fn return_to_lineup(&mut self) {
         let asked = std::mem::take(&mut self.steering.fix_asked);
         if !self.lineup.managed || !self.steering.foreign || self.pb.elsewhere {
             return;
         }
         if !asked {
-            // Ask Soloist first, then decide when it answers (see `on_playback_state`).
+            // continues in `on_playback_state`
             self.steering.fix_asked = true;
             return self.engine.get_state();
         }
@@ -91,28 +86,26 @@ impl Backend {
         }
     }
 
-    /// The song is about to end and Spotify doesn't have our next one.
+    /// Spotify doesn't have our next song and this one is about to end.
     async fn switch_over(&mut self) {
         match self.lineup.advance() {
             Some(t) => {
                 log::info!("queue changed: continuing with \"{}\"", t.name);
                 self.start_track(t).await;
             }
-            // Nothing left of ours. Radio picks may still be on their way (they start the
-            // next song when they arrive); otherwise let Spotify carry on.
+            // radio songs are on their way and start when they're here
             None if self.lineup.radio && self.radio.busy => {}
             None => self.engine.skip_next(),
         }
     }
 
-    /// How much of the current song is left (ms), if its length is known.
+    /// In ms, if the length is known
     fn time_left(&self) -> Option<u64> {
         let length = self.pb.track.as_ref()?.duration_ms;
         (length > 0).then(|| length.saturating_sub(self.pb.position_now()))
     }
 
-    /// The track to hand to Spotify's queue before the current one ends: our next one, unless
-    /// it's a local file (those are played by Feather itself).
+    /// None for a local file, Spotify can't play that.
     fn handoff_target(&self) -> Option<String> {
         if !self.lineup.managed || self.pb.repeat == Repeat::One {
             return None;

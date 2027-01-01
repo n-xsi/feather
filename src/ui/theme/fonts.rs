@@ -1,4 +1,4 @@
-//! The typefaces: Figtree, and what the system has for everything it can't write.
+//! Figtree, and the system's fonts for what it doesn't have.
 
 use super::{
     faces::{Faces, portable_faces, windows_faces},
@@ -8,10 +8,10 @@ use crate::ui::bidi;
 use eframe::egui::{self, FontData, FontDefinitions, FontFamily, FontId, epaint::text::VariationCoords};
 use std::sync::Arc;
 
-/// Feather's typeface, in one file for every weight, and its digits for times (see assets/fonts).
+/// All weights in one file. The digits are for times, see assets/fonts.
 const FIGTREE: &[u8] = include_bytes!("../../../assets/fonts/Figtree.ttf");
 const FIGTREE_DIGITS: &[u8] = include_bytes!("../../../assets/fonts/Figtree-digits.ttf");
-/// The app's mark as the letter F, and with the name beside it as L.
+/// F is the mark, L the logo with the name
 const MARK: &[u8] = include_bytes!("../../../assets/fonts/mark.ttf");
 
 fn named(name: &str) -> FontFamily {
@@ -30,29 +30,28 @@ pub fn heavy(size: f32) -> FontId {
 pub fn icon(size: f32) -> FontId {
     FontId::new(size, named("icons"))
 }
-/// For times: every digit is equally wide.
+/// For times, all digits are equally wide
 pub fn digits(size: f32) -> FontId {
     FontId::new(size, named("digits"))
 }
-/// For the app's mark and logo: the mark is as high as the font's size.
+/// The mark is as high as the font size.
 pub fn mark_font(height: f32) -> FontId {
     FontId::new(height, named("mark"))
 }
 
-/// For text while it's typed. A text field needs its text in reading order, so nothing can put
-/// right-to-left words in their places there (see `bidi`): they get a font that has it all.
+/// For text fields. They need the text in reading order, so right-to-left words can't be put in
+/// their places there (see `bidi`) and need one font that has everything.
 pub fn typed(text: &str, size: f32) -> FontId {
     if bidi::has_rtl(text) { FontId::new(size, named("rtl")) } else { body(size) }
 }
 
-/// `font` for a right-to-left word. In regular weight the full-screen player's font won't do: Segoe
-/// UI Variable has two letters of Hebrew, and words with those would come from two fonts.
+/// Segoe UI Variable has two letters of Hebrew, so words with those would be a mix of two fonts.
 pub fn for_rtl(font: &FontId) -> FontId {
     if font.family == named("stage") { FontId::new(font.size, named("rtl")) } else { font.clone() }
 }
 
-/// The system's faces in each weight: what the full-screen player is set in, and what writes
-/// everything Figtree has no letters for. The heavier ones fall back to the regular ones.
+/// For full screen, and for what Figtree doesn't have. Heavier weights fall back to the regular
+/// one.
 struct System {
     regular: Vec<String>,
     semibold: Vec<String>,
@@ -88,13 +87,13 @@ pub fn install_fonts(ctx: &egui::Context) {
         key.to_owned()
     };
     let text = figtree("figtree", FIGTREE, 430.0);
-    // What Figtree leaves goes to a font with whole alphabets first (see `for_rtl`).
+    // fonts with whole alphabets first, see `for_rtl`
     let mut rest = system.regular.clone();
     if !portable {
         rest.retain(|k| !faces.rtl.contains(k));
         rest.splice(0..0, faces.rtl.iter().cloned());
     }
-    // Each weight and purpose is a family of its own: its own faces, then those of another.
+    // one family per weight and use, with its own fonts first
     let families = [
         ("digits", vec![figtree("figtree-digits", FIGTREE_DIGITS, 460.0), text.clone()], &rest),
         ("semibold", vec![figtree("figtree-semibold", FIGTREE, 560.0)], &system.semibold),

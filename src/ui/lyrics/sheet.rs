@@ -1,5 +1,3 @@
-//! Lyrics with times: the sheet follows the song, and can be scrolled by hand.
-
 use super::{
     PIN,
     lane::lane_galley,
@@ -12,29 +10,27 @@ use crate::{
 };
 use std::cell::OnceCell;
 
-/// How much larger the current line is than the others.
+/// Scale of the current line
 const GROW: f32 = 1.08;
-/// Lines light up a little before they're sung, to have moved into place by then.
+/// Lines start early, so they're in place when they're sung.
 const LEAD_MS: u64 = 250;
-/// After scrolling by hand, it goes back to following the song after this many seconds.
+/// Follows the song again this long after scrolling by hand.
 const BROWSE_SECS: f64 = 3.0;
 
-/// The sheet's state between frames.
 pub struct Sheet {
     made_for: Form,
     pub(super) rows: Vec<Row>,
-    /// The current row.
+    /// The current row
     pub(super) cur: usize,
-    /// When it was last drawn.
     drawn_at: f64,
-    /// Moved by hand: how far, and until when.
+    /// Scrolled by hand: how far, and until when
     browse: f32,
     pub(super) browse_until: f64,
-    /// Something is still moving.
+    /// Still moving
     pub(super) busy: bool,
 }
 
-/// What a sheet is made for: other words, or another size, take a new one.
+/// A new sheet is made when any of this changes.
 struct Form {
     uri: String,
     serial: u64,
@@ -50,54 +46,51 @@ impl Form {
     }
 }
 
-/// What the rows have in common in a frame.
+/// Same for all rows in a frame
 pub struct View<'a> {
     pub lines: &'a [LyricLine],
     pub area: Rect,
     pub backdrop: Backdrop,
-    /// Lines can be clicked to jump there.
+    /// Lines can be clicked
     pub live: bool,
     pub playing: bool,
-    /// The song's lines start on the right.
+    /// Lines start on the right
     pub rtl: bool,
-    /// The size of its text, how much larger than that it's laid out, and the size that makes.
+    /// Text size, how much larger it's laid out, and the result
     pub size: f32,
     pub over: f32,
     em: f32,
     pub now: f64,
-    /// Seconds since the last frame. None if the sheet wasn't on screen just before: everything
-    /// starts in place then.
+    /// None if it wasn't on screen before. Everything starts in place then.
     pub dt: Option<f32>,
-    /// Where the song is, in ms.
+    /// Song position in ms
     pub clock: f64,
-    /// The font atlas's image, once something needs it (copying it takes a while).
+    /// The font atlas. Copying it is slow, so only when needed.
     pub atlas: OnceCell<egui::ColorImage>,
 }
 
-/// A row as it's laid out in a frame.
 pub struct Laid<'a> {
-    /// The voices of a line. A pause has none.
+    /// Empty for a pause
     pub voices: Vec<Voice<'a>>,
-    /// The size they're shown at, next to the one they're laid out at.
+    /// Shown size / laid out size
     pub scale: f32,
-    /// Where it starts, from the first row, and how high it is.
+    /// From the first row
     top: f32,
     pub h: f32,
 }
 
-/// What one voice sings of a line: the main one, or the backing vocals under it.
+/// The main voice, or the backing vocals under it
 pub struct Voice<'a> {
     pub lane: &'a Lane,
     pub galley: Arc<Galley>,
-    /// Its text size, and its top below that of the line, as laid out.
+    /// Text size, and the distance from the top of the line
     pub em: f32,
     pub y: f32,
-    /// How bright it is, next to the main one.
+    /// Brightness next to the main voice
     pub gain: f32,
 }
 
 impl App {
-    /// Lines can be clicked to jump there if `live`.
     pub(super) fn timed_sheet(
         &mut self,
         ui: &mut Ui,
@@ -111,14 +104,14 @@ impl App {
         let (clock, playing) = (self.clock.ms(), self.pb.playing);
         let (uri, serial) = (self.lyrics.asked_for.clone(), self.lyrics.serial);
         let form = Form { uri, serial, width: area.width(), size, ppp };
-        // Coming back to it, or to other words of the same song, starts in place.
+        // no animation when coming back, or for better lyrics of the same song
         let old = self.lyrics.sheet.take().filter(|s| s.made_for.is(&form));
         let mut sheet = old.unwrap_or_else(|| Sheet::new(form, lines));
 
         let dt = (now - sheet.drawn_at <= 1.0).then_some((now - sheet.drawn_at) as f32);
         sheet.drawn_at = now;
-        // The text is laid out larger than it's shown, and shrunk: letters that move by less than a
-        // pixel a frame would flicker between sharp and soft otherwise.
+        // laid out larger and scaled down. Letters that move less than a pixel per frame would
+        // flicker between sharp and soft
         let over = (130.0 / (size * GROW * ppp)).clamp(1.0, 2.0);
         let view = View {
             lines,
@@ -160,8 +153,7 @@ impl Sheet {
         }
     }
 
-    /// Moves everything on to this frame, and draws it. Returns where in the song to go, if a line
-    /// was clicked.
+    /// Returns where to jump if a line was clicked.
     fn show(&mut self, ui: &mut Ui, v: &View) -> Option<u64> {
         self.busy = false;
         let cur = row_at(&self.rows, v.lines, v.clock as u64 + LEAD_MS);
@@ -176,7 +168,7 @@ impl Sheet {
         picked
     }
 
-    /// Scrolling by hand. Returns how far the wheel turned.
+    /// By hand. Returns how far the wheel turned.
     fn scroll(&mut self, ui: &Ui, v: &View) -> f32 {
         let over = ui.ctx().pointer_hover_pos().is_some_and(|p| v.area.contains(p));
         let wheel = if over { ui.input(|i| i.smooth_scroll_delta.y) } else { 0.0 };
@@ -193,14 +185,13 @@ impl Sheet {
         wheel
     }
 
-    /// Works out how lit each row is, then its size, then where it belongs.
     fn lay_out<'a>(&mut self, ui: &Ui, v: &View<'a>) -> Vec<Laid<'a>> {
         let pos = v.clock as u64;
         let mut top = 0.0;
         let mut out = Vec::with_capacity(self.rows.len());
         for (i, r) in self.rows.iter_mut().enumerate() {
             let on = match r.kind {
-                // Lines can overlap: both are lit until the first one ends.
+                // lines can overlap, both are lit then
                 RowKind::Line(x) => i == self.cur || (i < self.cur && i + 3 > self.cur && v.lines[x].end > pos),
                 RowKind::Break { end, .. } => i == self.cur && pos + LEAD_MS < end,
             };
@@ -223,11 +214,10 @@ impl Sheet {
         out
     }
 
-    /// Moves the rows towards where they belong, with the current one at its place in the sheet.
     fn settle(&mut self, v: &View, laid: &[Laid], moved: bool, wheel: f32) {
         let middle = |i: usize| laid[i].top + laid[i].h / 2.0;
         let cur = middle(self.cur);
-        // By hand, it goes no further than its ends.
+        // stop at the first and last line
         self.browse = self.browse.clamp(cur - middle(laid.len() - 1), cur - middle(0));
         let shift = v.area.height() * PIN - cur + self.browse;
         let browsing = self.browse_until > v.now;
@@ -239,7 +229,7 @@ impl Sheet {
                 continue;
             };
             if browsing {
-                // Follow the wheel exactly; what's left of other movement settles on top of it.
+                // follow the wheel right away, the springs do the rest
                 r.y.x += wheel;
                 r.goal += wheel;
                 r.hold = 0.0;
@@ -255,9 +245,9 @@ impl Sheet {
     }
 }
 
-/// Lays out what's sung in a line. Returns that, and how high it is.
+/// Also returns the height.
 fn voices_of<'a>(ui: &Ui, v: &View, line: &'a LyricLine) -> (Vec<Voice<'a>>, f32) {
-    // A second singer is always across from the first.
+    // the second singer is on the other side
     let right = v.rtl != line.second;
     let lay_out = |lane: &'a Lane, em: f32, y: f32, gain: f32| {
         let galley = lane_galley(ui, &lane.text, &heavy(em), v.area.width() * v.over, right);

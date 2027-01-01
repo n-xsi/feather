@@ -1,5 +1,3 @@
-//! A made-up home page, and shelves like Spotify's.
-
 use super::{
     sample::{ALBUMS, ARTISTS, Sample},
     var,
@@ -12,7 +10,7 @@ impl App {
             Some(h) => Home { jump: h.albums.iter().skip(8).take(5).map(shortcut).collect(), ..h.clone() },
             None => made_up(s),
         });
-        // As if Spotify's own home page was connected.
+        // as if Spotify's home page was connected
         if var("SHELVES").is_some() {
             self.desktop = DesktopState::On;
             self.shelves = shelves(s);

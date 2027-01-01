@@ -1,5 +1,3 @@
-//! Cards for the home page's shelves.
-
 use super::{
     Card,
     lists::List,
@@ -17,11 +15,10 @@ use crate::{
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 
-/// Pictures on cards are at least this wide.
 const PICTURE_PX: u32 = 300;
 
 impl Desktop {
-    /// Cards for these URIs, keyed by URI. What can't be shown is left out.
+    /// By URI, without the ones that can't be shown
     pub(super) async fn cards(&self, uris: &[String]) -> Result<HashMap<String, Card>> {
         let mut out = HashMap::new();
         let mut seen = HashSet::new();
@@ -61,7 +58,6 @@ fn playlist(uri: &str, l: List) -> Card {
     }
 }
 
-/// A card from what `Desktop::metadata` says about an artist, album or song.
 fn detail(kind: u32, uri: &str, m: Msg) -> Option<Card> {
     let id = uri_id(uri);
     Some(match kind {

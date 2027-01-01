@@ -1,4 +1,4 @@
-//! Unison: lyrics added by the people who use Better Lyrics.
+//! From the users of Better Lyrics
 
 use super::{ask, first_artist, plain_lines, same_song, seconds};
 use crate::{
@@ -22,7 +22,7 @@ pub async fn find(t: &Track) -> Result<Lyrics> {
     let id = if t.uri.starts_with("spotify:track:") { t.id.as_str() } else { "" };
     let by_name = [("song", t.name.as_str()), ("artist", first_artist(t)), ("duration", secs.as_str())];
     let asked = ask(URL, &[&by_name[..], &[("spotify", id)]].concat()).await;
-    // It answers "unavailable" while it works out which song a Spotify id is.
+    // "unavailable" means it's still looking up the Spotify id
     let linking = |e: &Error| {
         e.downcast_ref::<reqwest::Error>().and_then(|e| e.status()) == Some(StatusCode::SERVICE_UNAVAILABLE)
     };
@@ -45,7 +45,7 @@ fn read(t: &Track, v: &Value) -> Lyrics {
         "lrc" => Lyrics::with(lrc::timed_lines(lrc::parse(body)), Vec::new()),
         _ => Lyrics::with(Vec::new(), plain_lines(body)),
     };
-    // Its licence asks for a link to the song there, and to who added the lyrics.
+    // the license wants a link to the song and to who added it
     let page = format!("https://unison.betterlyrics.org/song/{}", urlencode(text("videoId")));
     let mut credit = vec![("Unison".to_owned(), page)];
     let by = &d["submitter"];
@@ -61,7 +61,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn unison_answers_are_checked_and_credited() {
+    fn unison_answer() {
         let t = song("Night Drive (feat. Someone)", "Nova Lane", 200);
         let v = json!({"data": {"videoId": "ab c", "song": "Night drive", "artist": "Nova Lane & Friends",
             "format": "lrc", "lyrics": "[00:01.00]Hi\n[02:50.00]Bye",

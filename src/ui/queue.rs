@@ -1,22 +1,18 @@
-//! What plays next, and what can be done with it. The column shows it, and all of it is on a page of
-//! its own.
-
 use crate::ui::{prelude::*, reorder::reorder};
 
-/// Where a song has its place, which decides what can be done with it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slot {
     Now,
-    /// In the user's own queue.
+    /// In the queue
     Queued(usize),
-    /// Further down the list that's playing.
+    /// Later in the list that's playing
     Next(usize),
-    /// Among the similar songs that follow that.
+    /// One of the similar songs after that
     Similar(usize),
 }
 
 impl Slot {
-    /// What the cross on its row does, if it has one.
+    /// Tooltip of the cross on its row
     pub fn cross(self) -> Option<&'static str> {
         match self {
             Slot::Queued(_) => Some("Remove from queue"),
@@ -26,18 +22,16 @@ impl Slot {
     }
 }
 
-/// Everything after the song on now.
 pub struct Ahead {
     pub queue: Vec<Track>,
-    /// The next songs of the list that's playing, and which list that is.
+    /// From the list that's playing
     pub list: Vec<Track>,
     pub heading: String,
-    /// Similar songs, where those play next.
     pub similar: Vec<Track>,
 }
 
 impl App {
-    /// What plays next, as a copy: drawing it can change it.
+    /// A copy, since drawing it can change it
     pub fn ahead(&self) -> Ahead {
         let from = self.pb.context.as_deref().map(|k| self.context_title(k)).unwrap_or_default();
         let similar = self.pb.radio || self.pb.upcoming.is_empty();
@@ -49,7 +43,7 @@ impl App {
         }
     }
 
-    /// The songs of the queue, each drawn by `row`. They can be dragged to another place.
+    /// Can be reordered by dragging.
     pub fn queued_rows(
         &mut self,
         ui: &mut Ui,
@@ -71,19 +65,17 @@ impl App {
         }
     }
 
-    /// Play a song that comes later now, or pause the one that's on.
     pub fn play_slot(&mut self, slot: Slot, t: &Track) {
         self.acts.push(match slot {
             Slot::Now => Act::Cmd(Cmd::TogglePause),
             Slot::Queued(i) => Act::Cmd(Cmd::JumpQueue(i)),
             Slot::Next(i) => Act::Cmd(Cmd::JumpNext(i)),
-            // On its own, followed by others like it.
+            // a single song, so radio follows
             Slot::Similar(_) => Act::play("radio", std::slice::from_ref(t), 0),
         });
     }
 
-    /// What can be done with a song that comes later. The queue's page has a little more of it than the
-    /// column.
+    /// The queue page has a few more entries than the column.
     pub fn slot_menu(&mut self, ui: &mut Ui, t: &Track, slot: Slot, page: bool) {
         if slot != Slot::Now && menu_pick(ui, ic::PLAY, "Play now") {
             self.play_slot(slot, t);
@@ -131,9 +123,8 @@ impl App {
         }
     }
 
-    // Changes show right away: the player's word on them comes a moment later.
+    // changes show right away, the backend confirms them a moment later
 
-    /// Take a song out of what plays next.
     pub fn drop_slot(&mut self, slot: Slot) {
         match slot {
             Slot::Queued(i) if i < self.pb.queue.len() => {
@@ -145,7 +136,6 @@ impl App {
         }
     }
 
-    /// Move a song of the queue to another place in it.
     pub fn move_queued(&mut self, from: usize, to: usize) {
         if from < self.pb.queue.len() && from != to {
             let t = self.pb.queue.remove(from);

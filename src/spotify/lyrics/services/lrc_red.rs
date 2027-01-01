@@ -1,4 +1,4 @@
-//! lrc.red: often timed word by word. Only asked when `CONTACT` is filled in.
+//! Often has word times. Only used if `CONTACT` is set.
 
 use super::{album_name, ask, client, first_artist, same_song, seconds};
 use crate::{
@@ -31,7 +31,7 @@ pub async fn find(t: &Track) -> Result<Lyrics> {
     Ok(Lyrics::with(ttml::parse(&xml)?, Vec::new()).credited(&[("lrc.red", "https://lrc.red")]))
 }
 
-/// The address of the best of lrc.red's results: words before lines, then the closest length.
+/// Word times first, then the closest length
 fn pick(t: &Track, v: &Value) -> Option<String> {
     let want = t.duration_ms as f64 / 1000.0;
     v["results"]
@@ -54,13 +54,13 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn lrc_red_prefers_words_then_length() {
+    fn lrc_red_pick() {
         let t = song("Song", "Nova Lane", 200);
         let r = |kind: &str, dur: f64, url: &str| json!({"track_name": "Song", "artist_name": "Nova Lane", "duration": dur, "timing_type": kind, "lyricsUrl": url});
         let u = |n: u32| format!("https://lrc.red/l/{n}");
         let v = json!({"results": [r("line", 200.0, &u(1)), r("word", 204.0, &u(2)), r("word", 201.0, &u(3)), r("word", 260.0, &u(4))]});
         assert_eq!(pick(&t, &v), Some(u(3)));
-        // Only ever followed to lrc.red itself.
+        // only lrc.red itself
         assert_eq!(pick(&t, &json!({"results": [r("word", 200.0, "https://example.org/l")]})), None);
     }
 }

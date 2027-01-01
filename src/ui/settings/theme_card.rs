@@ -1,17 +1,17 @@
-//! A theme to pick: a small window in its colours, with its name below.
+//! A theme in Settings: a small window in its colours, and the name.
 
 use crate::ui::{appearance::Colors, glass, oklab::paint, prelude::*, window::frame_between};
 use egui::{Mesh, epaint::WHITE_UV};
 
-/// Height of the name below the window.
+/// The name
 pub const LABEL_H: f32 = 32.0;
 
-/// A theme's card. Returns whether it was picked.
+/// Returns whether it was picked.
 pub fn theme_card(ui: &mut Ui, r: Rect, key: &str, name: &str, on: bool, theme: Colors) -> bool {
     card(ui, r, key, name, on, |p, r| mini_window(p, r, theme.seed()))
 }
 
-/// The card for colours that follow the music: a window in those of three covers.
+/// Follows the music, so it shows the colours of three covers.
 pub fn music_card(ui: &mut Ui, r: Rect, name: &str, on: bool) -> bool {
     card(ui, r, name, name, on, |p, r| {
         for (i, hue) in [20.0, 160.0, 255.0].into_iter().enumerate() {
@@ -23,7 +23,6 @@ pub fn music_card(ui: &mut Ui, r: Rect, name: &str, on: bool) -> bool {
     })
 }
 
-/// Where another one can be made.
 pub fn new_card(ui: &mut Ui, r: Rect, label: &str) -> bool {
     card(ui, r, label, label, false, |p, r| {
         p.rect_filled(r, R_CARD, tone().hover);
@@ -35,7 +34,7 @@ fn card(ui: &mut Ui, r: Rect, key: &str, name: &str, on: bool, draw: impl FnOnce
     let resp = ui.interact(r, Id::unique(("theme", key)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
     let window = Rect::from_min_max(r.min, r.max - vec2(0.0, LABEL_H));
     draw(ui.painter(), window);
-    // A ring around the one that's picked, and a fainter one under the pointer.
+    // a ring around the picked one, a fainter one on hover
     let lit = hover_t(ui, resp.id, resp.hovered());
     let ring = Stroke::new(2.0, if on { TEXT } else { tone().dim.gamma_multiply(0.45 * lit) });
     ui.painter().rect_stroke(window.expand(4.0), R_CARD + 4, ring, egui::StrokeKind::Inside);
@@ -46,11 +45,11 @@ fn card(ui: &mut Ui, r: Rect, key: &str, name: &str, on: bool, draw: impl FnOnce
     resp.clicked()
 }
 
-/// A small Feather in the style that's on: the frame with its sidebar, a page and the player bar.
+/// A small Feather window, solid or glass like the real one
 fn mini_window(p: &Painter, r: Rect, theme: Seed) {
     let (glass, mut t) = (glass::on(), theme.tones());
     if glass {
-        // About the lightest and the darkest place behind the panels, and what panels add to them.
+        // about the lightest and darkest spot behind the panels, and what a panel adds
         let back = |l: f32, hue: [f32; 2]| paint(l + theme.level, hue, 0.085 * hue[0].hypot(hue[1]).min(1.3));
         let (frame, page) = ([back(0.34, theme.main), back(0.20, theme.other)], Color32::from_white_alpha(18));
         t = Tones { frame, page, ..theme.on_glass() };
@@ -73,7 +72,7 @@ fn mini_window(p: &Painter, r: Rect, theme: Seed) {
             p.rect_stroke(r, 6, Stroke::new(1.0, Color32::from_white_alpha(38)), egui::StrokeKind::Inside);
         }
     };
-    // The sidebar, which has a panel only if that's of glass.
+    // only glass has a panel behind the sidebar
     if glass {
         panel(Rect::from_min_max(at(0.025, 0.06), at(0.25, 0.75)));
     }
@@ -82,7 +81,7 @@ fn mini_window(p: &Painter, r: Rect, theme: Seed) {
     for (i, long) in [0.09, 0.12, 0.07, 0.11, 0.08].into_iter().enumerate() {
         line(0.06, 0.26 + i as f32 * 0.105, long, 3.0, t.dim.gamma_multiply(if i == 0 { 1.0 } else { 0.6 }));
     }
-    // The page: a title, covers and two songs, one of them on now.
+    // page
     panel(Rect::from_min_max(at(0.27, 0.06), at(0.965, 0.75)));
     line(0.32, 0.15, 0.22, 5.0, TEXT);
     for (i, fill) in [t.lifted, t.raised, t.lifted, t.raised].into_iter().enumerate() {
@@ -91,7 +90,7 @@ fn mini_window(p: &Painter, r: Rect, theme: Seed) {
     }
     line(0.32, 0.575, 0.19, 3.0, t.live);
     line(0.32, 0.655, 0.25, 3.0, t.dim.gamma_multiply(0.6));
-    // The player bar.
+    // player
     let bar = Rect::from_min_max(at(if glass { 0.025 } else { 0.035 }, 0.80), at(0.965, 0.945));
     panel(bar);
     line(0.075, 0.86, 0.16, 3.0, TEXT.gamma_multiply(0.85));

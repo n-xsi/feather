@@ -1,13 +1,11 @@
-//! Self-update from GitHub Releases.
+//! Self-update from GitHub releases.
 //!
-//! A check asks GitHub for the latest release. If it is newer, its zip is downloaded, checked
-//! against the `.sha256` file published next to it, and the program (`feather.exe`, or
-//! `feather-player` on Linux) is taken out of it. The running program is then renamed to
-//! `feather.old.exe` / `feather-player.old` (Windows and Linux both allow renaming a running
-//! program) and the new one put in its place, so the next start runs the new version. The old file
-//! is deleted on the next start. On macOS the same happens to all of `Feather.app`.
+//! Downloads the zip of a newer release, checks it against its `.sha256` and takes the program out.
+//! The running one is renamed to `feather.old.exe` or `feather-player.old` (Windows and Linux allow
+//! that) and the new one takes its place. The old file is deleted on the next start. On macOS it's
+//! the whole `Feather.app`.
 //!
-//! Work runs on a background thread; the UI polls `Updater::state`.
+//! Runs on its own thread, the UI looks at `Updater::state`.
 
 mod install;
 #[cfg(windows)]
@@ -28,12 +26,11 @@ use std::{
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Where every version's changes are listed.
 pub const CHANGES_URL: &str = "https://feather.nxsi.dev/changelog";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum State {
-    /// Updates don't apply to this copy (a development build, or a preview).
+    /// With the reason, like a development build
     Disabled(&'static str),
     Idle,
     Checking,
@@ -44,7 +41,7 @@ pub enum State {
         done: u64,
         total: u64,
     },
-    /// The new version is in place; it runs after a restart.
+    /// In place, runs after a restart
     Ready(String),
     Failed(String),
 }
@@ -79,7 +76,7 @@ impl Updater {
         self.state.lock().unwrap().clone()
     }
 
-    /// Shows a given state, for layout previews.
+    /// For previews
     pub fn preview(&self, s: State) {
         self.set(s);
     }
@@ -89,8 +86,8 @@ impl Updater {
         self.ctx.request_repaint();
     }
 
-    /// Look for a newer release; with `install`, download and install it straight away.
-    /// Does nothing while busy, disabled, or once an update is waiting for a restart.
+    /// With `install` it's also installed. Does nothing while busy, disabled or waiting for a
+    /// restart.
     pub fn check(&self, install: bool) {
         let state = self.state();
         if state.busy() || matches!(state, State::Disabled(_) | State::Ready(_)) {
@@ -108,7 +105,7 @@ impl Updater {
         });
     }
 
-    /// Download and install a release found by `check`.
+    /// Installs what `check` found.
     pub fn install(&self) {
         if let State::Available(r) = self.state() {
             self.in_background("update-install", move |me| me.run_install(r));

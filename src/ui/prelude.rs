@@ -1,5 +1,3 @@
-//! What nearly every part of the interface uses.
-
 pub(super) use super::{
     App,
     acts::Act,

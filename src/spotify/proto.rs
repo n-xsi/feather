@@ -1,7 +1,6 @@
-//! Just enough protobuf to talk to Spotify's own services: read fields by number, write fields
-//! by number. Messages that end early or make no sense simply read as having fewer fields.
+//! Just enough protobuf for Spotify's own services. A broken message reads as one with fewer
+//! fields.
 
-/// One message's bytes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Msg<'a>(pub &'a [u8]);
 
@@ -9,7 +8,7 @@ pub struct Msg<'a>(pub &'a [u8]);
 pub enum Val<'a> {
     Int(u64),
     Bytes(&'a [u8]),
-    /// A fixed-width number; nothing Feather reads uses them.
+    /// Nothing we read uses these.
     Fixed,
 }
 
@@ -86,7 +85,6 @@ impl<'a> Msg<'a> {
         self.bytes(n).map(Msg)
     }
 
-    /// Text, empty when missing or not text.
     pub fn text(self, n: u32) -> String {
         self.bytes(n).and_then(|b| std::str::from_utf8(b).ok()).unwrap_or("").to_owned()
     }
@@ -101,7 +99,7 @@ impl<'a> Msg<'a> {
             .unwrap_or(0)
     }
 
-    /// A zigzag-encoded number (`sint32`).
+    /// zigzag (`sint32`)
     pub fn sint(self, n: u32) -> i64 {
         let v = self.int(n);
         (v >> 1) as i64 ^ -((v & 1) as i64)
@@ -141,7 +139,7 @@ impl Out {
         self.bytes(n, &m.0)
     }
 
-    /// Several small numbers in one field (a packed repeated enum).
+    /// packed repeated enum
     pub fn packed(self, n: u32, vals: &[u32]) -> Self {
         let mut inner = Out::default();
         for v in vals {
@@ -179,12 +177,12 @@ mod tests {
     }
 
     #[test]
-    fn broken_input_just_ends() {
-        // A length that runs past the end, an unfinished number, an unknown wire type.
+    fn broken_input() {
+        // too long, unfinished, unknown wire type
         for b in [&[0x0a, 0x7f, 1][..], &[0x08, 0x80], &[0x0b], &[0xff; 12]] {
             assert_eq!(Msg(b).fields().count(), 0);
         }
-        // What came before the damage is still read.
+        // what came before the damage is still there
         assert_eq!(Msg(&[0x08, 5, 0x12, 0x50]).int(1), 5);
     }
 }

@@ -1,5 +1,3 @@
-//! Where the user is, and how they got there.
-
 use super::sidebar::LibKind;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -13,18 +11,15 @@ pub enum Route {
     Artist(String),
     Settings,
     Lyrics,
-    /// Everything saved, or only one kind of it, as a grid.
+    /// `None` is everything
     Library(Option<LibKind>),
-    /// Music files on this PC.
     Local,
-    /// Everything that plays next, to manage it.
     Queue,
-    /// Songs played before.
     History,
 }
 
 impl Route {
-    /// What a list of songs, or a place in the sidebar, is known by.
+    /// Like "playlist:ID", for lists and sidebar entries
     pub fn key(&self) -> Option<String> {
         match self {
             Route::Liked => Some("liked".into()),
@@ -50,7 +45,6 @@ impl Route {
     }
 }
 
-/// The page that's open, and those to go back and forward to.
 #[derive(Default)]
 pub struct Nav {
     pub route: Route,

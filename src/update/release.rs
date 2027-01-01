@@ -1,17 +1,13 @@
-//! Asking GitHub for the latest release.
-
 use super::VERSION;
 use anyhow::Result;
 use reqwest::blocking::Client;
 use serde::Deserialize;
 use std::time::Duration;
 
-/// The GitHub repository releases come from.
 pub const REPO_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
-/// What the release's zip for this platform is called, after the version
-/// (`feather-0.6.0-windows.zip`). `-windows-x64.zip` and `-linux-x86_64.zip` are what versions
-/// before 0.6.0 look for: those zips have the program under its old name (see release.yml).
+/// The zip is `feather-<version>` and this. `-windows-x64.zip` and `-linux-x86_64.zip` are for
+/// versions before 0.6.0, with the program under its old name (see release.yml).
 #[cfg(windows)]
 const ASSET_SUFFIX: &str = "-windows.zip";
 #[cfg(target_os = "macos")]
@@ -24,7 +20,7 @@ const ASSET_SUFFIX: &str = "-linux-arm64.zip";
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
     pub version: String,
-    /// The release page, for "What's new".
+    /// The release page
     pub url: String,
     pub(super) zip_url: String,
     pub(super) sha_url: Option<String>,
@@ -59,7 +55,7 @@ pub(super) fn client() -> Result<Client> {
         .build()?)
 }
 
-/// The latest release, if it's newer than `current` and has a zip for this platform.
+/// None if it isn't newer, or has no zip for this platform.
 pub(super) fn latest(current: &str) -> Result<Option<Release>> {
     let api = REPO_URL.replace("https://github.com/", "https://api.github.com/repos/");
     let rel: GhRelease = client()?
@@ -88,7 +84,7 @@ pub(super) fn latest(current: &str) -> Result<Option<Release>> {
     }))
 }
 
-/// Whether version `a` is newer than `b` (both `major.minor.patch`; anything unparsable is not newer).
+/// Anything but `major.minor.patch` is not newer.
 fn newer(a: &str, b: &str) -> bool {
     fn parse(v: &str) -> Option<(u64, u64, u64)> {
         let core = v.split(['-', '+']).next()?;

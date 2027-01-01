@@ -1,5 +1,3 @@
-//! What Feather keeps on disk to load faster, and clearing it.
-
 use super::Backend;
 use crate::{
     config, soloist,

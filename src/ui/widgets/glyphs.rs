@@ -1,25 +1,24 @@
-//! Marks drawn by hand rather than from the icon font.
+//! Things that aren't in the icon font.
 
 use crate::ui::prelude::*;
 
-/// How high the app's mark is when its bars are `apart` from each other. They're sharp wherever that
-/// is a whole number of pixels.
+/// The height for bars that are `apart`. They're sharp if that's a whole number of pixels.
 pub fn mark_height(apart: f32) -> f32 {
     apart / 0.1569
 }
 
-/// The app's mark (assets/mark.svg), 0.8 as wide as it's high. It never takes the cover's colour.
+/// assets/mark.svg, 0.8 times as wide as it's high. Never in the cover's colour.
 pub fn mark(p: &Painter, c: Pos2, apart: f32) {
     p.text(c, Align2::CENTER_CENTER, "F", mark_font(mark_height(apart)), TEXT);
 }
 
-/// The mark, in the same place, with the app's name beside it (assets/logo.svg).
+/// assets/logo.svg, with the mark in the same place
 pub fn logo(p: &Painter, c: Pos2, apart: f32) {
     let height = mark_height(apart);
     p.text(c - vec2(height * 0.495, 0.0), Align2::LEFT_CENTER, "L", mark_font(height), TEXT);
 }
 
-/// Liked Songs' cover, where there's only room for a heart.
+/// Just a heart, for small sizes
 pub fn liked_art(p: &Painter, rect: Rect, r: u8) {
     p.rect_filled(rect, r, tone().lifted);
     p.text(rect.center(), Align2::CENTER_CENTER, ic::HEART_FILL, icon(rect.height() * 0.4), TEXT);
@@ -49,7 +48,7 @@ pub fn spinner(p: &Painter, c: Pos2, r: f32, t: f64, col: Color32) {
     p.add(egui::Shape::line(pts, Stroke::new(2.0, col)));
 }
 
-/// Bars that dance while a song plays (`t` is the time), and rest while it's paused.
+/// `t` is the time, none while paused.
 fn eq_bars(p: &Painter, c: Pos2, t: Option<f64>) {
     for (i, (speed, ph)) in [(6.1f64, 0.0f64), (7.9, 1.7), (5.3, 3.1), (7.1, 4.4)].iter().enumerate() {
         let level = t.map_or(0.12, |t| ((t * speed + ph).sin() * 0.5 + 0.5) as f32);
@@ -59,7 +58,6 @@ fn eq_bars(p: &Painter, c: Pos2, t: Option<f64>) {
     }
 }
 
-/// `eq_bars` for the song on now, moving only while it plays.
 pub fn playing_bars(ui: &Ui, c: Pos2, playing: bool) {
     eq_bars(ui.painter(), c, playing.then(|| ui.input(|i| i.time)));
     if playing {
@@ -67,7 +65,7 @@ pub fn playing_bars(ui: &Ui, c: Pos2, playing: bool) {
     }
 }
 
-/// Two columns of dots: the handle of a row that can be dragged.
+/// Drag handle
 pub fn drag_dots(p: &Painter, c: Pos2, col: Color32) {
     for dx in [-2.5, 2.5] {
         for dy in [-5.0, 0.0, 5.0] {

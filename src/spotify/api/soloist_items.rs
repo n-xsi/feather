@@ -1,5 +1,3 @@
-//! Songs as Soloist describes them, which isn't how the Web API does.
-
 use super::uri_id;
 use crate::model::{Album, ArtistRef, Image, Track};
 use serde_json::Value;
@@ -19,7 +17,7 @@ fn image(v: &Value) -> Option<Image> {
     }
     let mut img = Image { url, width };
     if img.px() == 0 {
-        // Sizes are named instead of given in pixels.
+        // named sizes, no pixels
         img.width = match v["size"].as_str() {
             Some("small") => 64,
             Some("default" | "medium") => 300,
@@ -40,7 +38,6 @@ fn artist(v: &Value) -> ArtistRef {
     ArtistRef { id: v["uri"].as_str().map(uri_id).unwrap_or_default(), name: name_of(v) }
 }
 
-/// The song in one of Soloist's messages.
 pub fn track_of(v: &Value) -> Option<Track> {
     let v = v.get("item").filter(|i| i.is_object()).unwrap_or(v);
     let uri = v["uri"].as_str()?.to_owned();
@@ -75,7 +72,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn named_sizes_become_widths() {
+    fn named_sizes() {
         let w = |v: Value| image(&v).map(|i| i.px());
         assert_eq!(w(json!({ "url": "https://x/a", "size": "small" })), Some(64));
         assert_eq!(w(json!({ "url": "https://x/a", "size": "default" })), Some(300));
@@ -86,9 +83,9 @@ mod tests {
         assert_eq!(w(json!("spotify:image:ab67616d00004851aaaa")), Some(64));
     }
 
-    // A song as Soloist describes it: covers smallest first, sizes named, no widths.
+    // covers smallest first, named sizes, no widths
     #[test]
-    fn songs_from_soloist_get_a_big_enough_cover() {
+    fn soloist_covers() {
         for host in ["https://i.scdn.co/image/", "https://example.org/"] {
             let c = |code: &str, size: &str| json!({ "url": format!("{host}{code}0123456789abcdef01234567"), "size": size });
             let item = json!({ "item": { "uri": "spotify:track:abc", "decorations": { "visual_identity": {

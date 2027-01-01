@@ -1,11 +1,7 @@
-//! The top of the artist page: their portrait, name, numbers and buttons, over their banner.
-
 use super::{ArtistTab, portrait_size};
 use crate::ui::prelude::*;
 
 impl App {
-    /// The banner goes across the top of the page, out to its edges, and melts into it behind the
-    /// artist's portrait, name and buttons.
     pub(super) fn artist_header(&mut self, ui: &mut Ui, a: &ArtistPage, key: &str) {
         let w = ui.available_width();
         let (d, gap) = portrait_size(w);
@@ -16,7 +12,7 @@ impl App {
         let title_h = line_galley(ui, name, heavy(size), TEXT, text_w).size().y;
         let block = title_h + 6.0 + facts.h + 20.0 + 44.0;
 
-        // Most of the banner shows above the portrait; the page's top row lies over it.
+        // most of the banner is above the portrait
         let above = if a.extra.banner.is_some() { (d * 0.85 - 50.0).max(36.0) } else { 14.0 };
         let hero_h = block.max(d);
         let (rect, _) = ui.allocate_exact_size(vec2(w, above + hero_h + 4.0), Sense::hover());
@@ -39,12 +35,12 @@ impl App {
         self.artist_buttons(ui, at, hero.right(), a, key);
     }
 
-    /// What's behind the hero, from the top of the page to a little below it.
+    /// From the top of the page to a little below the hero
     fn artist_back(&mut self, ui: &Ui, top: f32, hero: Rect, banner: Option<&str>, photo: Option<&str>) {
         let page = ui.clip_rect();
         let below = if banner.is_some() { 48.0 } else { 90.0 };
         let back = Rect::from_min_max(pos2(page.left(), top - TOP_H - 6.0), pos2(page.right(), hero.bottom() + below));
-        // The page's top row gets its background as the name reaches it.
+        // the top row gets its background when the name gets there
         self.page.clear_top = (hero.top() - back.top() - TOP_H).max(1.0);
         if ui.is_rect_visible(back) {
             let t = (hero.top() - back.top()) / back.height();
@@ -56,7 +52,7 @@ impl App {
         let label = "All songs";
         let x = self.play_buttons(ui, at, key, &a.top) + 10.0;
         let r = Rect::from_min_size(pos2(x, at.y), vec2(button_w(ui, Lead::Nothing, label) + 8.0, 44.0));
-        // (The tab with the same name is right below when there's no room for it here.)
+        // if not, there's a tab for it right below
         let fits = r.right() <= right;
         if fits && button(ui, r, Lead::Nothing, label, Look::Soft, Id::unique(("artist-all", key))).clicked() {
             self.artists.view.go_to(ArtistTab::Songs, None);
@@ -64,7 +60,7 @@ impl App {
     }
 }
 
-/// The facts under the name, side by side, on as many lines as that takes.
+/// The line under the name. Wraps.
 struct Facts {
     parts: Vec<(Vec2, Arc<Galley>)>,
     h: f32,
@@ -94,8 +90,7 @@ impl Facts {
     }
 }
 
-/// An artist's listeners and followers when they're known, else genres and how much they've
-/// released.
+/// Listeners and followers, else genres and the number of releases
 fn facts_of(a: &ArtistPage) -> Vec<String> {
     let known = [(a.extra.monthly_listeners, "monthly listeners"), (a.extra.followers, "followers")];
     let mut out: Vec<String> =

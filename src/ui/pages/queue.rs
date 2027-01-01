@@ -1,5 +1,3 @@
-//! The queue page: everything that plays next, to manage it.
-
 use crate::ui::{
     prelude::*,
     queue::Slot,
@@ -11,7 +9,7 @@ impl App {
         ui.spacing_mut().item_spacing.y = 0.0;
         page_title(ui, "Queue");
         let Some(now) = self.pb.track.clone() else {
-            return empty(ui, "Nothing is playing", "Play something, and what comes next shows up here.");
+            return empty(ui, "Nothing is playing", "Play something to see what's next.");
         };
         let next = self.ahead();
         section_head(ui, "Now playing", None);
@@ -22,7 +20,7 @@ impl App {
             self.clear_queue();
         }
         if next.queue.is_empty() {
-            quiet(ui, "Songs you queue play before the rest of the list. Right-click any song to add it.");
+            quiet(ui, "Songs in your queue play first. Right-click a song to add it.");
         }
         self.queued_rows(ui, &next.queue, "queue-page", Self::queue_line);
         ui.add_space(30.0);

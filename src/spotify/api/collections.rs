@@ -1,5 +1,3 @@
-//! Lists of songs: Liked Songs, playlists and albums.
-
 use super::Api;
 use crate::{
     config,
@@ -12,8 +10,8 @@ use std::sync::Arc;
 use tokio::sync::Mutex as AsyncMutex;
 
 impl Api {
-    /// Fetch remaining pages into `coll`. Streams them to the UI unless `quiet`
-    /// (used when a cached copy is already on screen, to avoid the list shrinking and regrowing).
+    /// With `quiet`, pages aren't sent to the UI one by one. A cached copy on screen would shrink
+    /// and grow again.
     async fn fill(
         &self,
         coll: &mut Collection,
@@ -96,12 +94,11 @@ impl Api {
         self.playlist_locks.lock().unwrap().entry(id.to_owned()).or_default().clone()
     }
 
-    /// A playlist as it is on Spotify now: the cached copy if nothing changed, else loaded again
-    /// (and sent to the UI). Call with its `playlist_lock` held.
+    /// The cached copy if nothing has changed. Hold the `playlist_lock`.
     pub async fn load_playlist(&self, id: &str) -> Result<Collection> {
         let key = format!("playlist:{id}");
         let cached: Option<Collection> = config::load_json(&key);
-        // The Web API doesn't show playlists made by Spotify (their ids all start the same).
+        // Spotify's own playlists, the Web API doesn't show those
         let theirs = id.starts_with("37i9dQZ");
         let connected = self.desktop.connected().await;
         if theirs && connected {
@@ -145,7 +142,6 @@ impl Api {
         Ok(coll)
     }
 
-    /// The same from Spotify's own services, for playlists the Web API won't show.
     async fn load_from_services(&self, id: &str, cached: Option<Collection>) -> Result<Collection> {
         let coll = self.desktop.playlist(id, cached).await;
         self.check_desktop().await;
@@ -158,7 +154,7 @@ impl Api {
     pub async fn album(&self, id: &str) -> Result<()> {
         let key = format!("album:{id}");
         if let Some(c) = config::load_json::<Collection>(&key).filter(|c| c.complete) {
-            // Albums don't change; the cached copy is final.
+            // albums don't change
             self.emit(Ev::Collection(c));
             return Ok(());
         }

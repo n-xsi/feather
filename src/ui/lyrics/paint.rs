@@ -1,6 +1,3 @@
-//! How the rows look: lit while they're sung, and dimmer and more blurred the further they are
-//! from that.
-
 use super::{
     PIN,
     lane::{Light, paint_lane},
@@ -10,7 +7,7 @@ use super::{
 use crate::ui::{prelude::*, soft_text::SoftText};
 
 impl Sheet {
-    /// Paints every row that's in view. Returns when the line starts that was clicked, if one was.
+    /// Returns the start of the line that was clicked.
     pub(super) fn paint(&mut self, ui: &mut Ui, v: &View, laid: &[Laid]) -> Option<u64> {
         let browsing = self.browse_until > v.now;
         let unit = v.size * 1.9;
@@ -21,7 +18,7 @@ impl Sheet {
                 r.soft = [None, None];
                 continue;
             }
-            // Rows fade out towards the sheet's edges.
+            // fade out towards the edges
             let mid = top + l.h / 2.0;
             let rim = (mid - v.area.top()).min(v.area.bottom() - mid) - l.h * 0.4;
             let rim = smooth(rim / 60.0);
@@ -62,8 +59,8 @@ impl Sheet {
     }
 }
 
-/// Brightens a line under the pointer, and every line a little while they're scrolled by hand.
-/// Returns whether it's still changing.
+/// The hovered line, and all of them a little while scrolling by hand. Returns whether it's still
+/// changing.
 fn hover(r: &mut Row, v: &View, pointed: bool, browsing: bool) -> bool {
     let to = match (pointed, browsing) {
         (true, _) => 1.0,
@@ -74,21 +71,20 @@ fn hover(r: &mut Row, v: &View, pointed: bool, browsing: bool) -> bool {
     (to - r.hover).abs() > 0.01
 }
 
-/// How clearly a line is seen.
 struct Focus {
     blur: f32,
-    /// How bright it is where it hasn't been sung, and where it has.
+    /// Brightness before and after it's sung
     dim: f32,
     lit: f32,
     act: f32,
-    /// Less than 1 near the sheet's edges.
+    /// Below 1 near the edges
     rim: f32,
     behind: Color32,
 }
 
 impl Focus {
-    /// `away` is its distance from the current line, and `sung` whether it's before that. Lines
-    /// further away are dimmer and more blurred, and those already sung dimmer than the ones to come.
+    /// `away` is the distance from the current line. Lines that are over (`sung`) are dimmer than
+    /// the ones to come.
     fn of(r: &Row, away: f32, sung: bool, rim: f32, behind: Color32) -> Self {
         let act = r.act.x.clamp(0.0, 1.0);
         let calm = (1.0 - act) * (1.0 - r.hover);
@@ -100,7 +96,7 @@ impl Focus {
     }
 }
 
-/// Paints a voice at `origin`, the line's: its blurred copy, its sharp text, or something between.
+/// Blurred, sharp or in between
 fn paint_voice(ui: &Ui, v: &View, voice: &Voice, soft: &mut Option<SoftText>, origin: Pos2, scale: f32, focus: &Focus) {
     let Voice { lane, galley, em, y, gain } = voice;
     let at = origin + vec2(0.0, y * scale);
@@ -108,7 +104,7 @@ fn paint_voice(ui: &Ui, v: &View, voice: &Voice, soft: &mut Option<SoftText>, or
     if sharp < 1.0 {
         if soft.is_none() {
             let atlas = v.atlas.get_or_init(|| ui.fonts(|f| f.image()));
-            // Half the screen's resolution is plenty for something blurred.
+            // half the resolution is plenty for blurred text
             *soft = SoftText::new(ui.ctx(), galley, *em, (v.over * 2.0).round() as usize, atlas);
         }
         if let Some(s) = soft {
@@ -116,24 +112,22 @@ fn paint_voice(ui: &Ui, v: &View, voice: &Voice, soft: &mut Option<SoftText>, or
         }
     }
     if sharp > 0.0 {
-        // Solid colours mixed with what's behind: see-through letters would be brighter where
-        // joined ones overlap.
+        // solid colours, transparent letters get brighter where joined ones overlap
         let mix = |a: f32| lerp_color(focus.behind, Color32::WHITE, a * gain).gamma_multiply(sharp * focus.rim);
-        // A line without word times is lit as a whole.
+        // no word times, so the whole line is lit
         let dim = mix(if lane.words.is_empty() { focus.lit } else { focus.dim });
         let light = Light { dim, lit: mix(focus.lit), act: focus.act, pos: v.clock + 60.0 };
         paint_lane(ui, galley, lane, at, scale, *em, light);
     }
 }
 
-/// How much of a pause has passed by `clock`, 0..1, a moment before the singing starts again.
+/// 0..1, done a moment before the singing starts again
 fn passed(clock: f64, start: u64, end: u64) -> f32 {
     let (start, end) = (start as f32, end as f32 - 600.0);
     ((clock as u64 as f32 - start) / (end - start).max(1.0)).clamp(0.0, 1.0)
 }
 
-/// Three dots for a pause in the singing: they light up one after another as it passes, and
-/// breathe while they wait.
+/// Three dots that light up one by one during a pause
 fn dots(ui: &Ui, v: &View, y: f32, done: f32, alpha: f32) {
     if alpha <= 0.01 {
         return;

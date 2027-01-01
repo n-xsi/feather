@@ -1,13 +1,10 @@
-"""Generates the Feather icons: the mark (mark.svg) in white on a near-black tile.
-
-Every size is drawn on its own, supersampled and then reduced. The bars of the feather stand a
-whole number of pixels apart and start on whole pixels, which keeps them apart on the taskbar. The
-smallest icons, and those that get shrunk, have wider gaps (mark-small.svg). Needs Pillow.
+"""The app icons, from mark.svg. Each size is drawn on its own with the bars on whole pixels, or they
+blur together in the taskbar. Small ones use mark-small.svg, which has wider gaps. Needs Pillow.
 
     python assets/mkicon.py
 
-Writes icon.png (256), icon128.png (window icon), icon.ico (exe icon) and macos/icon.icns (app icon)
-here, and the website's icon.png and favicon.png.
+Writes icon.png, icon128.png (window), icon.ico (exe) and macos/icon.icns, and icon.png and favicon.png
+for the website.
 """
 import re
 from pathlib import Path
@@ -18,19 +15,18 @@ HERE = Path(__file__).parent
 SITE = HERE.parent / "site" / "public"
 TILE = (17, 17, 17, 255)
 MARK = (255, 255, 255, 255)
-# The tile's rounded corners, as a part of its width.
+# corner radius / width
 ROUND = 76 / 336
 SUPERSAMPLE = 16
-# How many pixels apart the bars stand in each size. The mark is as large as that makes it: about
-# two thirds of the tile's height, and more in the icons that are seen small.
+# size: px from one bar to the next. That makes the mark about two thirds as high as the tile, and a
+# bit more in small ones
 SIZES = {256: 26, 128: 13, 64: 7, 48: 5, 40: 5, 32: 4, 24: 3, 20: 2, 16: 2}
 
 Point = tuple[float, float]
 
 
 def outline(name: str) -> tuple[float, list[list[Point]]]:
-    """A cut of the mark as polygons, in a box 100 high, and how wide that box is. Its path has only
-    moves, lines, cubic curves and closing lines."""
+    """The width of the box (100 high), and the shapes as polygons. The paths only use M, L, C and Z."""
     svg = (HERE / name).read_text("utf-8")
     shapes: list[list[Point]] = []
     for command, numbers in re.findall(r"([MLC])([^MLCZ]+)", re.search(r' d="([^"]+)"', svg)[1]):
@@ -47,7 +43,7 @@ def outline(name: str) -> tuple[float, list[list[Point]]]:
 
 
 def curve(*points: Point) -> list[Point]:
-    """Points along a cubic curve, without its first."""
+    """Points on a cubic curve, without the first."""
     out = []
     for t in (k / 40 for k in range(1, 41)):
         w = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3)
@@ -56,10 +52,9 @@ def curve(*points: Point) -> list[Point]:
 
 
 def draw(im: Image.Image, centre: Point, apart: float, start: float, name: str = "mark.svg") -> None:
-    """The mark, its bars `apart` from each other and each of them on a multiple of `start`. That
-    puts it in the middle of its place, or right beside it."""
+    """As close to the centre as it gets with the bars on multiples of `start`."""
     wide, shapes = outline(name)
-    # Where the four bars after the first begin. The first is rounded there.
+    # without the first bar, that one starts with a curve
     bars = sorted(min(x for x, _ in shape) for shape in shapes)[1:]
     unit = 3 * apart / (bars[-1] - bars[0])
     left = centre[0] - wide / 2 * unit
@@ -68,13 +63,13 @@ def draw(im: Image.Image, centre: Point, apart: float, start: float, name: str =
     top = centre[1] - 50 * unit
     mask = Image.new("1", im.size)
     for shape in shapes:
-        # Pillow counts from the middle of each pixel.
+        # Pillow counts from pixel centres
         ImageDraw.Draw(mask).polygon([(left + x * unit - 0.5, top + y * unit - 0.5) for x, y in shape], fill=1)
     im.paste(MARK, mask=mask)
 
 
 def icon(size: int, apart: int, shrunk: bool = False) -> Image.Image:
-    """If it will be shown `shrunk`, the bars are where they'll be on whole pixels then."""
+    """`shrunk`: it's shown smaller, and the bars are on whole pixels then."""
     n = SUPERSAMPLE
     im = Image.new("RGBA", (size * n, size * n), TILE[:3] + (0,))
     ImageDraw.Draw(im).rounded_rectangle((0, 0, size * n - 1, size * n - 1), size * n * ROUND, fill=TILE)
@@ -85,7 +80,7 @@ def icon(size: int, apart: int, shrunk: bool = False) -> Image.Image:
 
 
 def mac_icon() -> Image.Image:
-    """Apps on macOS have some space around their tile: 824 of 1024 pixels are for it."""
+    """macOS icons have space around the tile, which gets 824 of 1024 px."""
     im = Image.new("RGBA", (1024, 1024), TILE[:3] + (0,))
     im.paste(icon(824, 84), (100, 100))
     return im
@@ -98,7 +93,7 @@ def main() -> None:
         largest.save(folder / "icon.png")
     (HERE / "macos").mkdir(exist_ok=True)
     mac_icon().save(HERE / "macos" / "icon.icns")
-    # Windows and browsers shrink these two.
+    # Windows and browsers shrink these
     icon(128, 16, shrunk=True).save(HERE / "icon128.png")
     icon(64, 8, shrunk=True).save(SITE / "favicon.png")
 

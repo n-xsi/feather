@@ -1,5 +1,3 @@
-//! Finding the music files in the user's folders.
-
 use super::tags::read_track;
 use crate::{clock, config, model::Track};
 use serde::{Deserialize, Serialize};
@@ -11,20 +9,16 @@ use std::{
 
 const EXTS: &[&str] = &["mp3", "flac", "m4a", "aac", "mp4", "ogg", "oga", "wav"];
 const MAX_FILES: usize = 50_000;
-/// How deep folders in folders are followed.
 const MAX_DEPTH: u32 = 12;
 
-/// Tags already read, by path, with the file's size and modified time when read.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Index {
     files: HashMap<String, (u64, u64, Track)>,
 }
 
-/// Every audio file under `dirs` (recursively), sorted by artist, album and title. Tags are
-/// read only for files that are new or changed since the last scan.
+/// Only reads the tags of new and changed files.
 pub fn scan(dirs: &[String]) -> Vec<Track> {
-    // Tests use their own index, so they never touch the real one.
     let key = if cfg!(test) { "local-index-test" } else { "local-index-3" };
     let old: Index = config::load_json(key).unwrap_or_default();
     let mut index = Index::default();
@@ -50,7 +44,6 @@ pub fn scan(dirs: &[String]) -> Vec<Track> {
     out
 }
 
-/// The audio files in these folders and the ones inside them, each once.
 fn find_files(dirs: &[String]) -> Vec<DirEntry> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -82,7 +75,6 @@ mod tests {
     use super::*;
     use crate::local::{is_local, path_of};
 
-    /// One second of silence as a 16-bit mono WAV.
     fn wav(path: &Path) {
         let rate = 8000u32;
         let data = vec![0u8; rate as usize * 2];
@@ -104,7 +96,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_reads_and_decodes_files() {
+    fn scans_and_decodes() {
         let dir = std::env::temp_dir().join(format!("feather-local-test-{}", std::process::id()));
         let sub = dir.join("Album");
         std::fs::create_dir_all(&sub).unwrap();

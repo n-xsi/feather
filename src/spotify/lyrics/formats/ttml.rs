@@ -5,8 +5,7 @@ use crate::spotify::lyrics::{Lane, LyricLine, Word};
 use anyhow::Result;
 use roxmltree::{Document, Node};
 
-/// Text and timed words inside a TTML element: `main`, with backing vocals in `back`, and text
-/// that has no times of its own in `loose`.
+/// `back` is backing vocals, `loose` is text without times of its own.
 #[derive(Default)]
 struct Line {
     main: Vec<Word>,
@@ -19,7 +18,7 @@ impl Line {
         for c in n.children() {
             if c.is_text() {
                 let t = c.text().unwrap_or("");
-                // Between words it's a space, usually.
+                // usually the space between two words
                 match self.main.last_mut() {
                     Some(w) if t.trim().is_empty() => {
                         if !w.text.ends_with(' ') {
@@ -40,7 +39,7 @@ impl Line {
                 inner.read(c);
                 self.back.extend(inner.main);
             } else if role.starts_with("x-") {
-                // Translations and romanizations.
+                // translations and romanizations
             } else if let Some(start) = attr(c, "begin").and_then(parse_time) {
                 let end = attr(c, "end").and_then(parse_time).unwrap_or(0);
                 let text = c.descendants().filter(|d| d.is_text()).filter_map(|d| d.text()).collect();
@@ -56,7 +55,7 @@ fn attr<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
     n.attributes().find(|a| a.name() == name).map(|a| a.value())
 }
 
-/// Apple-style TTML: `<p>` lines with timed `<span>` words, a second voice and backing vocals.
+/// `<p>` is a line, its timed `<span>`s are words.
 pub fn parse(xml: &str) -> Result<Vec<LyricLine>> {
     let doc = Document::parse(xml)?;
     let second = doc
@@ -91,7 +90,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ttml_words_voices_and_backing() {
+    fn ttml() {
         let xml = r#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">
           <head><metadata><ttm:agent type="person" xml:id="v1"/><ttm:agent type="person" xml:id="v2"/><ttm:agent type="group" xml:id="v3"/></metadata></head>
           <body><div><p begin="1.000" end="3.200" ttm:agent="v1"><span begin="1.000" end="1.400">Hol</span><span begin="1.400" end="1.800">ding</span> <span begin="1.800" end="2.500">on</span><span ttm:role="x-bg"><span begin="2.500" end="2.800">(to</span> <span begin="2.800" end="3.200">me)</span></span><span ttm:role="x-translation">nope</span></p><p begin="4.0" end="5.0" ttm:agent="v2"><span begin="4.0" end="5.0">Yes</span></p><p begin="6.0" end="7.0" ttm:agent="v3">All  of us</p></div></body></tt>"#;

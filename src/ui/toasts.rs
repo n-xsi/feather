@@ -1,21 +1,16 @@
-//! Short messages at the bottom of the window.
-
 use crate::ui::prelude::*;
 
 impl App {
-    /// Say something for a moment.
     pub fn toast(&mut self, text: impl Into<String>) {
         self.toasts.push((text.into(), Instant::now()));
     }
 
-    /// Show the latest message over `page`.
     pub fn show_toasts(&mut self, ctx: &egui::Context, page: Rect) {
         const SHOWN: f32 = 3.5;
         self.toasts.retain(|(_, t)| t.elapsed().as_secs_f32() < SHOWN);
         let Some((msg, at)) = self.toasts.last() else { return };
         let screen = ctx.content_rect();
         let stage = tone().stage;
-        // Over the lower part of the page, or low in the full-screen player.
         let offset = if stage {
             vec2(-60.0, -28.0)
         } else {

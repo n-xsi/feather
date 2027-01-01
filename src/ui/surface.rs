@@ -1,4 +1,4 @@
-//! What everything lies on: the window's frame and the panels on it, solid or glass.
+//! The window's frame and the panels on it, solid or glass.
 
 use super::{glass, prelude::*, stage::Field};
 use egui::{
@@ -6,31 +6,30 @@ use egui::{
     epaint::{Vertex, WHITE_UV},
 };
 
-/// What lies behind something that fades into it, or is mixed with it.
+/// For things that fade into what's behind them
 #[derive(Clone, Copy)]
 pub enum Backdrop {
     Flat(Color32),
-    /// The frame of a window that fills this rect.
+    /// The frame, with the window's rect
     Frame(Rect),
-    /// A glass panel in a window that fills this rect.
+    /// A glass panel, with the window's rect
     Glass(Rect),
-    /// The full-screen player's moving colours.
+    /// Full screen's moving colours
     Field(Field),
 }
 
 impl Backdrop {
-    /// The page's, and that of the other panels.
+    /// For the page and other panels
     pub fn panel(ctx: &egui::Context) -> Self {
         if glass::on() { Backdrop::Glass(ctx.content_rect()) } else { Backdrop::Flat(tone().page) }
     }
 
-    /// That of the sidebar and the column: they're panels too, but only of glass.
+    /// For the sidebar and column, which are only panels with glass
     pub fn side(ctx: &egui::Context) -> Self {
         let full = ctx.content_rect();
         if glass::on() { Backdrop::Glass(full) } else { Backdrop::Frame(full) }
     }
 
-    /// Its colour at a point.
     pub fn at(&self, p: Pos2) -> Color32 {
         match self {
             Backdrop::Flat(c) => *c,
@@ -40,7 +39,6 @@ impl Backdrop {
         }
     }
 
-    /// The texture that a mesh of it needs.
     pub fn texture(&self) -> TextureId {
         let picture = match self {
             Backdrop::Glass(_) => glass::texture(true),
@@ -50,7 +48,6 @@ impl Backdrop {
         picture.unwrap_or_default()
     }
 
-    /// A corner of such a mesh, `alpha` strong.
     pub fn vertex(&self, pos: Pos2, alpha: f32) -> Vertex {
         match self {
             Backdrop::Glass(full) => glass::vertex(*full, pos, true, alpha),
@@ -60,7 +57,6 @@ impl Backdrop {
     }
 }
 
-/// What everything in the window lies on.
 pub fn paint_frame(ui: &Ui, full: Rect) {
     let back = Backdrop::Frame(full);
     let mut m = egui::Mesh::with_texture(back.texture());
@@ -72,7 +68,7 @@ pub fn paint_frame(ui: &Ui, full: Rect) {
     ui.painter().add(m);
 }
 
-/// A panel on the frame, like the page. `panel_edge` finishes it.
+/// Finish it with `panel_edge`.
 pub fn panel(ui: &Ui, r: Rect) {
     if glass::on() {
         glass::pane(ui.painter(), ui.ctx().content_rect(), r, R_PAGE as f32, 1.0);
@@ -81,14 +77,14 @@ pub fn panel(ui: &Ui, r: Rect) {
     }
 }
 
-/// The edge of a panel, over whatever reaches it.
+/// Goes over whatever reaches the edge.
 pub fn panel_edge(ui: &Ui, r: Rect) {
     if glass::on() {
         glass::line(ui.painter(), r, R_PAGE as f32);
     }
 }
 
-/// The top of a panel again, over what has scrolled under it. `solid` is how much it covers.
+/// Covers what has scrolled under the top row.
 pub fn panel_top(ui: &Ui, panel: Rect, h: f32, solid: f32) {
     let top = Rect::from_min_size(panel.min, vec2(panel.width(), h));
     if glass::on() {
@@ -100,7 +96,7 @@ pub fn panel_top(ui: &Ui, panel: Rect, h: f32, solid: f32) {
     }
 }
 
-/// What makes a button or a field stand out from glass, once it's filled.
+/// Glass only. Makes a button or field stand out.
 pub fn edge(ui: &Ui, r: Rect, round: u8) {
     if glass::on() {
         glass::line(ui.painter(), r, round as f32);

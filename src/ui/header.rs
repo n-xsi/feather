@@ -1,5 +1,3 @@
-//! The page's top row: going back, search, settings and the account.
-
 use crate::ui::{
     prelude::*,
     surface::{Backdrop, panel_top},
@@ -8,20 +6,19 @@ use crate::ui::{
 use std::ops::RangeInclusive;
 
 impl App {
-    /// The row at the top of the page, between `x.start()` and `x.end()`. `solid` is how much it
-    /// needs a background of its own, because the page has scrolled under it.
+    /// `solid` is how much background it needs, since pages scroll under it.
     pub fn top_row(&mut self, ui: &mut Ui, page: Rect, x: RangeInclusive<f32>, solid: f32) {
         let row = Rect::from_min_size(page.min, vec2(page.width(), TOP_H));
         if solid > 0.0 {
             panel_top(ui, page, TOP_H, solid);
-            // What scrolls fades out below it.
+            // fade out what scrolls under it
             let from = pos2(row.left().max(self.page.still), row.bottom());
             let below = Rect::from_min_max(from, pos2(row.right() - 14.0, row.bottom() + 18.0));
             fade(ui.painter(), below, Backdrop::panel(ui.ctx()), solid, false);
         }
         drag_zone(ui, row, "drag-page");
 
-        // Without a column, the window's buttons are at the end of this row.
+        // without the column, the window buttons are in this row
         let buttons = page.right() - 12.0 - BUTTONS_W - 8.0;
         let end = if self.has_column() { *x.end() } else { x.end().min(buttons) };
         let row = Rect::from_x_y_ranges(*x.start()..=end, row.y_range());
@@ -31,12 +28,11 @@ impl App {
         self.top_search(ui, pos2(left, row.center().y), (right - 12.0 - left).clamp(44.0, 340.0));
     }
 
-    /// Whether the page's top row lies over a picture.
     pub fn over_picture(&self, solid: f32) -> bool {
         self.page.clear_top > 0.0 && solid < 0.5
     }
 
-    /// The account, settings and updates, from the right end of `row`. Returns where they start.
+    /// Returns the left end.
     fn top_right(&mut self, ui: &mut Ui, row: Rect, over: bool) -> f32 {
         let (mut right, cy) = (row.right(), row.center().y);
         self.account(ui, pos2(right - 17.0, cy));
@@ -49,14 +45,14 @@ impl App {
             }
             right -= 38.0 + 6.0;
         }
-        // (In the narrowest windows, searching takes its room.)
+        // in very narrow windows the search needs the room
         if row.width() > 280.0 || self.nav.route != Route::Search {
             right = self.update_badge(ui, pos2(right, cy), row.width() > 640.0);
         }
         right
     }
 
-    /// Back and forward, from the left end of `row`. Returns where the next thing can start.
+    /// Returns the right end.
     fn top_left(&mut self, ui: &mut Ui, row: Rect, over: bool) -> f32 {
         let (mut left, cy) = (row.left(), row.center().y);
         if step_btn(ui, pos2(left + 13.0, cy), ic::BACK, !self.nav.back.is_empty(), over, "Go back") {
@@ -72,7 +68,7 @@ impl App {
         left + 8.0
     }
 
-    /// The search field, `w` wide, starting at `left`. Typing in it opens the search page.
+    /// Typing opens the search page.
     fn top_search(&mut self, ui: &mut Ui, left: Pos2, w: f32) {
         let hint = match w {
             _ if w > 250.0 => "Search songs, artists, albums",
@@ -91,7 +87,7 @@ impl App {
         }
     }
 
-    /// The account's picture, or its first letter, which opens a menu.
+    /// The first letter if there's no picture
     fn account(&mut self, ui: &mut Ui, c: Pos2) {
         let me = self.me.clone().unwrap_or_default();
         let name = if me.display_name.is_empty() { "Account" } else { &me.display_name };
@@ -123,7 +119,7 @@ impl App {
     }
 }
 
-/// Back or forward. `on` is whether there's somewhere to go, `over` whether it's over a picture.
+/// `on`: there's somewhere to go. `over`: it's on a picture.
 fn step_btn(ui: &mut Ui, c: Pos2, glyph: &str, on: bool, over: bool, tip: &str) -> bool {
     if over {
         ui.painter().circle_filled(c, 16.0, Color32::from_black_alpha(if on { 120 } else { 60 }));

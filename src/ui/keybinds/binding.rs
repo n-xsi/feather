@@ -1,10 +1,8 @@
-//! A key with its modifiers, as it's pressed, shown and stored.
-
 use eframe::egui::{Key, Modifiers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Binding {
-    /// Ctrl, or Command on a Mac.
+    /// Command on a Mac
     pub ctrl: bool,
     pub shift: bool,
     pub alt: bool,
@@ -29,8 +27,7 @@ impl Binding {
         Self { ctrl: m.ctrl || m.command, shift: m.shift, alt: m.alt, key }
     }
 
-    /// Without Ctrl or Alt the keys would also type text, so the shortcut only works while no
-    /// text field has focus.
+    /// No Ctrl or Alt, so it only works outside text fields.
     pub fn types_text(&self) -> bool {
         !self.ctrl
             && !self.alt
@@ -52,7 +49,7 @@ impl Binding {
             )
     }
 
-    /// The keys as they're written in the menus, e.g. "Ctrl+Shift+K", or "⇧⌘K" on a Mac.
+    /// "Ctrl+Shift+K", or "⇧⌘K" on a Mac
     pub fn text(&self) -> String {
         if !cfg!(target_os = "macos") {
             return self.spelled();
@@ -91,10 +88,10 @@ impl Binding {
         Some(b)
     }
 
-    /// The form stored in keybinds.json.
+    /// For keybinds.json
     pub(super) fn store(&self) -> String {
         let mut s = self.spelled();
-        // Keys shown as symbols are stored by name so they read back.
+        // symbols are stored by name, or they can't be read back
         if let Some(sym) = s.rsplit('+').next().filter(|k| text_key(k).is_some()) {
             let len = s.len() - sym.len();
             s.truncate(len);

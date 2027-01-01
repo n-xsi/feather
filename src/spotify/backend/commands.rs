@@ -1,5 +1,3 @@
-//! What the UI can ask for.
-
 use super::Backend;
 use crate::{
     config::Settings,
@@ -7,13 +5,13 @@ use crate::{
 };
 use std::time::{Duration, Instant};
 
-/// Opening Home again within this time shows what's there, without loading it again.
+/// Home isn't loaded again before this.
 const HOME_EVERY: Duration = Duration::from_secs(60);
 
 impl Backend {
     pub(super) async fn handle(&mut self, c: Cmd) {
         match c {
-            // Signing in and settings.
+            // account
             Cmd::Login => self.login().await,
             Cmd::Logout => self.logout().await,
             Cmd::DesktopLogin => self.desktop_login(),
@@ -28,7 +26,7 @@ impl Backend {
             Cmd::UpdateEngine => self.restart_engine(true).await,
             Cmd::Repair => self.repair().await,
 
-            // Pages.
+            // pages
             Cmd::Home => self.open_home(),
             Cmd::Liked => self.spawn(|a| async move { a.liked().await }),
             Cmd::Playlist(id, snapshot) => self.spawn(move |a| async move { a.playlist(&id, snapshot).await }),
@@ -42,14 +40,14 @@ impl Backend {
             Cmd::ClearHistory => self.edit_history(|plays| plays.clear()),
             Cmd::ForgetPlay(at) => self.edit_history(|plays| plays.retain(|p| p.at != at)),
 
-            // The library.
+            // library
             Cmd::SetSaved(id, save) => self.spawn(move |a| async move { a.set_saved(&id, save).await }),
             Cmd::CheckSaved(ids) => self.spawn_quiet(move |a| async move { a.check_saved(ids).await }),
             Cmd::EditPlaylist { id, title, edit } => {
                 let _ = self.edits.send(edit::Job { id, title, edit });
             }
 
-            // Playing.
+            // playback
             Cmd::Play { key, tracks, index } => self.play(key, tracks, index).await,
             Cmd::PlayHere => self.play_here(),
             Cmd::TogglePause => self.toggle_pause().await,
@@ -62,7 +60,7 @@ impl Backend {
             Cmd::Shuffle(on) => self.set_shuffle(on),
             Cmd::Repeat(r) => self.set_repeat(r),
 
-            // What plays next.
+            // queue
             Cmd::Enqueue(t) => self.enqueue(t, false),
             Cmd::PlayNext(t) => self.enqueue(t, true),
             Cmd::JumpQueue(i) => self.jump(|l| l.jump_queue(i)).await,
@@ -73,7 +71,7 @@ impl Backend {
             Cmd::NextToQueue(i) => self.edit_lineup(|l| l.rest_to_queue(i)),
             Cmd::ClearQueue => self.edit_lineup(|l| l.clear()),
 
-            // `run` stops before this.
+            // handled in `run`
             Cmd::Quit => {}
         }
     }

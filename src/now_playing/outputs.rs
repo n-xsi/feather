@@ -1,5 +1,3 @@
-//! Notices when the wireless headphones in use disconnect.
-
 use super::News;
 use objc2_core_audio::*;
 use std::{
@@ -10,24 +8,23 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Headphones that disconnect this soon after sound moved away from them are why it moved.
+/// The sound moving and the headphones disconnecting are two events. This close together it's one
+/// thing.
 const TOGETHER: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub(super) struct Outputs {
-    /// The wireless headphones (or speaker) sound goes to, if it does.
     on: Option<AudioObjectID>,
-    /// The ones it went to before, and until when.
+    /// Where it was before, and until when
     before: Option<(AudioObjectID, Instant)>,
 }
 
 impl Outputs {
-    /// Starts sending `News::Outputs` when something changes.
     pub fn watch(tell: Sender<News>) -> Self {
-        // Kept for as long as the program runs, as the listener is.
+        // never freed, the listener runs until exit
         let tell: *const Sender<News> = Box::leak(Box::new(tell));
         for what in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
-            // Safety: `changed` gets the sender it expects, which is never freed.
+            // SAFETY: `changed` gets the sender it expects, and that's never freed
             let status = unsafe {
                 AudioObjectAddPropertyListener(
                     SYSTEM,
@@ -43,13 +40,11 @@ impl Outputs {
         Self { on: wireless(output()), before: None }
     }
 
-    /// Whether the headphones in use have disconnected since the last time.
     pub fn lost_headphones(&mut self) -> bool {
         self.changed(wireless(output()), &devices(), Instant::now())
     }
 
-    /// The same for sound now going to `on`, with these devices connected. A device going and sound
-    /// moving to another one are reported apart, in any order.
+    /// The two events come in any order.
     fn changed(&mut self, on: Option<AudioObjectID>, connected: &[AudioObjectID], now: Instant) -> bool {
         if on != self.on
             && let Some(old) = self.on
@@ -76,14 +71,14 @@ impl Outputs {
 
 const SYSTEM: AudioObjectID = kAudioObjectSystemObject as AudioObjectID;
 
-/// Runs on a thread of the sound system's.
+/// Called on one of CoreAudio's threads.
 unsafe extern "C-unwind" fn changed(
     _: AudioObjectID,
     _: u32,
     _: NonNull<AudioObjectPropertyAddress>,
     tell: *mut c_void,
 ) -> i32 {
-    // Safety: it's the sender from `watch`.
+    // SAFETY: it's the sender from `watch`
     let _ = unsafe { &*tell.cast::<Sender<News>>() }.send(News::Outputs);
     0
 }
@@ -96,7 +91,6 @@ fn address(what: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
     }
 }
 
-/// The device sound goes to.
 fn output() -> Option<AudioObjectID> {
     read(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice).first().copied().filter(|id| *id != 0)
 }
@@ -110,12 +104,11 @@ fn wireless(device: Option<AudioObjectID>) -> Option<AudioObjectID> {
     device.filter(|id| read(*id, kAudioDevicePropertyTransportType).first().is_some_and(|k| kinds.contains(k)))
 }
 
-/// A property made of 32-bit numbers. Empty if it can't be read.
 fn read(object: AudioObjectID, what: AudioObjectPropertySelector) -> Vec<u32> {
     let mut address = address(what);
     let at = NonNull::from(&mut address);
     let mut size = 0u32;
-    // Safety: `size` says how much room there is, and afterwards how much of it was filled.
+    // SAFETY: `size` is the room there is, then how much was written
     unsafe {
         if AudioObjectGetPropertyDataSize(object, at, 0, null(), NonNull::from(&mut size)) != 0 || size == 0 {
             return Vec::new();
@@ -142,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn disconnecting_is_noticed_once_in_any_order() {
+    fn headphones_disconnect() {
         let t = Instant::now();
         let mut o = on_pods();
         assert!(!o.changed(None, &[SPEAKERS, PODS], t), "sound moved first");
@@ -157,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn switching_outputs_by_hand_plays_on() {
+    fn manual_output_switch() {
         let t = Instant::now();
         let mut o = on_pods();
         assert!(!o.changed(None, &[SPEAKERS, PODS], t));
@@ -166,8 +159,8 @@ mod tests {
     }
 
     #[test]
-    fn this_macs_outputs_can_be_read() {
-        // Machines without sound (CI's) have no devices at all.
+    fn reads_outputs() {
+        // CI has no sound devices
         assert!(output().is_none_or(|id| devices().contains(&id)));
     }
 }

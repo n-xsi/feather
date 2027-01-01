@@ -1,5 +1,3 @@
-//! Playing music files.
-
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, cpal::BufferSize};
 use std::{
     fs::File,
@@ -9,7 +7,7 @@ use std::{
 };
 
 pub enum PlayerCmd {
-    /// Play a file; the number tags the "ended" report.
+    /// The number comes back in `ended`.
     Load(PathBuf, u64),
     Pause,
     Resume,
@@ -18,14 +16,12 @@ pub enum PlayerCmd {
     Stop,
 }
 
-/// Plays one file at a time on its own thread.
 pub struct Player {
     tx: Sender<PlayerCmd>,
 }
 
 impl Player {
-    /// `ended(n, error)` is called when the file started by `Load(.., n)` finishes or can't be
-    /// played.
+    /// Calls `ended(n, error)` for the file from `Load(.., n)`.
     pub fn start(ended: impl Fn(u64, Option<String>) + Send + 'static) -> Self {
         let (tx, rx) = channel();
         let deck = move || Deck { ended, output: None, song: None, run: 0, live: false, volume: 0.6 }.work(rx);
@@ -38,10 +34,9 @@ impl Player {
     }
 }
 
-/// The audio thread's side of it.
 struct Deck<F> {
     ended: F,
-    /// Opened on first use, so Spotify-only sessions never touch the output device.
+    /// Opened when the first file plays
     output: Option<MixerDeviceSink>,
     song: Option<rodio::Player>,
     /// The number `song` was loaded with, and whether its end is still to be reported.
@@ -116,7 +111,7 @@ impl<F: Fn(u64, Option<String>)> Deck<F> {
 }
 
 fn open_output() -> Result<MixerDeviceSink, String> {
-    // AirPods don't allow buffers as big as rodio's, so if that fails, the device picks the size.
+    // AirPods refuse buffers as big as rodio's
     let mut sink = DeviceSinkBuilder::open_default_sink()
         .or_else(|_| DeviceSinkBuilder::from_default_device()?.with_buffer_size(BufferSize::Default).open_stream())
         .map_err(|e| format!("no audio output: {e}"))?;
@@ -124,7 +119,7 @@ fn open_output() -> Result<MixerDeviceSink, String> {
     Ok(sink)
 }
 
-/// Slider position to loudness: a squared curve sounds even across the range.
+/// Squared, or most of the slider sounds the same.
 fn gain(v: f32) -> f32 {
     let v = v.clamp(0.0, 1.0);
     v * v

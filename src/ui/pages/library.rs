@@ -1,5 +1,3 @@
-//! The library page: everything saved, as covers.
-
 use crate::ui::{
     prelude::*,
     sidebar::{LibKind, LibSort},
@@ -19,7 +17,7 @@ impl App {
         ui.add_space(22.0);
 
         let items = self.sorted_items(kind, &self.library.page_filter, 300);
-        // (Liked Songs is always there.)
+        // Liked Songs is always there
         if !self.library.loaded && items.iter().all(|it| it.key == "liked") {
             return bone_cards(ui, 2);
         }
@@ -42,7 +40,7 @@ impl App {
         });
     }
 
-    /// Kinds on the left, filter and order on the right, or below where that's tight.
+    /// On two lines if it's tight
     fn library_tools(&mut self, ui: &mut Ui, kind: Option<LibKind>) {
         let w = ui.available_width();
         let wide = w >= 600.0;

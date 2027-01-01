@@ -1,9 +1,6 @@
-//! Feather's own radio: songs to follow a track that was played on its own (from search or
-//! home), for when Spotify's autoplay doesn't continue.
-//!
-//! Spotify's recommendation endpoints aren't available to new developer apps, so candidates come
-//! from what still is: the seed's artists (search), their genres (search), and the listener's
-//! own top tracks. They are mixed so one artist doesn't play twice in a row.
+//! Songs to follow a single one when Spotify's autoplay doesn't. New developer apps can't use the
+//! recommendation endpoints, so it searches for the artists and their genres and adds the user's
+//! top tracks. Mixed so no artist plays twice in a row.
 
 use super::api::{Api, urlencode};
 use crate::{
@@ -12,22 +9,18 @@ use crate::{
 };
 use std::collections::HashSet;
 
-/// How many songs one batch of radio adds.
 const BATCH: usize = 20;
 
 impl Api {
-    /// Songs to follow `seed`, skipping URIs in `exclude`.
     pub async fn radio(&self, seed: &Track, exclude: &HashSet<String>) -> Vec<Track> {
         let artists: Vec<&ArtistRef> = seed.artists.iter().filter(|a| !a.id.is_empty()).take(2).collect();
         let offset = (exclude.len() / BATCH * 10).min(40);
 
-        // The seed's artists.
         let mut sources: Vec<Vec<Track>> = Vec::new();
         for a in &artists {
             sources.push(self.search_tracks(&format!("artist:\"{}\"", a.name), offset).await);
         }
 
-        // Their genres, for other artists in the same vein.
         let mut genres: Vec<String> = Vec::new();
         for a in &artists {
             if let Ok(v) = self.get(&format!("/artists/{}", a.id)).await {
@@ -44,7 +37,7 @@ impl Api {
             sources.push(self.search_tracks(&format!("genre:\"{g}\""), random).await);
         }
 
-        // The listener's favourites keep it familiar, and fill in when the rest is thin.
+        // the user's own top tracks, in case there's not much else
         if let Ok(v) = self.get("/me/top/tracks?limit=30&time_range=short_term").await {
             let mut top = model::page::<Track>(&v, None).items;
             lineup::shuffle_in_place(&mut top);
@@ -66,8 +59,8 @@ impl Api {
     }
 }
 
-/// Take tracks from `sources` in turn, skipping the seed, anything in `exclude`, duplicates
-/// (also the same song under another release), and a song by the artist that just played.
+/// Takes from `sources` in turn. Skips repeats, also from other releases, and tries not to play one
+/// artist twice in a row.
 fn mix(seed: &Track, mut sources: Vec<Vec<Track>>, exclude: &HashSet<String>, max: usize) -> Vec<Track> {
     let key = |t: &Track| {
         let artist = t.artists.first().map(|a| a.name.to_lowercase()).unwrap_or_default();
@@ -78,7 +71,7 @@ fn mix(seed: &Track, mut sources: Vec<Vec<Track>>, exclude: &HashSet<String>, ma
     let mut seen_song = HashSet::from([key(seed)]);
     let mut out: Vec<Track> = Vec::new();
     for s in &mut sources {
-        s.reverse(); // pop() then takes them in their original order
+        s.reverse(); // for pop()
     }
     let mut skipped: Vec<Track> = Vec::new();
     while out.len() < max {
@@ -105,7 +98,7 @@ fn mix(seed: &Track, mut sources: Vec<Vec<Track>>, exclude: &HashSet<String>, ma
             break;
         }
     }
-    // Back-to-back songs by one artist are better than nothing.
+    // better than nothing
     for t in skipped {
         if out.len() >= max {
             break;
@@ -134,14 +127,13 @@ mod tests {
     }
 
     #[test]
-    fn mixes_sources_without_repeats() {
+    fn mixes_sources() {
         let seed = t("s", "Seed", "A");
         let by_a = vec![t("a1", "One", "A"), t("a2", "Two", "A"), t("s", "Seed", "A")];
         let genre = vec![t("b1", "Three", "B"), t("c1", "Four", "C"), t("a3", "two", "A")];
         let out = mix(&seed, vec![by_a, genre], &HashSet::from(["spotify:track:c1".to_string()]), 10);
         let uris: Vec<&str> = out.iter().map(|t| t.id.as_str()).collect();
-        // The seed, the excluded track and the duplicate "two" by A are left out, and A never
-        // follows A while something else is available.
+        // "two" is a repeat, and A only follows A when nothing else is left
         assert_eq!(uris, ["b1", "a2", "a1"]);
         for w in out.windows(2).take(1) {
             assert_ne!(w[0].artists[0].id, w[1].artists[0].id);
@@ -149,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn stops_at_max_and_when_sources_run_out() {
+    fn stops_at_max() {
         let seed = t("s", "Seed", "Z");
         let many: Vec<Track> = (0..30).map(|i| t(&format!("x{i}"), &format!("Song {i}"), &format!("R{i}"))).collect();
         assert_eq!(mix(&seed, vec![many], &HashSet::new(), 5).len(), 5);

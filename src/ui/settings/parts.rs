@@ -1,8 +1,5 @@
-//! What settings are laid out with.
-
 use crate::ui::prelude::*;
 
-/// Settings that belong together, with an optional heading.
 pub(super) fn section(ui: &mut Ui, title: &str, rows: impl FnOnce(&mut Ui)) {
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).font(heavy(17.0)));
@@ -16,18 +13,18 @@ pub(super) fn section(ui: &mut Ui, title: &str, rows: impl FnOnce(&mut Ui)) {
     ui.add_space(34.0);
 }
 
-/// One setting: a title and description on the left, its control on the right. Rows after the
-/// first in a section get a dividing line.
+/// Text on the left, control on the right. Draws a line above, except for the first one in a
+/// section.
 pub fn setting_row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) {
     let w = ui.available_width();
     if ui.cursor().top() > ui.min_rect().top() + 1.0 {
         let left = ui.min_rect().left();
         ui.painter().hline(left..=left + w, ui.cursor().top(), Stroke::new(1.0, tone().line));
     }
-    // The text gets what the controls leave (as wide as they were last frame).
+    // the text gets what's left, going by last frame's width of the control
     let ctl_id = Id::unique(("setting-controls", title));
     let ctl_w: f32 = ui.data(|d| d.get_temp(ctl_id)).unwrap_or(w * 0.4);
-    // Controls that would squeeze it go below it instead.
+    // wide controls go below
     let below = w - ctl_w - 32.0 < 220.0 && ctl_w > 0.0;
     let text_w = if below { w } else { (w - ctl_w - 32.0).min(520.0) };
     let text = |ui: &mut Ui| {
@@ -64,7 +61,6 @@ pub fn setting_row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&m
     }
 }
 
-/// An on/off switch.
 pub(super) fn toggle(ui: &mut Ui, on: &mut bool, label: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(44.0, 26.0), Sense::hover());
     let id = Id::unique(("toggle", label));

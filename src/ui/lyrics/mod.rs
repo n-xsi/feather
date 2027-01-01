@@ -1,7 +1,6 @@
-//! Lyrics: big lines that follow the song, on a page of their own and in the full-screen player.
-//!
-//! The line being sung is sharp and bright, and fills in word by word when the lyrics have times
-//! for words; the others dim and blur with their distance from it.
+//! Synced lyrics, for the lyrics page and full screen. The current line is sharp, and fills in word
+//! by word if there are word times. The others are dimmer and more blurred the further away they
+//! are.
 
 mod lane;
 mod paint;
@@ -14,16 +13,15 @@ use crate::ui::{bidi, open::open_link, prelude::*, surface::Backdrop};
 use plain::plain_sheet;
 use sheet::Sheet;
 
-/// Where the current line sits, from the top of the sheet.
+/// How far down the current line is
 const PIN: f32 = 0.36;
 
-/// The current song's lyrics, and how far they've been looked up.
 #[derive(Default)]
 pub struct LyricsView {
     pub found: Option<Lyrics>,
-    /// The song (its URI) they were last asked for.
+    /// URI of the song they were last asked for
     pub asked_for: String,
-    /// Counts the lyrics received: better ones for the same song can follow the first.
+    /// Better ones for the same song can follow the first.
     serial: u64,
     sheet: Option<Sheet>,
 }
@@ -38,7 +36,6 @@ impl LyricsView {
 }
 
 impl App {
-    /// Ask for the current song's lyrics while they're on screen.
     pub fn want_lyrics(&mut self) {
         if !(self.stage.open || self.nav.route == Route::Lyrics) {
             return;
@@ -49,21 +46,18 @@ impl App {
         self.be.send(Cmd::Lyrics(t.clone()));
     }
 
-    /// Just the lyrics: which song they belong to is in the player bar.
     pub fn page_lyrics(&mut self, ui: &mut Ui) {
-        // The rest of the page, exactly: the sheet scrolls itself.
+        // the rest of the page, the sheet does its own scrolling
         let h = (ui.clip_rect().bottom() - ui.cursor().top() - 52.0).max(200.0);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-        // Larger in larger windows.
         let size = (r.width() * 0.042).min(h * 0.075).clamp(24.0, 44.0);
         self.lyrics_sheet(ui, r, size, Backdrop::panel(ui.ctx()), true);
         self.lyrics_credit(ui, pos2(r.left(), r.bottom() + 14.0));
     }
 
-    /// The current song's lyrics in `area`, following along. Lines can be clicked to jump there
-    /// unless `live` is false.
+    /// `live` lines can be clicked to jump there.
     pub fn lyrics_sheet(&mut self, ui: &mut Ui, area: Rect, size: f32, backdrop: Backdrop, live: bool) {
-        // In even steps, so letters aren't redrawn all the time while the window is resized.
+        // steps of 2, or every letter is rendered again all the time while resizing
         let size = (size / 2.0).round() * 2.0;
         let note = |ui: &Ui, text: &str| {
             let g = wrap_galley(ui, text, heavy(size * 0.8), Color32::from_white_alpha(150), area.width(), 2);
@@ -76,7 +70,7 @@ impl App {
             return note(ui, "Looking for lyrics…");
         };
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        // Room at the sides for the blur to spill over.
+        // room for the blur at the sides
         child.set_clip_rect(area.expand2(vec2(size, 0.0)).intersect(ui.clip_rect()));
         if !l.found {
             note(ui, "No lyrics found for this song.");
@@ -90,8 +84,7 @@ impl App {
         self.lyrics.found = Some(l);
     }
 
-    /// Where the lyrics are from, as small links starting at `at`. Returns whether the pointer is
-    /// on one.
+    /// Returns whether a link is hovered.
     pub fn lyrics_credit(&self, ui: &mut Ui, at: Pos2) -> bool {
         let uri = self.pb.track.as_ref().map(|t| &t.uri);
         let Some(l) = self.lyrics.found.as_ref().filter(|l| l.found && Some(&l.uri) == uri) else { return false };
@@ -123,7 +116,7 @@ impl App {
     }
 }
 
-/// Songs mostly in a right-to-left script align to the right.
+/// Aligns the whole song to the right.
 fn mostly_rtl<'a>(lines: impl ExactSizeIterator<Item = &'a str>) -> bool {
     let all = lines.len();
     lines.filter(|l| bidi::is_rtl(l)).count() * 2 > all

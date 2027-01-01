@@ -1,4 +1,4 @@
-//! What one voice sings of a line: its text laid out, and painted with the sung part lit up.
+//! One voice of a line: its layout, and painting it with the sung part lit.
 
 use super::sweep::{SOFT, Sweep, WAVE};
 use crate::{
@@ -7,11 +7,10 @@ use crate::{
 };
 use egui::{Mesh, epaint::Vertex};
 
-/// Lays out a lane as wrapped rows, right-aligned if `right`.
 pub fn lane_galley(ui: &Ui, text: &str, font: &FontId, w: f32, right: bool) -> Arc<Galley> {
     let col = Color32::PLACEHOLDER;
     let mut job = if bidi::has_rtl(text) {
-        // Wrap in reading order, then lay each row out in drawing order.
+        // wrap in reading order, lay out in drawing order
         let mut job = LayoutJob::default();
         for (i, row) in rtl_rows(ui, text, font, w, 8).iter().enumerate() {
             if i > 0 {
@@ -29,19 +28,17 @@ pub fn lane_galley(ui: &Ui, text: &str, font: &FontId, w: f32, right: bool) -> A
     ui.painter().layout_job(job)
 }
 
-/// How a lane is lit: what it looks like unsung and sung, and how much the difference shows.
 #[derive(Clone, Copy)]
 pub struct Light {
     pub dim: Color32,
     pub lit: Color32,
-    /// 0 = all dim, 1 = sung parts fully lit.
+    /// 0 is all dim, 1 has the sung part fully lit
     pub act: f32,
-    /// Where the song is, in ms.
+    /// Song position in ms
     pub pos: f64,
 }
 
-/// Paint a lane sharply, scaled about `origin`, with the sung part lit. The text rises a little as
-/// it's sung. `em` is the size it was laid out at.
+/// Scaled about `origin`. Sung text rises a little. `em` is the size it was laid out at.
 pub fn paint_lane(ui: &Ui, g: &Galley, lane: &Lane, origin: Pos2, scale: f32, em: f32, light: Light) {
     let atlas = ui.fonts(|f| f.font_image_resolution());
     let norm = vec2(1.0 / atlas[0] as f32, 1.0 / atlas[1] as f32);
@@ -50,7 +47,7 @@ pub fn paint_lane(ui: &Ui, g: &Galley, lane: &Lane, origin: Pos2, scale: f32, em
     let front = (!lane.words.is_empty()).then(|| Front::new(lane, &words.ends, em, light));
 
     let mut m = Mesh::with_texture(egui::TextureId::default());
-    // The glyphs and the width of the rows above.
+    // of the rows above
     let (mut n, mut before) = (0, 0.0);
     for row in &g.rows {
         let verts = &row.visuals.mesh.vertices;
@@ -60,7 +57,6 @@ pub fn paint_lane(ui: &Ui, g: &Galley, lane: &Lane, origin: Pos2, scale: f32, em
                 continue;
             }
             let (word, start) = words.glyphs.get(n + j).map_or((None, f32::MAX), |p| (Some(p.0), p.1));
-            // How lit it is at `x`, and how far it has risen.
             let glow = |x: f32| {
                 let along = if rtl { before + row.rect().width() - x } else { start + x - glyph.pos.x };
                 front.as_ref().map_or((1.0, 0.0), |f| (f.lit(along, word), f.rise(along)))
@@ -82,10 +78,8 @@ pub fn paint_lane(ui: &Ui, g: &Galley, lane: &Lane, origin: Pos2, scale: f32, em
     ui.painter().add(m);
 }
 
-/// Adds a glyph (its four corners) to a mesh, in slices about `w` wide. Colours run straight from
-/// one edge of a shape to the other, and so does height: in thin slices both follow their curves,
-/// through each letter and on into the next. `corner` makes a corner from its place and that in the
-/// texture.
+/// Cuts a glyph into slices about `w` wide. Colour and height are linear between vertices, so only
+/// thin slices follow the curves. `corner` gets the place of a corner and its place in the texture.
 fn add_glyph(m: &mut Mesh, quad: &[Vertex], w: f32, corner: impl Fn(f32, f32, Pos2) -> Vertex) {
     let (left, right) = (quad[0], quad[3]);
     let wide = right.pos.x - left.pos.x;
@@ -104,12 +98,11 @@ fn add_glyph(m: &mut Mesh, quad: &[Vertex], w: f32, corner: impl Fn(f32, f32, Po
     }
 }
 
-/// Where a lane's words are along it, in points.
+/// Of words along a lane, in points
 struct Places {
     ends: Vec<f32>,
-    /// The word of each glyph (there's one per character), and where the glyph starts. Right-to-left
-    /// rows fill from the right, as a whole: which of their glyphs belong to which word isn't known,
-    /// so words count by their length.
+    /// Word and start of each glyph, one per character. In right-to-left rows we don't know which
+    /// glyph belongs to which word, so those fill from the right by the length of the words.
     glyphs: Vec<(usize, f32)>,
 }
 
@@ -140,7 +133,6 @@ impl Places {
     }
 }
 
-/// The edge of the light, on its way along a lane.
 struct Front<'a> {
     words: &'a [Word],
     x: f32,
@@ -155,8 +147,8 @@ impl<'a> Front<'a> {
         Front { words: &lane.words, x, em, light }
     }
 
-    /// How lit a point of a word is. In a pause the light waits between two words: the one before
-    /// still lights up fully, and the one after stays dark until it's about to be sung.
+    /// In a pause the light waits between two words: the one before is fully lit, the one after
+    /// stays dark.
     fn lit(&self, x: f32, word: Option<usize>) -> f32 {
         let by_place = smooth((self.x - x) / (self.em * SOFT) + 0.5);
         let Some(w) = word.map(|k| &self.words[k]) else { return by_place };
@@ -164,7 +156,7 @@ impl<'a> Front<'a> {
         by_place.max(smooth(since(w.end) / 260.0)) * smooth((since(w.start) + 260.0) / 260.0)
     }
 
-    /// How far a point has risen, in points.
+    /// In points
     fn rise(&self, x: f32) -> f32 {
         smooth((self.x - x) / (self.em * WAVE) + 0.15) * self.em * 0.06 * self.light.act
     }

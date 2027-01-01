@@ -1,4 +1,4 @@
-//! Lists of URIs: playlists, and the sections of Spotify's pages.
+//! Playlists and the sections of a page are both lists of URIs.
 
 use super::{
     metadata::{TRACK, read_track},
@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 
 pub(super) const LISTS: &str = "/playlist/spotify.list.v1.ListReadService/GetLists";
 
-/// List details asked for by number (the same numbers the answers use).
+/// Field numbers, the same in requests and answers
 pub(super) mod attr {
     pub const URI: u32 = 1;
     pub const NAME: u32 = 3;
@@ -30,19 +30,18 @@ pub(super) mod attr {
 pub(super) struct List {
     pub name: String,
     pub owner: String,
-    /// (size name, address)
+    /// (size name, URL)
     pub pictures: Vec<(String, String)>,
     pub revision: String,
     pub items: Vec<String>,
 }
 
 impl Desktop {
-    /// Lists (playlists, page sections) by URI, in the order asked; one that can't be read is
-    /// `None`. `items` limits how many of each list's entries are sent.
+    /// In the order asked, `None` if one can't be read. `items` limits the entries of each.
     pub(super) async fn lists(&self, uris: &[String], items: Option<u32>) -> Result<Vec<Option<List>>> {
         let mut out: Vec<Option<List>> = Vec::new();
         for chunk in uris.chunks(50) {
-            // Asking for the same list twice would fail the whole request.
+            // the same list twice makes the whole request fail
             let mut seen = HashSet::new();
             let asked: Vec<&String> = chunk.iter().filter(|u| seen.insert(u.as_str())).collect();
             let body = asked.iter().fold(Out::default(), |o, u| o.msg(1, list_request(u, items)));
@@ -54,7 +53,7 @@ impl Desktop {
         Ok(out)
     }
 
-    /// A page's sections: title and item URIs of each.
+    /// Title and URIs of each section
     pub(super) async fn page(&self, uri: &str) -> Result<Vec<(String, Vec<String>)>> {
         let page = self.lists(&[uri.to_owned()], None).await?.pop().flatten().unwrap_or_default();
         let sections: Vec<String> = page.items.into_iter().filter(|u| u.starts_with("spotify:section:")).collect();
@@ -62,8 +61,7 @@ impl Desktop {
         Ok(lists.into_iter().flatten().map(|l| (l.name, l.items)).collect())
     }
 
-    /// A playlist with all its songs, for the ones the Web API won't show. `known` is a copy from
-    /// before, returned as it is when nothing has changed.
+    /// For the ones the Web API doesn't show. Returns `known` if nothing has changed.
     pub async fn playlist(&self, id: &str, known: Option<Collection>) -> Result<Collection> {
         let uri = format!("spotify:playlist:{id}");
         let list =
@@ -127,7 +125,7 @@ fn read_list(m: Msg) -> Option<List> {
         .map(|p| p.msgs(1).filter_map(|s| Some((s.text(1), picture_url(&s.text(2))?))).collect())
         .unwrap_or_default();
     if let Some(b) = a.bytes(attr::PICTURE).filter(|b| !b.is_empty() && pictures.is_empty()) {
-        // Either the picture's id in binary or its address as text.
+        // either the id in binary or a URL
         let url = match std::str::from_utf8(b) {
             Ok(s) if s.starts_with("spotify:") => picture_url(s),
             _ if b.len() == 20 => Some(image_address(b)),

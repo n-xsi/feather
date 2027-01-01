@@ -1,5 +1,3 @@
-//! Settings, About.
-
 use super::parts::{section, setting_row};
 use crate::{
     ui::{
@@ -12,13 +10,13 @@ use crate::{
 impl App {
     pub(super) fn about(&mut self, ui: &mut Ui) {
         section(ui, "", |ui| {
-            let soloist = format!("Its sound comes from Spotify Soloist {}", self.engine.version);
+            let soloist = format!("Plays through Spotify Soloist {}", self.engine.version);
             setting_row(ui, &format!("Feather {VERSION}"), soloist.trim_end(), |ui| {
                 if btn(ui, "Source code", Look::Soft, true).clicked() {
                     open_link(ui, REPO_URL);
                 }
             });
-            setting_row(ui, "What's new", "What changed in this version, and the looks to pick from.", |ui| {
+            setting_row(ui, "What's new", "Opens the welcome screen again.", |ui| {
                 if btn(ui, "Show", Look::Soft, true).clicked() {
                     self.welcome.open = true;
                 }

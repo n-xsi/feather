@@ -1,4 +1,4 @@
-//! What's beside the cover in the full-screen player: the lyrics, what plays next, or nothing.
+//! Next to the cover in full screen: lyrics, the queue, or nothing.
 
 use super::Backdrop;
 use crate::ui::prelude::*;
@@ -13,20 +13,20 @@ pub enum Beside {
 }
 
 impl App {
-    /// Show something beside the full-screen player's cover, or put it away if it's there.
+    /// Hides it if it's already there.
     pub fn show_beside(&mut self, what: Beside) {
         let same = self.stage.beside == what;
         self.stage.beside = if same { Beside::Nothing } else { what };
     }
 
-    /// Whether the full-screen player is open, with room for something beside its cover.
+    /// Is it open, and wide enough for something next to the cover?
     pub fn stage_has_room(&self, full: Rect) -> bool {
         self.stage.open && full.width() >= super::ROOM
     }
 
-    /// The lyrics or the queue in `r`. They can be clicked if `live`.
+    /// Only clickable if `live`.
     pub(super) fn stage_beside(&mut self, ui: &mut Ui, r: Rect, full: Rect, backdrop: Backdrop, live: bool) {
-        // What it turns into fades in.
+        // fade in after a change
         let ctx = ui.ctx().clone();
         let shown = [Beside::Lyrics, Beside::Queue]
             .map(|b| ctx.animate_bool_with_time(Id::unique(("fs-beside", b as u8)), self.stage.beside == b, 0.2));
@@ -34,7 +34,6 @@ impl App {
             Beside::Nothing => {}
             Beside::Lyrics => {
                 ui.set_opacity(smooth(shown[0]));
-                // Larger in larger windows.
                 let size = (full.height() * 0.046).min(r.width() * 0.085).clamp(24.0, 54.0);
                 self.lyrics_sheet(ui, r, size, backdrop, live);
                 let held = self.lyrics_credit(ui, pos2(r.left(), full.bottom() - 46.0));
@@ -48,7 +47,6 @@ impl App {
         ui.set_opacity(1.0);
     }
 
-    /// What plays next, in the middle of `r`.
     fn stage_queue(&mut self, ui: &mut Ui, r: Rect, full: Rect, backdrop: Backdrop, live: bool) {
         const FADE: f32 = 40.0;
         let k = (full.height() / 720.0 * 1.05).clamp(1.0, 1.4);
@@ -56,7 +54,7 @@ impl App {
         let left = (r.center().x - w / 2.0).round();
         let top = (r.top() + 24.0 * k).max(full.top() + 84.0);
         ui.painter().text(pos2(left + 8.0, top), Align2::LEFT_TOP, "Up next", heavy(22.0 * k), TEXT);
-        // (The scroll bar goes beside the rows.)
+        // room for the scroll bar
         let list = Rect::from_min_max(pos2(left, top + 36.0 * k), pos2(left + w + 14.0, r.bottom() + 24.0));
 
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(list).id_salt("fs-queue"));
@@ -67,7 +65,7 @@ impl App {
             inner.set_opacity(ui.opacity());
         }
         let area = egui::ScrollArea::vertical().id_salt("fs-queue").auto_shrink([false, false]);
-        // The bar leaves with the controls.
+        // the bar hides with the controls
         let bar = if live { ScrollBarVisibility::default() } else { ScrollBarVisibility::AlwaysHidden };
         let area = area.scroll_bar_visibility(bar);
         let out = area.show(&mut inner, |ui| {
@@ -75,7 +73,7 @@ impl App {
             self.after_now(ui, k);
             ui.add_space(FADE * 0.5);
         });
-        // A menu that's open, or a row that's being moved, keeps the controls.
+        // keep the controls while a menu is open or a row is dragged
         self.stage.rest.held |= egui::Popup::is_any_open(ui.ctx()) || ui.ctx().dragged_id().is_some();
         fade_edges(&inner, &out, FADE, backdrop);
     }

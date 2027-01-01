@@ -1,6 +1,5 @@
-//! Copies installed before 0.6.0, when the app was called Resona. An update leaves their folder and
-//! program file as they are, so pinned shortcuts still work, and this gives them the new name where
-//! people read it.
+//! For updates from before 0.6.0, when it was called Resona. The folder and the exe keep their
+//! names so pinned shortcuts still work, this renames what people see.
 
 use super::{install::list_app, program::exe};
 use std::{
@@ -10,7 +9,7 @@ use std::{
 };
 use windows_sys::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 
-/// Rename this copy's shortcuts and its entry in Windows' list of apps, if it's one of those.
+/// The shortcuts, and the entry in Windows' list of apps
 pub fn replace() {
     if !exe().is_ok_and(|exe| installed_as_resona(&exe)) {
         return;
@@ -18,18 +17,17 @@ pub fn replace() {
     list_app("DisplayName", "Feather");
     let start_menu = dirs::config_dir().map(|d| d.join(r"Microsoft\Windows\Start Menu\Programs"));
     if rename_shortcuts([start_menu, dirs::desktop_dir()]) {
-        // Windows remembers icons, and would go on showing the old one.
-        // Safety: this message carries no data.
+        // SAFETY: there's no data in this message. Without it Windows keeps showing the old icon
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, null(), null()) };
     }
 }
 
-/// Whether the installer put it there: a copy that was only unzipped has no shortcuts of its own.
+/// An unzipped copy has no shortcuts.
 fn installed_as_resona(exe: &Path) -> bool {
     exe.ends_with("resona.exe") && exe.with_file_name("unins000.exe").is_file()
 }
 
-/// Returns whether there was one to rename.
+/// Returns whether there was one.
 fn rename_shortcuts(folders: [Option<PathBuf>; 2]) -> bool {
     let mut any = false;
     for folder in folders.into_iter().flatten() {
@@ -43,7 +41,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_an_old_install_gets_the_new_name() {
+    fn old_installs_only() {
         let dir = std::env::temp_dir().join(format!("feather-old-name-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         assert!(!installed_as_resona(&dir.join("resona.exe")), "only unzipped");

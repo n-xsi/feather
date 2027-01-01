@@ -1,23 +1,21 @@
-//! When the full-screen player's controls are up.
-
 use crate::ui::{prelude::*, preview};
 
-/// They leave once the pointer has been still for a second (leaving the window counts as still),
-/// and come back when it moves.
+/// The controls hide after the pointer was still for a second or left the window, and come back
+/// when it moves.
 #[derive(Default)]
 pub struct Rest {
     pub asleep: bool,
-    /// 0 with the controls up, 1 with them gone.
+    /// 1 is hidden
     pub away: Spring,
-    /// The pointer is on a control, or drags one: they stay. Set while drawing, for the next frame.
+    /// Keeps them up while the pointer is on one. Set while drawing, for the next frame.
     pub held: bool,
-    /// When the pointer last moved, and where it stopped.
+    /// When and where the pointer stopped
     moved_at: f64,
     stopped: Option<Pos2>,
     drawn_at: f64,
     volume: Option<f32>,
     pub volume_open: bool,
-    /// The volume's panel shows itself until then, after a change by keyboard.
+    /// Shows the volume until then, after a change by keyboard
     pub volume_until: f64,
 }
 
@@ -25,11 +23,11 @@ impl Rest {
     const AFTER: f64 = 1.0;
 
     pub fn update(&mut self, ctx: &egui::Context, now: f64, volume: f32) {
-        // Opened just now, or again after a while: start with the controls up.
+        // just opened, so start with the controls up
         let opened = self.volume.is_none() || now - self.drawn_at > 1.0;
         let dt = (now - self.drawn_at) as f32;
         self.drawn_at = now;
-        // A volume change (by shortcut, say) brings the controls up too, to show the new level.
+        // volume shortcuts bring the controls up too
         let louder = self.volume.is_some_and(|v| v != volume);
         self.volume = Some(volume);
         if louder && !opened {
@@ -59,13 +57,12 @@ impl Rest {
         }
     }
 
-    /// Whether the pointer brings the controls up, or keeps them there.
     fn woken(&mut self, ctx: &egui::Context, pointer: Option<Pos2>) -> bool {
         let (moved, down) = ctx.input(|i| (i.pointer.delta() != Vec2::ZERO, i.pointer.any_down()));
         if !self.asleep {
             return moved || down || std::mem::take(&mut self.held);
         }
-        // Not by a nudge of the table.
+        // ignore tiny nudges
         down || match (self.stopped, pointer) {
             (Some(a), Some(b)) => a.distance(b) >= 3.0,
             (None, p) => p.is_some(),

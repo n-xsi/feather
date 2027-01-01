@@ -1,5 +1,3 @@
-//! Settings, Shortcuts: what the keys do. Click one to record another.
-
 use super::parts::{section, setting_row};
 use crate::ui::{
     keybinds::{Action, Binding, Keybinds},
@@ -36,7 +34,7 @@ impl App {
                 ("Esc", "Leave the full-screen player"),
                 ("Mouse side buttons", "Go back and forward"),
                 ("Double-click", "Play a song"),
-                ("Right-click", "Everything else you can do with it"),
+                ("Right-click", "Open the menu"),
             ] {
                 setting_row(ui, d, "", |ui| {
                     ui.label(egui::RichText::new(k).font(semi(13.5)).color(tone().dim));
@@ -67,7 +65,7 @@ impl App {
         }
     }
 
-    /// While recording, the next key press (with its modifiers) becomes the shortcut.
+    /// The next key press becomes the shortcut.
     fn record_shortcut(&mut self, ui: &mut Ui) {
         let Some(a) = self.settings_page.recording else { return };
         let pressed = ui.input(|i| {
@@ -77,7 +75,7 @@ impl App {
             })
         });
         let Some((key, mods)) = pressed else { return };
-        // Keep the key from also acting on the page (Space pressing a button, Esc, ...).
+        // or the key also does something on the page, like Space on a button
         ui.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { .. } | egui::Event::Text(_))));
         self.settings_page.recording = None;
         let none = !mods.ctrl && !mods.alt && !mods.shift && !mods.command;
@@ -90,7 +88,7 @@ impl App {
                 let new = Binding::from_event(key, mods);
                 if let Some(other) = self.keybinds.set(a, Some(new)) {
                     let (keys, before, now) = (new.text(), other.label(), a.label());
-                    self.toast(format!("{keys} was used for \"{before}\"; it's now \"{now}\""));
+                    self.toast(format!("{keys} is \"{now}\" now, it was \"{before}\""));
                 }
             }
         }
@@ -98,7 +96,7 @@ impl App {
     }
 }
 
-/// A keyboard shortcut to click; `active` while it waits for new keys.
+/// `active` while it waits for a key
 fn key_chip(ui: &mut Ui, text: &str, active: bool, unset: bool, id: Id) -> Response {
     let size = vec2((text_width(ui, text, semi(13.5)) + 26.0).max(64.0), 34.0);
     let (r, _) = ui.allocate_exact_size(size, Sense::hover());

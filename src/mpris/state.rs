@@ -1,5 +1,3 @@
-//! What Feather plays, in the terms MPRIS uses.
-
 use crate::{
     config, local,
     model::Track,
@@ -8,12 +6,10 @@ use crate::{
 use std::collections::HashMap;
 use zbus::zvariant::{ObjectPath, Value};
 
-/// The track id MPRIS sets aside for "nothing".
 const NO_TRACK: &str = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
-/// A position further than this from where playback should be by now is a seek.
+/// Further off than this is a seek.
 const JUMP_MS: f64 = 1000.0;
 
-/// The properties that differ between two states.
 pub(super) fn changes(old: &Playback, new: &Playback) -> HashMap<&'static str, Value<'static>> {
     let mut out: HashMap<&'static str, Value<'static>> = HashMap::new();
     if status(old) != status(new) {
@@ -40,7 +36,6 @@ pub(super) fn changes(old: &Playback, new: &Playback) -> HashMap<&'static str, V
     out
 }
 
-/// Whether the same song is now somewhere it wouldn't have got to by just playing.
 pub(super) fn jumped(old: &Playback, new: &Playback) -> bool {
     let uri = |p: &Playback| p.track.as_ref().map(|t| t.uri.clone());
     uri(old).is_some() && uri(old) == uri(new) && (old.position_exact() - new.position_exact()).abs() > JUMP_MS
@@ -97,7 +92,7 @@ pub(super) fn metadata(t: Option<&Track>) -> HashMap<String, Value<'static>> {
     m
 }
 
-/// A `file://` address with everything but plain characters escaped (other addresses are as given).
+/// Only for `file://`.
 fn escaped(url: &str) -> String {
     let Some(path) = url.strip_prefix("file://") else { return url.to_owned() };
     let mut out = String::from("file://");
@@ -121,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn only_what_changed_is_announced() {
+    fn announces_changes() {
         let a = playing("spotify:track:a", 0);
         assert!(changes(&a, &a.clone()).is_empty());
         let paused = Playback { playing: false, ..a.clone() };
@@ -131,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn seeks_are_told_from_playing_on_and_from_new_songs() {
+    fn detects_seeks() {
         let a = playing("a", 10_000);
         assert!(!jumped(&a, &playing("a", 10_300)));
         assert!(jumped(&a, &playing("a", 60_000)));
@@ -139,13 +134,13 @@ mod tests {
     }
 
     #[test]
-    fn file_addresses_are_escaped() {
+    fn escapes_file_urls() {
         assert_eq!(escaped("file:///m/A b#1é.mp3"), "file:///m/A%20b%231%C3%A9.mp3");
         assert_eq!(escaped("https://i.scdn.co/image/a?b"), "https://i.scdn.co/image/a?b");
     }
 
     #[test]
-    fn nothing_playing_still_has_a_track_id() {
+    fn no_track() {
         assert_eq!(track_id(None).as_str(), NO_TRACK);
         assert_eq!(metadata(None).len(), 1);
         assert_eq!(status(&Playback::default()), "Stopped");

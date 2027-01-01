@@ -1,9 +1,9 @@
-//! LRC: a time in front of each line, and sometimes in front of each word.
+//! LRC, with the extension for word times
 
 use super::{end_before, is_break, parse_time, tidy};
 use crate::spotify::lyrics::{Lane, LyricLine, Word};
 
-/// "[01:02.34] line" (several stamps per line allowed) -> sorted (ms, line).
+/// `[01:02.34] line` to (ms, line), sorted. A line can have several times.
 pub fn parse(text: &str) -> Vec<(u64, String)> {
     let mut out = Vec::new();
     for raw in text.lines() {
@@ -25,7 +25,7 @@ pub fn parse(text: &str) -> Vec<(u64, String)> {
     out
 }
 
-/// Words timed as `<01:02.34>word <01:02.80>word<01:03.10>`, with the line's end if it has one.
+/// `<01:02.34>word <01:02.80>word<01:03.10>`, where the last one is the end of the line
 fn timed_words(text: &str) -> Option<(Vec<Word>, u64)> {
     let mut words: Vec<Word> = Vec::new();
     let mut end = 0;
@@ -44,7 +44,6 @@ fn timed_words(text: &str) -> Option<(Vec<Word>, u64)> {
     (!words.is_empty()).then_some((words, end))
 }
 
-/// Lines from what `parse` found.
 pub fn timed_lines(raw: Vec<(u64, String)>) -> Vec<LyricLine> {
     let mut out: Vec<LyricLine> = Vec::new();
     for (start, text) in raw {
@@ -75,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_lrc_lines_end_the_one_before() {
+    fn empty_lrc_line() {
         let l = timed_lines(parse("[00:01.00]One\n[00:03.00]\n[00:20.00]Two\n[00:22.00]Three"));
         let got: Vec<_> = l.iter().map(|l| (l.start, l.end, l.main.text.as_str())).collect();
         assert_eq!(got, [(1000, 3000, "One"), (20_000, 22_000, "Two"), (22_000, 0, "Three")]);
@@ -86,7 +85,7 @@ mod tests {
         let l = timed_lines(parse("[00:01.00]<00:01.00>One <00:01.50>two<00:02.00>\n[00:05.00]a < b"));
         assert_eq!(l[0].main.text, "One two");
         assert_eq!(l[0].main.timings(), [(1000, 1500, "One "), (1500, 2000, "two")]);
-        // Not a time: just text.
+        // not a time
         assert_eq!((l[1].main.text.as_str(), l[1].main.words.len()), ("a < b", 0));
     }
 }

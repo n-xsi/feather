@@ -1,5 +1,3 @@
-//! The history page: songs played on this PC, day by day.
-
 use crate::{
     history::Played,
     ui::{
@@ -10,11 +8,11 @@ use crate::{
 };
 use chrono::{DateTime, Datelike, Local, NaiveDate};
 
-/// The listening history, newest first.
+/// Newest first
 #[derive(Default)]
 pub struct History {
     pub plays: Vec<Played>,
-    /// The page was opened, so the list was asked for and is kept up to date.
+    /// Opened once, so it's kept up to date now
     pub asked: bool,
     filter: String,
 }
@@ -28,12 +26,11 @@ impl App {
         ui.spacing_mut().item_spacing.y = 0.0;
         page_title(ui, "Recently played");
         if self.history.plays.is_empty() {
-            let how =
-                concat!("Songs show up here after 30 seconds of playing. The list stays on this ", computer!(), ".");
+            let how = concat!("Songs show up here after 30 seconds. The list is only saved on this ", computer!(), ".");
             return empty(ui, "No songs yet", how);
         }
 
-        // (Put back once they're drawn.)
+        // put back below
         let mut plays = std::mem::take(&mut self.history.plays);
         let filter = Filter::of(&self.history.filter);
         let shown: Vec<&Played> = plays.iter().filter(|p| takes(&filter, &p.track)).collect();
@@ -53,7 +50,7 @@ impl App {
         self.history.plays = plays;
     }
 
-    /// Play what's shown, and filter or clear the list. Returns whether to clear it.
+    /// Returns whether to clear it.
     fn history_tools(&mut self, ui: &mut Ui, shown: &[&Played]) -> bool {
         let mut clear = false;
         ui.horizontal(|ui| {
@@ -70,7 +67,7 @@ impl App {
         clear
     }
 
-    /// The plays, with a heading for each day. Returns when the one was that's to be forgotten.
+    /// Returns the time of the play to forget.
     fn history_days(&mut self, ui: &mut Ui, shown: &[&Played]) -> Option<u64> {
         let today = Local::now().date_naive();
         let (mut day, mut forget) = (None, None);
@@ -92,7 +89,7 @@ impl App {
         forget
     }
 
-    /// Play `i`, which was at `time`. Returns whether it's to be forgotten.
+    /// Returns whether to forget it.
     fn history_line(&mut self, ui: &mut Ui, shown: &[&Played], i: usize, time: String) -> bool {
         let Played { track: t, at, context } = shown[i];
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
@@ -100,7 +97,7 @@ impl App {
             return false;
         }
         let resp = ui.interact(rect, Id::unique(("history-line", at, i)), Sense::click());
-        // Where it was played from, or its album.
+        // where it was played from, else its album
         let from = context.as_deref().map(|key| (self.context_title(key), Route::from_key(key)));
         let from = from.filter(|(title, _)| !title.is_empty());
         let now = self.on_now(t);
@@ -137,7 +134,7 @@ fn takes(filter: &Filter, t: &Track) -> bool {
     filter.takes([t.name.as_str(), t.album_name()].into_iter().chain(artists))
 }
 
-/// Clearing the history takes a second click within a few seconds. Returns whether that came.
+/// Needs a second click within a few seconds.
 fn clear_button(ui: &mut Ui) -> bool {
     let id = Id::unique("history-clear-armed");
     let now = ui.input(|i| i.time);
@@ -157,7 +154,7 @@ fn local_time(at: u64) -> Option<DateTime<Local>> {
     DateTime::from_timestamp(at as i64, 0).map(|d| d.with_timezone(&Local))
 }
 
-/// "Today", "Yesterday", a weekday within the last week, else the date.
+/// "Today", "Yesterday", a weekday within the last week, else the date
 fn day_label(d: NaiveDate, today: NaiveDate) -> String {
     match (today - d).num_days() {
         0 => "Today".into(),

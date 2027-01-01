@@ -1,5 +1,4 @@
-//! What Soloist can be told and asked. Nothing here waits for an answer: what comes of it is
-//! reported as an event.
+//! Nothing here waits for an answer. Those come back as events.
 
 use super::Engine;
 use serde_json::{Value, json};
@@ -12,22 +11,18 @@ impl Engine {
         self.send(message)
     }
 
-    /// Ask whether it's signed in.
     pub fn get_auth_state(&self) {
         self.command("get_auth_state", json!({}));
     }
 
-    /// Ask what's playing, and where.
     pub fn get_state(&self) {
         self.command("get_state", json!({}));
     }
 
-    /// Ask what plays next.
     pub fn get_queue(&self) {
         self.command("get_queue", json!({ "limit": 100 }));
     }
 
-    /// Make this PC the device that plays.
     pub fn activate(&self) {
         self.command("activate", json!({}));
     }
@@ -52,7 +47,7 @@ impl Engine {
         self.command("skip_prev", json!({}));
     }
 
-    /// False when it isn't connected.
+    /// False if it isn't connected.
     pub fn seek(&self, ms: u64) -> bool {
         self.command("seek", json!({ "position_ms": ms }))
     }

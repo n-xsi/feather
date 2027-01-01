@@ -1,4 +1,4 @@
-//! The right column: what plays next, and places to go back to.
+//! The column on the right: what's next, and places to go back to.
 
 use crate::ui::{
     prelude::*,
@@ -6,9 +6,8 @@ use crate::ui::{
 };
 
 impl App {
-    /// Whether the column shows: there's room for it, and it isn't switched off.
     pub fn has_column(&self) -> bool {
-        // (The queue's own page says all of it.)
+        // the queue page has all of it already
         self.show_queue && self.fit != Fit::Slim && self.nav.route != Route::Queue
     }
 
@@ -23,7 +22,7 @@ impl App {
         self.up_next(ui, list);
     }
 
-    /// The column's heading, beside the window's buttons. It leads to the whole queue.
+    /// Opens the queue page.
     fn column_head(&mut self, ui: &mut Ui, inner: Rect) {
         let g = ui.painter().layout_no_wrap("Up next".into(), heavy(18.0), TEXT);
         let cy = inner.top() + TOP_H / 2.0;
@@ -40,9 +39,8 @@ impl App {
         }
     }
 
-    /// The song on now, then everything after it.
     fn up_next(&mut self, ui: &mut Ui, rows: Rect) {
-        // (The scroll bar goes beside the rows.)
+        // room for the scroll bar
         let rect = rows.with_max_x(rows.right() + 8.0);
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect).id_salt("up-next"), |ui| {
             ui.set_clip_rect(rect.intersect(ui.clip_rect()));

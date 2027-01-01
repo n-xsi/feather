@@ -1,8 +1,8 @@
-//! Feather's look: its colours, typefaces and egui's own style.
+//! Colours, fonts and egui's style.
 //!
-//! Colour comes from the music, or from a theme. The window takes a dark tint from the cover that's
-//! playing, its surfaces are greys with a trace of the same hue, and one light tone of it marks
-//! what's playing (see `tint` and `seed`). Nothing else is coloured.
+//! The window takes a dark tint from the cover or the theme. Surfaces are greys with a bit of the
+//! same hue, and one light tone marks what's playing (see `tint` and `seed`). Nothing else has a
+//! colour.
 
 use eframe::egui::Color32;
 use std::cell::Cell;
@@ -20,41 +20,40 @@ pub use seed::tests as seed_tests;
 pub use style::{color_style, install_style};
 
 pub const TEXT: Color32 = Color32::from_rgb(0xF3, 0xF3, 0xF6);
-/// On light buttons, which are `TEXT` coloured.
+/// On light buttons
 pub const INK: Color32 = Color32::from_rgb(0x16, 0x16, 0x18);
 pub const DANGER: Color32 = Color32::from_rgb(0xF3, 0x95, 0x8D);
 
-/// The colours of the moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tones {
-    /// Behind everything, from the window's top left corner to its bottom right.
+    /// Behind everything, top left to bottom right
     pub frame: [Color32; 2],
-    /// The page and the player bar, which lie on the frame.
+    /// The page and the player bar
     pub page: Color32,
-    /// A card that isn't on the page.
+    /// Cards that aren't on the page
     pub card: Color32,
-    /// A row of the page under the pointer.
+    /// Hovered rows
     pub hover: Color32,
-    /// Fields, buttons and the selected place.
+    /// Fields, buttons and the open place
     pub raised: Color32,
-    /// `raised`, under the pointer.
+    /// `raised` on hover
     pub lifted: Color32,
-    /// What lies over everything else, like menus, and a row of one under the pointer.
+    /// Menus, and their hovered rows
     pub menu: Color32,
     pub menu_hot: Color32,
     pub line: Color32,
-    /// Second lines and resting icons.
+    /// Second lines and icons
     pub dim: Color32,
-    /// Hints, and labels over groups.
+    /// Hints and small labels
     pub faint: Color32,
-    /// Only for what's playing.
+    /// Only for what's playing
     pub live: Color32,
-    /// The full-screen player is drawing, with its own typefaces.
+    /// Full screen is drawing, with its own fonts
     pub stage: bool,
 }
 
 impl Tones {
-    /// The same for the full-screen player, whose surfaces lie on colours that move: they're see-through.
+    /// Full screen has moving colours behind it, so its surfaces are see-through.
     pub fn on_stage(self) -> Self {
         let white = Color32::from_white_alpha;
         Tones {
@@ -75,7 +74,6 @@ thread_local! {
     static NOW: Cell<Tones> = Cell::new(Seed::default().tones());
 }
 
-/// The colours to draw with.
 pub fn tone() -> Tones {
     NOW.get()
 }
@@ -84,24 +82,22 @@ pub fn set_tone(t: Tones) {
     NOW.set(t);
 }
 
-/// Corners, by what they're on: the page and the player bar, covers and cards, buttons and
-/// fields, small covers in lists.
+/// Corners: page and player bar, covers and cards, buttons and fields, small covers
 pub const R_PAGE: u8 = 18;
 pub const R_CARD: u8 = 12;
 pub const R_CTRL: u8 = 10;
 pub const R_ART: u8 = 7;
 
-/// Space between the window's edge, the page and the player bar.
+/// Around the page and the player bar
 pub const GAP: f32 = 10.0;
 pub const SIDEBAR_W: f32 = 216.0;
-/// The sidebar folded to icons and covers.
+/// Folded
 pub const SIDEBAR_RAIL: f32 = 68.0;
-/// The right column: what's next, and places to go back to.
 pub const COLUMN_W: f32 = 276.0;
 pub const PLAYER_H: f32 = 84.0;
-/// The most a page's content spreads out, however wide the window.
+/// Content doesn't get wider than this
 pub const PAGE_MAX: f32 = 1720.0;
-/// The page's top row, which stays while the page scrolls under it.
+/// The top row, pages scroll under it
 pub const TOP_H: f32 = 52.0;
 /// Vertical center of the top row. The logo and the window buttons line up with it.
 pub const TOP_LINE: f32 = GAP + TOP_H / 2.0;

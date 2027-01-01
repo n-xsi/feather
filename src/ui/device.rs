@@ -1,10 +1,7 @@
-//! The devices music plays on: the player on this PC, and others.
-
 use crate::ui::prelude::*;
 
 impl App {
-    /// The other device that has the music, playing or paused: what it's called, if known. Only
-    /// while there is something to move over to this PC.
+    /// Also while it's paused. None if there's nothing to take over.
     pub fn other_device(&self) -> Option<String> {
         let t = self.pb.track.as_ref().filter(|_| self.pb.elsewhere)?;
         if crate::local::is_local(&t.uri) || (self.pb.remote.is_none() && !self.pb.playing) {
@@ -14,8 +11,7 @@ impl App {
     }
 }
 
-/// A device of `kind` (Spotify's word for it) as a small picture centred on `c`, `size` tall.
-/// Phones and tablets are drawn: the icon fonts have no glyph for them on every system.
+/// `kind` is Spotify's word for it. Phones and tablets are drawn, not every icon font has them.
 pub fn paint_device(p: &Painter, c: Pos2, size: f32, kind: &str, col: Color32) {
     match kind {
         "smartphone" | "tablet" => {
@@ -33,7 +29,6 @@ pub fn paint_device(p: &Painter, c: Pos2, size: f32, kind: &str, col: Color32) {
     }
 }
 
-/// What to do next while nothing plays.
 pub fn idle_message(s: &EngineState) -> &'static str {
     match s {
         EngineState::NeedKey => "Add your Soloist key in Settings to play music.",

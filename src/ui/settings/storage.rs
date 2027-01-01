@@ -1,5 +1,3 @@
-//! Settings, Storage: what's kept on this PC.
-
 use super::parts::{section, setting_row};
 use crate::ui::prelude::*;
 
@@ -18,8 +16,8 @@ impl App {
                     self.be.send(Cmd::ClearCache);
                 }
             });
-            let desc = "Songs you've played start at once the next time, and use no data.";
-            setting_row(ui, "Most space for songs", desc, |ui| {
+            let desc = "Songs you've played before load from disk and don't use data.";
+            setting_row(ui, "Space for songs", desc, |ui| {
                 choice(
                     ui,
                     &mut s.audio_cache_gb,

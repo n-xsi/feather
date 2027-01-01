@@ -1,5 +1,3 @@
-//! Asking every service at once and keeping the best answer.
-
 use super::{
     Lyrics, Rank,
     services::{CONTACT, Source, lrc_red, lrclib, spotify, unison},
@@ -14,21 +12,19 @@ use futures_util::{FutureExt as _, StreamExt as _, future::BoxFuture, stream::Fu
 use std::time::Duration;
 use tokio::time::{Instant, sleep_until};
 
-/// Raised when the lookup gets better, so songs saved by an older one are looked up again.
+/// Raise this when the lookup gets better, then saved lyrics are looked up again.
 const LOOKUP: u32 = 1;
 
-/// How long the first good answer waits for a better one before it's shown.
+/// The first good answer waits this long for a better one.
 const HOLD: Duration = Duration::from_millis(1200);
 
 const DAY: u64 = 86400;
 
-/// Services that couldn't be asked: some of them, or every one.
 struct Failed {
     any: bool,
     all: bool,
 }
 
-/// What a service found, and how good it is for this song.
 struct Answer {
     from: Source,
     rank: Rank,
@@ -41,8 +37,7 @@ impl Answer {
     }
 }
 
-/// Whether saved lyrics are good enough to not look again: they already have a time for every
-/// word, or they were looked up not long ago.
+/// Word times can't get better. Anything else is looked up again after a while.
 fn fresh(l: &Lyrics, key: &str) -> bool {
     if l.lookup != LOOKUP {
         return false;
@@ -59,8 +54,7 @@ fn fresh(l: &Lyrics, key: &str) -> bool {
 }
 
 impl Api {
-    /// Look up lyrics, showing saved ones straight away. Saved ones are looked up again now and
-    /// then unless they already have a time for every word.
+    /// Shows saved ones right away.
     pub async fn lyrics(&self, t: Track) -> Result<()> {
         let key = format!("lyrics-{}", if t.id.is_empty() { &t.uri } else { &t.id });
         let saved = config::load_json::<Lyrics>(&key).map(|l| Lyrics { uri: t.uri.clone(), ..l.upgraded() });
@@ -76,7 +70,7 @@ impl Api {
         let saved = saved.filter(|l| l.found);
         let (better, failed) = self.find_lyrics(&t, saved.as_ref().map(|l| l.rank(t.duration_ms))).await;
         let best = better.or(saved).unwrap_or_else(|| Lyrics { uri: t.uri.clone(), ..Default::default() });
-        // With every service failing this PC is probably offline, so it isn't saved as the answer.
+        // all of them failed, so we're probably offline. Don't save that
         if !failed.all {
             config::save_json(&key, &Lyrics { incomplete: failed.any, lookup: LOOKUP, ..best.clone() });
         }
@@ -86,9 +80,8 @@ impl Api {
         Ok(())
     }
 
-    /// Ask every service at once. The first good answer is shown after a short wait for the
-    /// others, and replaced if a more detailed one arrives. Returns the best answer, if it beats
-    /// what's on screen already (`before`).
+    /// Asks all services at once. Shows the first good answer after `HOLD`, and replaces it if a
+    /// better one comes. Returns the best one if it beats what's on screen (`before`).
     async fn find_lyrics(&self, t: &Track, before: Option<Rank>) -> (Option<Lyrics>, Failed) {
         let mut asked = self.ask_for_lyrics(t).await;
         let (services, mut failures) = (asked.len(), 0);
@@ -141,7 +134,7 @@ impl Api {
         asked
     }
 
-    /// Send the best answer so far to the UI if it's more detailed than what it shows.
+    /// Only if it's better than what's shown
     fn show_lyrics(&self, best: &Option<Answer>, shown: &mut Option<Rank>) {
         if let Some(b) = best.as_ref().filter(|b| shown.is_none_or(|s| b.rank > s)) {
             *shown = Some(b.rank);

@@ -1,8 +1,7 @@
-//! Lyrics: asked of several services at once, the best answer kept. Lyrics timed word by word
-//! beat ones timed line by line, which beat plain text.
+//! Asks several services at once and keeps the best: word times, then line times, then plain text.
 //!
-//! Each service is sent the song's title, artist, album and length, and Unison and Spotify its
-//! Spotify id; nothing else.
+//! They get the title, artist, album and length, and Unison and Spotify the Spotify id. Nothing
+//! else.
 
 mod formats;
 mod lookup;
@@ -11,10 +10,10 @@ mod services;
 use serde::{Deserialize, Serialize};
 use services::lrclib;
 
-/// How good some lyrics are; see `Lyrics::rank`.
+/// See `Lyrics::rank`
 type Rank = u8;
 
-/// Song lyrics: `lines` when they're timed, else `plain`.
+/// `lines` if they're timed, else `plain`
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Lyrics {
@@ -23,32 +22,32 @@ pub struct Lyrics {
     pub instrumental: bool,
     pub lines: Vec<LyricLine>,
     pub plain: Vec<String>,
-    /// Where they're from: names and links.
+    /// Names and links
     pub credit: Vec<(String, String)>,
-    /// Which lookup found these (see `lookup::LOOKUP`).
+    /// See `lookup::LOOKUP`
     pub lookup: u32,
-    /// Not every service could be asked.
+    /// Some services didn't answer
     pub incomplete: bool,
-    /// Timed lines as saved before 0.5.3: (start ms, line).
+    /// (start ms, line), only in files from before 0.5.3
     #[serde(skip_serializing)]
     pub synced: Vec<(u64, String)>,
 }
 
-/// A timed line; times are in milliseconds.
+/// Times are in ms.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LyricLine {
     pub start: u64,
-    /// 0 if it isn't known.
+    /// 0 if unknown
     pub end: u64,
     pub main: Lane,
-    /// Backing vocals sung along with it.
+    /// Backing vocals
     pub back: Option<Lane>,
-    /// Sung by the second of two singers.
+    /// Sung by the second singer
     pub second: bool,
 }
 
-/// Text, and the times of its words if they're known (their texts joined are the whole text).
+/// `words` is empty without word times. Joined, they give `text`.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Lane {
@@ -65,7 +64,6 @@ pub struct Word {
 }
 
 impl Lyrics {
-    /// Lyrics with these timed lines and plain text, found if there's anything in them.
     fn with(lines: Vec<LyricLine>, plain: Vec<String>) -> Self {
         let found = !lines.is_empty() || plain.iter().any(|s| !s.is_empty());
         Lyrics { found, lines, plain, ..Default::default() }
@@ -76,12 +74,12 @@ impl Lyrics {
         self
     }
 
-    /// Whether there's a time for each word, not just each line.
+    /// Has word times
     pub fn worded(&self) -> bool {
         self.lines.iter().any(|l| !l.main.words.is_empty())
     }
 
-    /// Bring lyrics saved by a version that only knew line times into the current form.
+    /// From before 0.5.3
     fn upgraded(mut self) -> Self {
         if self.lines.is_empty() && !self.synced.is_empty() {
             self.lines = formats::lrc::timed_lines(std::mem::take(&mut self.synced));
@@ -92,7 +90,7 @@ impl Lyrics {
         self
     }
 
-    /// How good these are for a song this long; higher is better.
+    /// Higher is better.
     fn rank(&self, dur_ms: u64) -> Rank {
         if !self.found {
             return 0;
@@ -100,9 +98,9 @@ impl Lyrics {
         let Some(last) = self.lines.last() else {
             return if self.plain.iter().any(|s| !s.is_empty()) { 3 } else { 1 };
         };
-        // Timed lyrics that stop early may be unfinished, or another version's, so whole ones go
-        // first. But the song can also just have a long ending: unless they stop very early,
-        // they're still better than plain text.
+        // timed lyrics that stop early may be unfinished or for another version, so complete ones
+        // go first. But it can also be a long ending, so they still beat plain text unless they
+        // stop very early
         let covers = |percent: u64| dur_ms == 0 || last.end.max(last.start) * 100 >= dur_ms * percent;
         match (covers(60), covers(25)) {
             (true, _) => 6 + self.worded() as Rank,
@@ -113,7 +111,6 @@ impl Lyrics {
 }
 
 impl Lane {
-    /// A lane from its timed words; their text, joined, is the line.
     fn of(mut words: Vec<Word>) -> Self {
         words.retain(|w| !w.text.is_empty());
         if let Some(w) = words.last_mut() {
@@ -129,7 +126,6 @@ impl Lane {
 
 #[cfg(test)]
 impl Lane {
-    /// The words with their times, to compare.
     fn timings(&self) -> Vec<(u64, u64, &str)> {
         self.words.iter().map(|w| (w.start, w.end, w.text.as_str())).collect()
     }
@@ -140,7 +136,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detail_and_length_decide() {
+    fn ranks_lyrics() {
         let line = |start, worded: bool| LyricLine {
             start,
             end: start + 1000,
@@ -161,7 +157,7 @@ mod tests {
     }
 
     #[test]
-    fn old_saved_lyrics_still_read() {
+    fn old_lyrics_format() {
         let old = r#"{"uri":"u","found":true,"instrumental":false,"synced":[[1000,"Hi"],[3000,""]],"plain":["Hi"]}"#;
         let l = serde_json::from_str::<Lyrics>(old).unwrap().upgraded();
         assert_eq!((l.lines[0].start, l.lines[0].end, l.lookup), (1000, 3000, 0));

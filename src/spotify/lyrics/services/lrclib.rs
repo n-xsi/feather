@@ -1,5 +1,3 @@
-//! LRCLIB: open to everyone, and the largest.
-
 use super::{album_name, ask, first_artist, plain_lines, plain_title, seconds};
 use crate::{
     model::Track,
@@ -25,8 +23,8 @@ pub async fn find(t: &Track) -> Result<Lyrics> {
     if exact.worded() {
         return Ok(exact);
     }
-    // Looser search: plain title + artist. The same song is often there several times, and only
-    // some of them have times for each word.
+    // looser, just title and artist. Songs are often there several times and only some have word
+    // times
     let title = plain_title(&t.name);
     let results = match ask("https://lrclib.net/api/search", &[("track_name", &title), ("artist_name", by)]).await {
         Ok(v) => v.unwrap_or_default(),
@@ -39,7 +37,7 @@ pub async fn find(t: &Track) -> Result<Lyrics> {
     Ok(pick(t, &results).filter(|l| l.rank(t.duration_ms) > exact.rank(t.duration_ms)).unwrap_or(exact))
 }
 
-/// The best of LRCLIB's search results: the most detailed lyrics, then the closest length.
+/// The most detailed, then the closest length
 fn pick(t: &Track, results: &Value) -> Option<Lyrics> {
     let want = t.duration_ms as f64 / 1000.0;
     let off = |e: &Value| e["duration"].as_f64().map_or(f64::MAX, |d| (d - want).abs());
@@ -61,7 +59,7 @@ fn read(v: &Value) -> Lyrics {
         log::info!("LRCLIB word times: {e}");
         Vec::new()
     });
-    // Some word times were made for another recording: their lines start at other moments.
+    // word times can be from another recording, then the lines start at other times
     if !timed.is_empty() && !lines.is_empty() {
         let mut off: Vec<u64> = lines.iter().zip(&timed).map(|(a, b)| a.start.abs_diff(b.start)).collect();
         off.sort_unstable();
@@ -86,24 +84,24 @@ mod tests {
     #[test]
     fn lrclib_word_times() {
         let v = json!({
-            "syncedLyrics": "[00:13.14] Yeah\n[00:27.10] I've been tryna call",
-            "plainLyrics": "Yeah\nI've been tryna call",
-            "lyricsfile": "version: '1.0'\nlines:\n- text: Yeah\n  start_ms: 13140\n  end_ms: 14571\n  words:\n  - text: Yeah\n    start_ms: 13179\n- text: I've been tryna call\n  start_ms: 27100\n  end_ms: 28198\n  words:\n  - text: 'I''ve '\n    start_ms: 27139\n  - text: 'been '\n    start_ms: 27528\n  - text: 'tryna '\n    start_ms: 27819\n  - text: call\n    start_ms: 28130\n"
+            "syncedLyrics": "[00:13.14] Okay\n[00:27.10] It's four words long",
+            "plainLyrics": "Okay\nIt's four words long",
+            "lyricsfile": "version: '1.0'\nlines:\n- text: Okay\n  start_ms: 13140\n  end_ms: 14571\n  words:\n  - text: Okay\n    start_ms: 13179\n- text: It's four words long\n  start_ms: 27100\n  end_ms: 28198\n  words:\n  - text: 'It''s '\n    start_ms: 27139\n  - text: 'four '\n    start_ms: 27528\n  - text: 'words '\n    start_ms: 27819\n  - text: long\n    start_ms: 28130\n"
         });
         let l = read(&v);
         assert!(l.worded());
-        assert_eq!(l.lines[1].main.text, "I've been tryna call");
-        assert_eq!(l.lines[1].main.timings()[0], (27_139, 27_528, "I've "));
-        assert_eq!(l.lines[1].main.timings()[3], (28_130, 28_198, "call"));
-        // Word times from another recording are dropped for the line times.
+        assert_eq!(l.lines[1].main.text, "It's four words long");
+        assert_eq!(l.lines[1].main.timings()[0], (27_139, 27_528, "It's "));
+        assert_eq!(l.lines[1].main.timings()[3], (28_130, 28_198, "long"));
+        // word times from another recording
         let mut off = v.clone();
-        off["syncedLyrics"] = json!("[00:03.14] Yeah\n[00:17.10] I've been tryna call");
+        off["syncedLyrics"] = json!("[00:03.14] Okay\n[00:17.10] It's four words long");
         let l = read(&off);
         assert!(!l.worded());
         assert_eq!(l.lines[0].start, 3140);
     }
 
-    /// Asks LRCLIB for real: `cargo test --release live_lrclib -- --ignored --nocapture`
+    /// Asks the real LRCLIB: `cargo test --release live_lrclib -- --ignored --nocapture`
     #[test]
     #[ignore = "uses the network"]
     fn live_lrclib() {

@@ -1,12 +1,10 @@
-//! The formats lyrics come in, and what they have in common.
-
 pub mod lrc;
 pub mod lyricsfile;
 pub mod ttml;
 
 use super::LyricLine;
 
-/// "12.34", "1:02.34", "1:02:03.4", "12.3s" or "500ms" in milliseconds.
+/// "12.34", "1:02.34", "1:02:03.4", "12.3s" or "500ms" to ms
 fn parse_time(s: &str) -> Option<u64> {
     let s = s.trim();
     let (num, scale) = match (s.strip_suffix("ms"), s.strip_suffix('s')) {
@@ -25,20 +23,19 @@ fn parse_time(s: &str) -> Option<u64> {
     Some((total * scale).round() as u64)
 }
 
-/// A line that only marks where the one before it ends.
+/// Only marks where the line before it ends.
 pub fn is_break(text: &str) -> bool {
     matches!(text.trim(), "" | "♪")
 }
 
-/// Let the last line end where the next thing starts, if it hadn't ended yet.
+/// If it has no end yet
 pub fn end_before(lines: &mut [LyricLine], start: u64) {
     if let Some(p) = lines.last_mut().filter(|p| p.end == 0 || p.end > start) {
         p.end = start;
     }
 }
 
-/// Put lines in order, drop empty ones and fill in the ends of words (and of lines, where the
-/// words say).
+/// Sorts, drops empty lines and fills in missing ends.
 pub fn tidy(mut lines: Vec<LyricLine>) -> Vec<LyricLine> {
     lines.retain(|l| !l.main.text.trim().is_empty());
     lines.sort_by_key(|l| l.start);
@@ -51,7 +48,7 @@ pub fn tidy(mut lines: Vec<LyricLine>) -> Vec<LyricLine> {
                 let after = lane.words.get(k + 1).map(|w| w.start);
                 let w = &mut lane.words[k];
                 if w.end <= w.start {
-                    // Up to the next word or the end of the line, but not through a long pause.
+                    // up to the next word, but not through a long pause
                     let most = w.start + 1200;
                     let until = after.or((line_end > w.start).then_some(line_end)).or(next).unwrap_or(most);
                     w.end = until.min(most);

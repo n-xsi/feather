@@ -1,9 +1,9 @@
-//! The songs that come next, as the column and the full-screen player list them.
+//! For the column and full screen.
 
 use crate::ui::{jump::JUMP_H, prelude::*, queue::Slot};
 
 impl App {
-    /// Everything after the song on now. `k` is how large it's drawn: 1 in the column.
+    /// `k` is the scale, 1 in the column.
     pub fn after_now(&mut self, ui: &mut Ui, k: f32) {
         let next = self.ahead();
         if next.queue.is_empty() && next.list.is_empty() && next.similar.is_empty() {
@@ -42,7 +42,7 @@ impl App {
         let lit = pointed_at(ui, rect) || resp.context_menu_opened();
         hover_fill(ui, rect, id, lit, R_CARD, tone().card);
 
-        // Buttons take the end of the row under the pointer.
+        // room for the buttons on hover
         let cross = slot.cross().filter(|_| lit);
         let up = match slot {
             Slot::Queued(i @ 1..) if lit => Some(i),
@@ -73,12 +73,11 @@ impl App {
     }
 }
 
-/// How high a song's row is.
 pub fn row_h(k: f32) -> f32 {
     (JUMP_H * k).round()
 }
 
-/// A quiet label over some rows, with an action at its end. Returns whether that was clicked.
+/// Returns whether `act` was clicked.
 fn group(ui: &mut Ui, label: &str, act: Option<&str>, k: f32) -> bool {
     let (w, font) = (ui.available_width(), semi(12.5 * k));
     let end = if act.is_some() { 50.0 * k } else { 0.0 };
@@ -94,7 +93,7 @@ fn group(ui: &mut Ui, label: &str, act: Option<&str>, k: f32) -> bool {
     resp.clicked()
 }
 
-/// A song's cover, title and artists; `end` is left free at the right.
+/// Leaves `end` free on the right.
 pub fn song_line(ui: &Ui, r: Rect, t: &Track, now: bool, end: f32, k: f32) {
     let size = (38.0 * k).round();
     let a = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - size / 2.0), Vec2::splat(size));

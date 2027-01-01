@@ -1,10 +1,8 @@
-//! Drawing frosted glass: a panel, and the line of light around it and around what's on it.
-
 use super::{NOW, texture, vertex};
 use crate::ui::widgets::rings;
 use eframe::egui::{Color32, Mesh, Painter, Rect, TextureId, epaint::Vertex, epaint::WHITE_UV};
 
-/// A panel in a window filling `full`, `alpha` strong.
+/// `full` is the window.
 pub fn pane(p: &Painter, full: Rect, r: Rect, round: f32, alpha: f32) {
     let Some(tex) = texture(true) else { return };
     NOW.with_borrow_mut(|n| n.iter_mut().for_each(|n| n.panels.push(r)));
@@ -15,8 +13,7 @@ pub fn pane(p: &Painter, full: Rect, r: Rect, round: f32, alpha: f32) {
     }));
 }
 
-/// A thin line of light around a panel, or around something on one. Light comes from above, so it's
-/// brightest along the top.
+/// Light comes from above, so it's brightest at the top.
 pub fn line(p: &Painter, r: Rect, round: f32) {
     let px = 1.0 / p.pixels_per_point();
     let mesh = Mesh::with_texture(TextureId::default());

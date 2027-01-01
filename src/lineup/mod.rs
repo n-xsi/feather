@@ -1,11 +1,6 @@
-//! What plays next, owned by Feather rather than Spotify.
-//!
-//! Spotify's own queue can't be edited (nothing can be removed, reordered or cleared through
-//! the API) and it survives new plays, so Feather never uses it. Instead Feather keeps the play
-//! order (`seq`, shuffled or not) and the user's queue here, and hands Spotify one plain list
-//! of track URIs: the current track, then the queue, then the rest of `seq`. When the two drift
-//! apart (the queue was edited, shuffle toggled), the backend re-sends the list at the end of
-//! the current song, so edits never interrupt what's playing.
+//! Feather's own queue. Spotify's can't be edited through the API and survives new plays, so it
+//! isn't used. Spotify gets a plain list of URIs: current song, queue, rest of the list. If ours
+//! changes, the new list is sent when the song ends, so it doesn't interrupt anything.
 
 mod edit;
 mod shuffle;
@@ -21,29 +16,27 @@ use std::{collections::HashSet, iter::once};
 
 #[derive(Default)]
 pub struct Lineup {
-    /// Page the music was started from ("playlist:ID", "liked", ...).
+    /// "playlist:ID", "liked", ...
     pub key: String,
-    /// The list in its original order (for turning shuffle off).
+    /// For turning shuffle off
     orig: Vec<Track>,
-    /// Play order.
+    /// Play order
     seq: Vec<Track>,
-    /// Index in `seq` of the latest track played from it.
+    /// The last one played from `seq`
     pos: usize,
-    /// Tracks the user queued; they play before the rest of `seq`.
     pub queue: Vec<Track>,
-    /// The current track came from `queue` (so `seq[pos]` is the one before it).
+    /// The current song is from `queue`, `seq[pos]` is the one before it.
     in_queue: bool,
-    /// Started from a single song (search, home): Spotify's autoplay radio follows it.
+    /// Started from a single song
     pub radio: bool,
-    /// False when playback was started somewhere else (another Spotify app).
+    /// False while another Spotify app decides what plays
     pub managed: bool,
-    /// The URI list Spotify was last given, and where it is in it.
+    /// What Spotify has, and where it is in that
     sent: Vec<String>,
     sent_pos: usize,
 }
 
 impl Lineup {
-    /// Start `tracks` at `target`. With `shuffle`, the rest is put in a fresh random order.
     pub fn start(&mut self, key: &str, tracks: &[Track], target: &Track, shuffle: bool, radio: bool) {
         let playable: Vec<Track> = tracks.iter().filter(|t| t.playable()).cloned().collect();
         self.key = key.to_owned();
@@ -68,27 +61,23 @@ impl Lineup {
         }
     }
 
-    /// Everything after the current track, in order.
     pub fn upcoming(&self) -> impl Iterator<Item = &Track> {
         self.queue.iter().chain(self.seq.iter().skip(self.pos + 1))
     }
 
-    /// The context part of what's coming (after the queue).
+    /// Without the queue
     pub fn rest(&self) -> &[Track] {
         self.seq.get(self.pos + 1..).unwrap_or(&[])
     }
 
-    /// How many songs are left after the current one (queue included).
     pub fn left(&self) -> usize {
         self.queue.len() + self.seq.len().saturating_sub(self.pos + 1)
     }
 
-    /// Every URI the list has played or will play.
     pub fn all_uris(&self) -> HashSet<String> {
         self.seq.iter().chain(&self.queue).map(|t| t.uri.clone()).collect()
     }
 
-    /// Move to the next track; returns it.
     pub fn advance(&mut self) -> Option<Track> {
         if !self.queue.is_empty() {
             self.in_queue = true;
@@ -102,7 +91,6 @@ impl Lineup {
         None
     }
 
-    /// Step back; returns the track to play.
     pub fn back(&mut self) -> Option<Track> {
         if self.in_queue {
             self.in_queue = false;
@@ -115,7 +103,7 @@ impl Lineup {
         None
     }
 
-    /// Play queue item `i` now (the items before it stay queued).
+    /// The ones before it stay queued.
     pub fn jump_queue(&mut self, i: usize) -> Option<Track> {
         if i >= self.queue.len() {
             return None;
@@ -124,7 +112,7 @@ impl Lineup {
         Some(self.queue.remove(i))
     }
 
-    /// Play the `j`-th track of `rest()` now, skipping the ones before it.
+    /// Skips the ones before it.
     pub fn jump_rest(&mut self, j: usize) -> Option<Track> {
         let k = self.pos + 1 + j;
         if k >= self.seq.len() {
@@ -135,7 +123,6 @@ impl Lineup {
         self.seq.get(k).cloned()
     }
 
-    /// Radio: add songs to the end of the list (ones already in it are skipped).
     pub fn extend(&mut self, tracks: Vec<Track>) {
         for t in tracks {
             if t.playable() && !self.seq.iter().any(|s| s.uri == t.uri) {
@@ -145,14 +132,12 @@ impl Lineup {
         }
     }
 
-    /// Reorder what's left of the list; the current track keeps playing.
     pub fn set_shuffle(&mut self, on: bool) {
         if self.radio || self.seq.is_empty() {
             return;
         }
         let cur = self.seq[self.pos].clone();
         if on {
-            // Like Spotify: everything except the current song, in a fresh random order.
             let mut rest: Vec<Track> = self.orig.iter().filter(|t| t.uri != cur.uri).cloned().collect();
             shuffle_in_place(&mut rest);
             self.seq = once(cur).chain(rest).collect();
@@ -163,7 +148,7 @@ impl Lineup {
         }
     }
 
-    /// Playback moved somewhere Feather didn't start (another Spotify app).
+    /// Another Spotify app took over.
     pub fn release(&mut self) {
         self.managed = false;
         self.sent.clear();

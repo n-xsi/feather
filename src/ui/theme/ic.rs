@@ -1,5 +1,5 @@
-//! Icons, as Segoe Fluent Icons code points. (On Linux, Feather's own icon font has Phosphor icons at
-//! the same ones: see assets/linux/mkicons.py.)
+//! Segoe Fluent Icons code points. On Linux and macOS these are Phosphor icons, see
+//! assets/linux/mkicons.py.
 
 pub const PLAY: &str = "\u{E768}";
 pub const PREV: &str = "\u{E892}";
@@ -35,7 +35,7 @@ pub const WIN_MIN: &str = "\u{E921}";
 pub const WIN_MAX: &str = "\u{E922}";
 pub const WIN_RESTORE: &str = "\u{E923}";
 pub const WIN_CLOSE: &str = "\u{E8BB}";
-/// Speech bubble, for lyrics.
+/// Speech bubble
 pub const LYRICS: &str = "\u{E8BD}";
 pub const FULLSCREEN: &str = "\u{E740}";
 pub const EXIT_FULLSCREEN: &str = "\u{E73F}";

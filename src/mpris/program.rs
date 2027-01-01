@@ -1,5 +1,3 @@
-//! Feather as a program: only one of it runs, and others can ask it to show itself or to quit.
-
 use super::{NAME, PATH};
 use crate::{
     config::{self, APP_ID},
@@ -18,15 +16,15 @@ use std::{
 use tokio::sync::mpsc::UnboundedSender;
 use zbus::zvariant::Value;
 
-/// Another program asked Feather to quit. The window may be hidden and unable to close itself, so
-/// the backend ends the process once it has stopped the player.
+/// Another program asked us to quit. A hidden window can't close itself, so the backend ends the
+/// process.
 static QUIT: AtomicBool = AtomicBool::new(false);
 
 pub fn quit_requested() -> bool {
     QUIT.load(Relaxed)
 }
 
-/// Ends the process after `QUIT`, giving the window a moment to close by itself first.
+/// The window gets a moment to close first.
 pub fn finish_quit(ctx: &egui::Context) {
     ctx.send_viewport_cmd(ViewportCommand::Close);
     ctx.request_repaint();
@@ -34,13 +32,12 @@ pub fn finish_quit(ctx: &egui::Context) {
     std::process::exit(0);
 }
 
-/// Makes this the only running Feather. False if there already is one, which is then asked to show
-/// itself. The lock goes with the process, so a crash leaves nothing behind.
+/// False if one is running, which then shows its window. The lock goes away with the process.
 pub fn claim_single_instance() -> bool {
     static LOCK: Mutex<Option<File>> = Mutex::new(None);
     let dir = config::cache_root();
     let _ = fs::create_dir_all(&dir);
-    // In a folder from before 0.6.0, the old version may be the one running: it locks this file.
+    // what it was called before 0.6.0
     let name = if dir.ends_with("Resona") { "resona.lock" } else { "feather.lock" };
     let Ok(file) = File::options().create(true).append(true).open(dir.join(name)) else { return true };
     if let Err(TryLockError::WouldBlock) = file.try_lock() {
@@ -53,8 +50,7 @@ pub fn claim_single_instance() -> bool {
     true
 }
 
-/// Asks the running Feather for its window. Wayland only lets the compositor decide who gets the
-/// focus, so a notification says where it went in case nothing happens.
+/// On Wayland only the compositor can focus a window, so there's a notification too.
 fn show_running() -> zbus::Result<()> {
     eprintln!("{APP_ID}: already running");
     let bus = zbus::blocking::Connection::session()?;
@@ -79,7 +75,6 @@ fn show_running() -> zbus::Result<()> {
     raised.map(|_| ())
 }
 
-/// `org.mpris.MediaPlayer2`: the program.
 pub(super) struct Program {
     pub cmds: UnboundedSender<Cmd>,
     pub ctx: egui::Context,

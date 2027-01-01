@@ -1,5 +1,3 @@
-//! The running Soloist: starting and stopping it, and the connection it's controlled through.
-
 use super::{DEVICE_NAME, cache_dir, data_dir, exe, log_path, process};
 use anyhow::{Result, anyhow};
 use futures_util::{SinkExt as _, StreamExt as _};
@@ -23,16 +21,13 @@ use tokio::{
 };
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
 
-/// Lines of Soloist's output kept for error messages.
 const TAIL_LINES: usize = 12;
 
 pub enum EngineEvent {
     Connected,
-    /// Something Soloist says about itself or what's playing.
     Report(Value),
     Closed,
-    /// It stopped by itself. `generation` says which start that was, and `tail` is what it said
-    /// last.
+    /// `tail` is the last of its output.
     Exited {
         generation: u64,
         code: Option<i32>,
@@ -42,7 +37,7 @@ pub enum EngineEvent {
 
 pub struct Engine {
     events: UnboundedSender<EngineEvent>,
-    /// Counts starts.
+    /// Counts starts
     generation: u64,
     kill: Option<oneshot::Sender<()>>,
     ws: Option<UnboundedSender<String>>,
@@ -62,7 +57,7 @@ impl Engine {
         self.kill.is_some()
     }
 
-    /// Send Soloist a message; false when it isn't connected.
+    /// False if it isn't connected.
     pub(super) fn send(&self, message: Value) -> bool {
         self.ws.as_ref().is_some_and(|ws| ws.send(message.to_string()).is_ok())
     }
@@ -72,11 +67,11 @@ impl Engine {
         if let Some(kill) = self.kill.take() {
             let _ = kill.send(());
         }
-        // Give it a moment to release the data dir.
+        // it needs a moment to let go of the data dir
         sleep(Duration::from_millis(300)).await;
     }
 
-    /// Start it, after stopping the one that's running. `volume` is in percent.
+    /// `volume` is in percent.
     pub async fn start(&mut self, cache_mb: u32, volume: u32) -> Result<()> {
         self.stop().await;
         process::kill_stale().await;
@@ -91,7 +86,7 @@ impl Engine {
         self.connect(port).await
     }
 
-    /// Mirror its output to soloist.log and keep the last lines for error messages.
+    /// Into soloist.log. The last lines are for error messages.
     async fn keep_output(&self, child: &mut Child) {
         let log = fs::OpenOptions::new().create(true).append(true).open(log_path()).await.ok();
         let log = Arc::new(tokio::sync::Mutex::new(log));
@@ -111,7 +106,7 @@ impl Engine {
         }
     }
 
-    /// Report when it stops, unless `stop` was what stopped it.
+    /// Stays quiet if `stop` did it.
     fn watch(&mut self, mut child: Child) {
         let (kill, killed) = oneshot::channel();
         self.kill = Some(kill);
@@ -129,7 +124,7 @@ impl Engine {
         });
     }
 
-    /// The port it takes commands on, once it has written that down.
+    /// Soloist writes it to a file.
     async fn port(&self) -> Result<u16> {
         for _ in 0..100 {
             let written = fs::read_to_string(data_dir().join("ws.port")).await;
@@ -161,7 +156,6 @@ impl Engine {
         Err(anyhow!("couldn't connect to Soloist: {last}"))
     }
 
-    /// Pass on what it says as events. What's put in the channel this returns is sent to it.
     fn talk(&self, stream: WebSocketStream<MaybeTlsStream<TcpStream>>) -> UnboundedSender<String> {
         let (mut sink, mut incoming) = stream.split();
         let (tx, mut outgoing) = unbounded_channel::<String>();
@@ -201,7 +195,6 @@ fn launch(cache_mb: u32, volume: u32) -> Result<Child> {
     process::spawn(&mut cmd).map_err(|e| anyhow!("couldn't start Soloist: {e}"))
 }
 
-/// The last lines Soloist printed.
 #[derive(Clone, Default)]
 struct Tail(Arc<Mutex<VecDeque<String>>>);
 

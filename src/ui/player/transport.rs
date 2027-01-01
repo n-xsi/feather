@@ -1,9 +1,7 @@
-//! Previous, play and next, shuffle and repeat.
-
 use crate::ui::prelude::*;
 
 impl App {
-    /// Previous, play and next around `c`; with room, shuffle and repeat too.
+    /// `all` adds shuffle and repeat.
     pub(super) fn transport(&mut self, ui: &mut Ui, c: Pos2, all: bool) {
         let on = self.pb.track.is_some();
         ui.scope(|ui| {
@@ -25,7 +23,6 @@ impl App {
         }
     }
 
-    /// Play or pause: a ring that fills under the pointer.
     fn play_ring(&mut self, ui: &mut Ui, c: Pos2) {
         const R: f32 = 21.0;
         let id = Id::unique("bar-play");
@@ -49,7 +46,7 @@ impl App {
         }
     }
 
-    /// Switches shuffle on and off. (Pages have a bigger one.)
+    /// `big` is for pages.
     pub fn shuffle_button(&mut self, ui: &mut Ui, c: Pos2, big: bool, id: Id) {
         let on = self.pb.shuffle;
         let tip = if on { "Turn shuffle off" } else { "Turn shuffle on" };
@@ -71,7 +68,7 @@ impl App {
     }
 }
 
-/// Shuffle or repeat: a button with a dot under it while it's on. Returns whether it was clicked.
+/// Has a dot under it while it's on. Returns whether it was clicked.
 fn mode_btn(ui: &mut Ui, c: Pos2, big: bool, glyph: &str, on: bool, tip: &str, id: Id) -> bool {
     let (d, size, dot) = if big { (40.0, 16.0, 15.0) } else { (36.0, 14.5, 14.0) };
     let clicked = icon_btn(ui, c, d, (glyph, size), on, tip, id).clicked();

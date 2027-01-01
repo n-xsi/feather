@@ -1,8 +1,6 @@
-//! Everything an artist has released.
-
 use crate::ui::prelude::*;
 
-/// Release groups as Spotify names them, with their headings.
+/// (Spotify's name, heading)
 pub const GROUPS: [(&str, &str); 4] =
     [("album", "Albums"), ("single", "Singles and EPs"), ("compilation", "Compilations"), ("appears_on", "Appears on")];
 

@@ -1,5 +1,3 @@
-//! What's playing, as the UI sees it.
-
 use crate::model::Track;
 use std::time::Instant;
 
@@ -12,7 +10,6 @@ pub enum Repeat {
 }
 
 impl Repeat {
-    /// What the repeat button switches to.
     pub fn next(self) -> Self {
         match self {
             Repeat::Off => Repeat::All,
@@ -22,11 +19,10 @@ impl Repeat {
     }
 }
 
-/// A Spotify Connect device other than this PC.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Device {
     pub name: String,
-    /// Spotify's word for it, in lower case: "smartphone", "computer", "speaker", "tv", ...
+    /// "smartphone", "computer", "speaker", "tv", ...
     pub kind: String,
 }
 
@@ -41,19 +37,15 @@ pub struct Playback {
     pub repeat: Repeat,
     pub volume: f32,
     pub context: Option<String>,
-    /// Tracks the user queued.
     pub queue: Vec<Track>,
-    /// The rest of the list being played.
     pub upcoming: Vec<Track>,
-    /// Spotify's autoplay suggestions (after a single song, or when the list ends).
+    /// Spotify's suggestions, after a single song or at the end of a list
     pub autoplay: Vec<Track>,
-    /// Started from a single song; autoplay follows it.
     pub radio: bool,
-    /// How many tracks are left in the list (`upcoming` holds only the first of them).
+    /// `upcoming` only has the first of them.
     pub rest_total: usize,
-    /// Another device (a phone, say) is the one playing: what's shown is what plays there.
+    /// Another device is playing.
     pub elsewhere: bool,
-    /// Which device that is, when Spotify says.
     pub remote: Option<Device>,
 }
 
@@ -85,7 +77,7 @@ impl Playback {
         self.position_exact() as u64
     }
 
-    /// The position in milliseconds, with fractions of them (for animations).
+    /// With fractions, for animations
     pub fn position_exact(&self) -> f64 {
         let mut p = self.position_ms as f64;
         if self.playing && !self.loading {

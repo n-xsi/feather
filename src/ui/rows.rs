@@ -1,45 +1,43 @@
-//! One row of a song list, as every list on the pages draws it.
+//! A song's row, the same in every list.
 
 use crate::ui::{links::Names, prelude::*};
 
 pub const ROW_H: f32 = 56.0;
 
-/// What a song's row shows besides its title, artists and length.
 #[derive(Default)]
 pub struct RowLook {
-    /// What's before the heart: its number, or when it was played.
+    /// Number, or when it was played
     pub lead: String,
-    /// Its cover. (Lists from one album leave it out.)
+    /// Off in albums, they'd all be the same
     pub art: bool,
-    /// In a column of its own where there's room, and where that leads.
+    /// Album or so, and its page. Only if there's room.
     pub side: Option<(String, Option<Route>)>,
-    /// Whether it's liked; none for what can't be (files, episodes), which gets no heart.
+    /// None for files and episodes, they get no heart
     pub liked: Option<bool>,
-    /// The song on now, and whether it's playing.
+    /// None if it's another song, else whether it's playing
     pub now: Option<bool>,
-    /// It can't be played.
+    /// Can't be played
     pub off: bool,
-    /// It can be dragged to another place.
+    /// Can be dragged
     pub grip: bool,
-    /// It's plain who it's by, so that isn't said again.
+    /// No artist, for pages where it's obvious
     pub known: bool,
-    /// Under the pointer, a cross in place of its length, and what that does.
+    /// Tooltip of a cross that replaces the length on hover
     pub cross: Option<&'static str>,
-    /// The pointer is on the row, or its menu is open.
+    /// Hovered, or its menu is open
     pub lit: bool,
 }
 
-/// What was clicked on a row. (Its heart and links take care of themselves.)
+/// The heart and the links are handled already.
 pub struct RowHits {
-    /// The number, which turns into a play button under the pointer.
+    /// The number is a play button on hover
     pub play: bool,
     pub cross: bool,
-    /// The three dots.
+    /// The three dots
     pub more: Response,
 }
 
 impl App {
-    /// Draw a song's row in `rect`.
     pub fn song_row(&mut self, ui: &mut Ui, rect: Rect, id: Id, t: &Track, look: RowLook) -> RowHits {
         hover_fill(ui, rect, id, look.lit, R_CTRL, tone().hover);
         if look.grip && look.lit {
@@ -51,10 +49,9 @@ impl App {
         RowHits { play, cross, more }
     }
 
-    /// The number, the heart and the cover. Returns whether to play the song, and where the text
-    /// starts.
+    /// Number, heart and cover. Returns whether play was clicked, and where the text starts.
     fn row_start(&mut self, ui: &mut Ui, rect: Rect, id: Id, t: &Track, look: &RowLook) -> (bool, f32) {
-        // The number: bars while the song plays, and a play button under the pointer.
+        // bars while it plays, play button on hover
         let mut x = rect.left() + 8.0;
         let lead_w = if look.lead.len() > 3 { 48.0 } else { 34.0 };
         let c = pos2(x + lead_w / 2.0, rect.center().y);
@@ -73,7 +70,7 @@ impl App {
         }
         x += lead_w;
 
-        // Its heart, unless a narrow list needs the room (the menu has it too).
+        // no heart in narrow lists, it's in the menu too
         if rect.width() < 460.0 {
             x += 4.0;
         } else {
@@ -90,8 +87,7 @@ impl App {
         (play, x)
     }
 
-    /// The length or the cross, the three dots, and what's in a column of its own. Returns whether
-    /// the cross was clicked, the dots, and where the text ends.
+    /// Returns whether the cross was clicked, the dots, and where the text ends.
     fn row_end(&mut self, ui: &mut Ui, rect: Rect, id: Id, t: &Track, look: &RowLook) -> (bool, Response, f32) {
         let (w, cy) = (rect.width(), rect.center().y);
         let end = rect.right() - 16.0;
@@ -121,7 +117,6 @@ impl App {
         (cross, more, right)
     }
 
-    /// The title, and its artists below it.
     fn row_text(&mut self, ui: &mut Ui, rect: Rect, id: Id, t: &Track, look: &RowLook) {
         let tone = tone();
         let (x, cy) = (rect.left(), rect.center().y);
@@ -131,7 +126,7 @@ impl App {
             Some(_) => tone.live,
             None => TEXT,
         };
-        // Without artists, the mark of an explicit song goes behind the title.
+        // no artist line, so the explicit mark goes behind the title
         let mark_w = if look.known && t.explicit { 21.0 } else { 0.0 };
         let g = line_galley(ui, &t.name, semi(14.0), col, rect.width() - mark_w);
         let size = g.size();
@@ -152,13 +147,12 @@ impl App {
     }
 }
 
-/// The page of the album a song is from.
 pub fn album_route(t: &Track) -> Option<Route> {
     let album = t.album.as_ref().filter(|a| !a.id.is_empty())?;
     Some(Route::Album(album.id.clone()))
 }
 
-/// The song's album as a row's side text.
+/// For `RowLook::side`
 pub fn album_of(t: &Track) -> Option<(String, Option<Route>)> {
     Some((t.album.as_ref()?.name.clone(), album_route(t)))
 }

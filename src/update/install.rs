@@ -1,5 +1,3 @@
-//! Downloading a release and putting its program in place of this one.
-
 #[cfg(target_os = "macos")]
 use super::program::bundle;
 #[cfg(not(target_os = "macos"))]
@@ -14,10 +12,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The program's name inside the release's zip.
+/// In the release's zip
 #[cfg(not(target_os = "macos"))]
 const BIN_NAME: &str = if cfg!(windows) { "feather.exe" } else { config::APP_ID };
-/// On macOS it's a folder.
+/// A folder on macOS
 #[cfg(target_os = "macos")]
 const BIN_NAME: &str = "Feather.app";
 
@@ -25,7 +23,7 @@ fn work_dir() -> PathBuf {
     config::cache_root().join("update")
 }
 
-/// What an update replaces.
+/// What gets replaced
 #[cfg(not(target_os = "macos"))]
 fn installed() -> Result<PathBuf> {
     Ok(exe()?)
@@ -36,7 +34,7 @@ fn installed() -> Result<PathBuf> {
     bundle().context("this isn't Feather.app")
 }
 
-/// Where the running program goes while the new one takes its place.
+/// The running program is moved here.
 fn old_exe(exe: &Path) -> PathBuf {
     let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or("feather");
     exe.with_file_name(match () {
@@ -46,7 +44,7 @@ fn old_exe(exe: &Path) -> PathBuf {
     })
 }
 
-/// Remove what an earlier update left behind.
+/// What the last update left behind
 pub fn cleanup() {
     if let Ok(exe) = installed() {
         remove(&old_exe(&exe));
@@ -58,7 +56,7 @@ fn remove(program: &Path) {
     let _ = if program.is_dir() { fs::remove_dir_all(program) } else { fs::remove_file(program) };
 }
 
-/// Replace this program with the one in `r`; `progress` is told the bytes done and in total.
+/// `progress` gets the bytes done and the total.
 pub fn install(r: &Release, progress: impl Fn(u64, u64)) -> Result<()> {
     download_and_swap(r, &installed()?, progress)?;
     #[cfg(windows)]
@@ -77,7 +75,7 @@ fn download_and_swap(r: &Release, exe: &Path, progress: impl Fn(u64, u64)) -> Re
     Ok(())
 }
 
-/// The release's zip, checked against its published checksum.
+/// Checks the published checksum.
 fn download(r: &Release, progress: impl Fn(u64, u64)) -> Result<Vec<u8>> {
     let http = client()?;
     let mut answer = http.get(&r.zip_url).send()?.error_for_status()?;
@@ -103,7 +101,7 @@ fn download(r: &Release, progress: impl Fn(u64, u64)) -> Result<Vec<u8>> {
     Ok(zip)
 }
 
-/// Take the app out of the zip, with what macOS has to find in it: links and permissions.
+/// With its links and permissions, macOS needs those.
 #[cfg(target_os = "macos")]
 fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
     let dir = to.parent().context("no folder to unpack in")?;
@@ -125,7 +123,6 @@ fn ditto(args: &[&std::ffi::OsStr]) -> Result<()> {
     Ok(())
 }
 
-/// Take the program out of the zip.
 #[cfg(not(target_os = "macos"))]
 fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(zip)).context("not a valid zip")?;
@@ -138,7 +135,6 @@ fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Move the running program aside and put the new one in its place.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
     let old = old_exe(exe);
     remove(&old);
@@ -167,21 +163,21 @@ fn put(new: &Path, exe: &Path) -> Result<()> {
     Ok(())
 }
 
-/// If Feather was installed with its installer, change what Windows' list of apps says about it.
+/// In Windows' list of apps, if it was installed with the installer
 #[cfg(windows)]
 pub fn list_app(name: &str, value: &str) {
     use std::ptr::null_mut;
     use windows_sys::Win32::System::Registry::{
         HKEY_CURRENT_USER, KEY_SET_VALUE, REG_SZ, RegCloseKey, RegOpenKeyExW, RegSetValueExW,
     };
-    /// The installer's key (its AppId, see installer/feather.iss).
+    /// AppId from installer/feather.iss
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{D9E05330-9B48-4FB9-BBD0-120B39FE3973}_is1";
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let (path, name, data) = (wide(KEY), wide(name), wide(value));
-    // Safety: the strings end in 0 and outlive the calls, and the size given is the data's.
+    // SAFETY: the strings end in 0 and outlive the calls, and the size is the data's
     unsafe {
         let mut key = null_mut();
-        // It isn't there when Feather wasn't installed with the installer.
+        // not there without the installer
         if RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_SET_VALUE, &mut key) == 0 {
             RegSetValueExW(key, name.as_ptr(), 0, REG_SZ, data.as_ptr().cast(), size_of_val(&data[..]) as u32);
             RegCloseKey(key);
@@ -195,7 +191,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn an_update_replaces_the_whole_app() {
+    fn replaces_app() {
         let dir = std::env::temp_dir().join(format!("feather-app-test-{}", std::process::id()));
         let app = |at: &str, says: &str| {
             let app = dir.join(at).join(BIN_NAME);
@@ -221,8 +217,8 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Installs the latest published release over a dummy exe. Needs the network:
-    /// `cargo test --release -- --ignored`.
+    /// Installs the latest release over a dummy exe. Needs the network:
+    /// `cargo test --release -- --ignored`
     #[cfg(not(target_os = "macos"))]
     #[test]
     #[ignore]

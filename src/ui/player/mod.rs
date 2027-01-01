@@ -1,5 +1,3 @@
-//! The player: a bar along the bottom, with the song's progress on its top edge.
-
 mod clock;
 mod seek;
 mod transport;
@@ -18,13 +16,13 @@ use crate::ui::{
 };
 
 impl App {
-    /// The song on the left, the transport in the middle, everything else on the right. Narrow
-    /// windows keep what's needed most.
+    /// Song on the left, controls in the middle, the rest on the right. Narrow windows leave things
+    /// out.
     pub fn player_bar(&mut self, ui: &mut Ui, bar: Rect) {
         panel(ui, bar);
         panel_edge(ui, bar);
-        // The transport is in the middle of the bar, or at its end where there's no middle. It makes
-        // way for the song's name, as far as the buttons on the right let it.
+        // in the middle, or at the end in small windows. They move right for long names if there's
+        // room
         let small = bar.width() < 680.0;
         let half = if small { 56.0 } else { 122.0 };
         let (left, cy) = (bar.left() + 16.0, bar.center().y + 1.0);
@@ -42,9 +40,8 @@ impl App {
         self.seek_line(ui, bar, track.as_ref().map_or(0, |t| t.duration_ms));
     }
 
-    /// The end of the bar: from its right edge inwards, the full-screen player, what plays next,
-    /// lyrics and the volume, and how far the song is if that fits after `start`. Small windows keep
-    /// what plays next.
+    /// From the right: full screen, queue, lyrics, volume, and the time if it fits after `start`.
+    /// Small windows only keep the queue.
     fn bar_end(&mut self, ui: &mut Ui, bar: Rect, small: bool, start: f32) {
         let (x, cy) = (bar.right() - 34.0, bar.center().y + 1.0);
         if small {
@@ -56,7 +53,7 @@ impl App {
         }
         self.next_button(ui, pos2(x - 38.0, cy));
         self.lyrics_button(ui, pos2(x - 76.0, cy));
-        // Only wide bars have a slider beside the mute button.
+        // only wide bars have a slider
         let (slider, mute, time) = if bar.width() >= 960.0 { (96.0, 22.0, 52.0) } else { (0.0, 18.0, 44.0) };
         let x = x - 98.0 - slider;
         self.volume(ui, pos2(x - mute, cy), Rect::from_min_size(pos2(x, cy - 9.0), vec2(slider, 18.0)));
@@ -65,7 +62,7 @@ impl App {
         }
     }
 
-    /// What plays next is a column of its own; without room for that, a page.
+    /// Opens the page if there's no room for the column.
     fn next_button(&mut self, ui: &mut Ui, c: Pos2) {
         let on_page = self.nav.route == Route::Queue;
         let open = on_page || self.has_column();
@@ -88,7 +85,6 @@ impl App {
         }
     }
 
-    /// How far in the song is, and how long it is, ending at `right`.
     fn song_time(&self, ui: &Ui, right: Pos2) {
         let Some(t) = &self.pb.track else { return };
         let dur = t.duration_ms;
@@ -97,7 +93,6 @@ impl App {
         ui.painter().text(right, Align2::RIGHT_CENTER, text, digits(12.5), tone().dim);
     }
 
-    /// The cover, the song and its heart.
     fn song_on_now(&mut self, ui: &mut Ui, r: Rect, track: Option<&Track>) {
         let cover = Rect::from_min_size(r.min, vec2(52.0, 52.0));
         let px = (cover.width() * ui.ctx().pixels_per_point()) as u32;
@@ -126,7 +121,7 @@ impl App {
         }
     }
 
-    /// The cover opens the full-screen player.
+    /// Opens full screen.
     fn cover_button(&mut self, ui: &mut Ui, cover: Rect) {
         let id = Id::unique("bar-cover");
         let resp = ui.interact(cover, id, Sense::click()).on_hover_cursor(CursorIcon::PointingHand);

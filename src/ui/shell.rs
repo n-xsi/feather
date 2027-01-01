@@ -1,6 +1,3 @@
-//! The window once signed in: the sidebar, the page under its top row, the column beside it and the
-//! player bar, which all lie on the frame.
-
 use crate::ui::{
     glass,
     layout::Places,
@@ -10,22 +7,21 @@ use crate::ui::{
     window::{drag_zone, window_buttons},
 };
 
-/// What the page on screen lets the rest of the window know.
+/// What a page tells the rest of the window
 #[derive(Default)]
 pub struct PageState {
-    /// How far this page scrolls before its top row needs a background. (Pages with a picture up
-    /// there set it.)
+    /// How far to scroll before the top row needs a background, for pages with a picture up there
     pub clear_top: f32,
-    /// Where the part of this page ends that stands still at its left while the rest scrolls.
+    /// Right edge of the part that doesn't scroll
     pub still: f32,
-    /// The column beside the page has room for "Jump back in".
+    /// "Jump back in" is in the column
     pub column_jumps: bool,
-    /// Heading of the shelf about to be drawn, if it scrolls (see `rail_head`).
+    /// Heading of the next shelf, if it scrolls. See `rail_head`.
     pub rail: Option<(Rect, Id)>,
 }
 
 impl App {
-    /// Everything but the full-screen player and signing in.
+    /// Everything but full screen and sign-in
     pub fn shell(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let full = ui.max_rect();
@@ -47,7 +43,7 @@ impl App {
         sides().for_each(|r| panel_edge(ui, r));
         let over = self.draw_page(ui, at.page, full);
         self.player_bar(ui, at.bar);
-        // At the end of the column's heading, or of the page's top row if there's no column.
+        // over the column, or in the top row if there's none
         let right = at.column.map_or(at.page.right(), |r| r.right()) - 12.0;
         let rest = if over && at.column.is_none() { TEXT } else { tone().dim };
         let right = pos2(right, full.top() + TOP_LINE);
@@ -58,12 +54,11 @@ impl App {
         self.show_toasts(&ctx, at.page);
     }
 
-    /// Hover effects pause while the wheel moves content, while something is dragged, and while the
-    /// pointer is on something that covers what's below (see `hover_ok`). Returns whether the wheel
-    /// is moving content.
+    /// No hover effects while scrolling or dragging, or under a menu (see `hover_ok`). Returns
+    /// whether the wheel is moving something.
     pub fn watch_pointer(&mut self, ctx: &egui::Context, covered: bool) -> bool {
-        // Touchpads can send a trickle of tiny scroll events while fingers rest on them, so only
-        // real movement counts, and moving the pointer brings hover back at once.
+        // touchpads send tiny scroll events while fingers just rest on them, those don't count.
+        // Moving the pointer brings hover back
         let (now, scrolled, moved) = ctx.input(|i| {
             let scrolled = i.smooth_scroll_delta.length() > 1.0;
             (i.time, scrolled, i.pointer.delta() != Vec2::ZERO)
@@ -81,11 +76,10 @@ impl App {
         scrolling
     }
 
-    /// The page: a panel whose content scrolls under its top row. Returns whether that row is over
-    /// a picture.
+    /// Returns whether the top row is over a picture.
     fn draw_page(&mut self, ui: &mut Ui, page: Rect, full: Rect) -> bool {
         panel(ui, page);
-        // Very wide pages keep their content together in the middle.
+        // very wide pages keep their content in the middle
         let side = if page.width() < 640.0 { 20.0 } else { 30.0 };
         let w = (page.width() - 2.0 * side).min(PAGE_MAX).floor();
         let left = (page.center().x - w / 2.0).round();
@@ -112,7 +106,7 @@ impl App {
         });
         let scrolled = out.state.clamped_offset().y;
         if self.page.clear_top > 0.0 {
-            // A picture reaches the page's corners.
+            // a picture covers the corners
             round_corners(ui.painter(), page, R_PAGE as f32, Backdrop::Frame(full));
         }
         let solid = smooth((scrolled - self.page.clear_top) / 20.0);
@@ -138,7 +132,7 @@ impl App {
         }
     }
 
-    /// Show or hide what plays next: a column of its own, or without room for that, the queue page.
+    /// Opens the queue page if there's no room for the column.
     pub fn toggle_next(&mut self) {
         if self.nav.route == Route::Queue {
             self.acts.push(Act::Back);

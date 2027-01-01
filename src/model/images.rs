@@ -1,5 +1,3 @@
-//! Pictures: how big they are, and which one to use.
-
 use super::nd;
 use serde::{Deserialize, Serialize};
 
@@ -12,16 +10,14 @@ pub struct Image {
 }
 
 impl Image {
-    /// Width in pixels: as given, or read from the address, which for Spotify's own pictures
-    /// tells the size. 0 when unknown.
+    /// From the address if the API doesn't say. 0 if that doesn't either.
     pub fn px(&self) -> u32 {
         if self.width > 0 { self.width } else { width_from_url(&self.url) }
     }
 }
 
-/// The size a Spotify picture address names: a code at the start of the picture id
-/// (`i.scdn.co/image/ab67616d00001e02…` is a 300 px album cover), or the first folder of a
-/// playlist mosaic (`mosaic.scdn.co/640/…`).
+/// Covers have the size in a code (`i.scdn.co/image/ab67616d00001e02…` is 300 px), mosaics in the
+/// path (`mosaic.scdn.co/640/…`).
 fn width_from_url(url: &str) -> u32 {
     if let Some(id) = url.strip_prefix("https://i.scdn.co/image/") {
         return match id.get(..16) {
@@ -38,8 +34,8 @@ fn width_from_url(url: &str) -> u32 {
     size.and_then(|n| n.parse().ok()).unwrap_or(0)
 }
 
-/// Smallest image at least `min` px wide. Failing that, one of unknown size (it may be big
-/// enough), else the largest available.
+/// The smallest one that's at least `min` wide. Failing that, one without a size, since it may be
+/// big enough, then the largest.
 pub fn pick_image(images: &[Image], min: u32) -> Option<String> {
     let mut sized: Vec<(u32, &Image)> = images.iter().filter(|i| !i.url.is_empty()).map(|i| (i.px(), i)).collect();
     sized.sort_by_key(|(w, _)| *w);
@@ -55,7 +51,7 @@ mod tests {
         Image { url: url.into(), width }
     }
 
-    // How Soloist lists a cover: smallest first, sizes named but no widths.
+    // smallest first, no widths
     fn soloist() -> Vec<Image> {
         ["ab67616d00004851", "ab67616d00001e02", "ab67616d0000b273", "ab67616d0000b273"]
             .iter()
@@ -64,7 +60,7 @@ mod tests {
     }
 
     #[test]
-    fn spotify_addresses_tell_the_size() {
+    fn widths_from_urls() {
         let s = soloist();
         assert_eq!(pick_image(&s, 64), Some(s[0].url.clone()));
         assert_eq!(pick_image(&s, 120), Some(s[1].url.clone()));
@@ -75,8 +71,8 @@ mod tests {
     }
 
     #[test]
-    fn known_widths_win_and_unknown_ones_beat_too_small() {
-        // The Web API lists largest first, with widths.
+    fn picks_image() {
+        // largest first, with widths
         let web = vec![img("https://x/640", 640), img("https://x/300", 300), img("https://x/64", 64)];
         assert_eq!(pick_image(&web, 120).as_deref(), Some("https://x/300"));
         assert_eq!(pick_image(&web, 1000).as_deref(), Some("https://x/640"));

@@ -1,16 +1,16 @@
-//! The rows of a song's lyrics: its lines, and the long pauses between them.
+//! A row is a line, or a long pause between two.
 
 use crate::{
     spotify::LyricLine,
     ui::{motion::Spring, soft_text::SoftText},
 };
 
-/// A pause this long (ms) gets its own row, with dots counting it down.
+/// Pauses this long get a row with dots.
 const BREAK_MS: u64 = 5000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RowKind {
-    /// A line, by its place among the lines.
+    /// Index
     Line(usize),
     Break {
         start: u64,
@@ -20,16 +20,16 @@ pub enum RowKind {
 
 pub struct Row {
     pub kind: RowKind,
-    /// Top edge, in points from the sheet's top.
+    /// Top edge, from the sheet's top
     pub y: Spring,
-    /// Where it's heading, and when it may set off: lower rows follow a moment later.
+    /// Target, and when to start moving there. Lower rows start a moment later.
     pub goal: f32,
     pub hold: f64,
-    /// 0 = waiting or done, 1 = being sung.
+    /// 1 while it's sung
     pub act: Spring,
-    /// 0..1 while the pointer is on it.
+    /// 0..1
     pub hover: f32,
-    /// Its voices out of focus, once they're needed.
+    /// Blurred voices, made when needed
     pub soft: [Option<SoftText>; 2],
 }
 
@@ -39,7 +39,6 @@ impl Row {
     }
 }
 
-/// The rows of a song: its lines, and the long pauses before them.
 pub fn rows_of(lines: &[LyricLine]) -> Vec<Row> {
     let mut out = Vec::new();
     let mut end = Some(0);
@@ -48,13 +47,13 @@ pub fn rows_of(lines: &[LyricLine]) -> Vec<Row> {
             out.push(Row::new(RowKind::Break { start: e, end: l.start }));
         }
         out.push(Row::new(RowKind::Line(i)));
-        // Without its end, there's no telling whether a pause follows.
+        // without an end we can't tell if there's a pause
         end = (l.end > l.start).then_some(l.end);
     }
     out
 }
 
-/// The row at `pos`: the last that has started.
+/// The last one that has started
 pub fn row_at(rows: &[Row], lines: &[LyricLine], pos: u64) -> usize {
     let start = |r: &Row| match r.kind {
         RowKind::Line(i) => lines[i].start,
@@ -72,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn long_pauses_get_a_row() {
+    fn pause_rows() {
         let lines = [line(9000, 11_000), line(12_000, 13_000), line(30_000, 0), line(60_000, 61_000)];
         let kinds: Vec<RowKind> = rows_of(&lines).iter().map(|r| r.kind).collect();
         assert_eq!(
@@ -83,14 +82,14 @@ mod tests {
                 RowKind::Line(1),
                 RowKind::Break { start: 13_000, end: 30_000 },
                 RowKind::Line(2),
-                // The third line's end isn't known, so neither is a pause after it.
+                // the third line has no end, so there's no pause after it
                 RowKind::Line(3),
             ]
         );
     }
 
     #[test]
-    fn the_current_row_follows_the_song() {
+    fn current_row() {
         let lines = [line(9000, 11_000), line(12_000, 13_000), line(30_000, 31_000)];
         let rows = rows_of(&lines);
         for (pos, row) in [(0, 0), (8999, 0), (9000, 1), (11_500, 1), (12_000, 2), (13_000, 3), (99_000, 4)] {

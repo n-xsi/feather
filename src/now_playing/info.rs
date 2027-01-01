@@ -1,5 +1,3 @@
-//! What macOS shows as playing.
-
 use super::COVER_PX;
 use crate::{model::Track, spotify::Playback};
 use block2::RcBlock;
@@ -10,20 +8,18 @@ use objc2_foundation::{NSData, NSMutableDictionary, NSNumber, NSString};
 use objc2_media_player::*;
 use std::ptr::NonNull;
 
-/// A position further than this from where playback should be by now is a seek.
+/// Further off than this is a seek.
 const JUMP_MS: f64 = 1000.0;
 
-/// What was last handed to macOS.
 #[derive(Default)]
 pub(super) struct Shown {
     pb: Playback,
-    /// The address of the current song's cover, and the cover once it's loaded.
     cover_url: Option<String>,
     cover: Option<Retained<MPMediaItemArtwork>>,
 }
 
 impl Shown {
-    /// Shows `pb`. Returns the address of a cover to load, if the song has a new one.
+    /// Returns the cover to load, if it's a new one.
     pub fn update(&mut self, pb: &Playback) -> Option<String> {
         let same = !differs(&self.pb, pb);
         self.pb = pb.clone();
@@ -41,7 +37,7 @@ impl Shown {
         load
     }
 
-    /// The cover at `url` has loaded: it's shown if that's still the current one.
+    /// Ignored if the song has changed since.
     pub fn cover(&mut self, url: &str, bytes: &[u8], pb: &Playback) {
         if self.cover_url.as_deref() == Some(url) {
             self.cover = artwork(bytes);
@@ -50,7 +46,7 @@ impl Shown {
     }
 
     fn show(&self, pb: &Playback) {
-        // Safety: the values are of the types macOS expects for their keys.
+        // SAFETY: the values have the types macOS expects for these keys
         unsafe {
             let center = MPNowPlayingInfoCenter::defaultCenter();
             match &pb.track {
@@ -61,7 +57,7 @@ impl Shown {
         }
     }
 
-    /// Safety: only reads constants of the framework.
+    // only reads constants of the framework
     unsafe fn describe(&self, t: &Track, pb: &Playback) -> Retained<NSMutableDictionary<NSString, AnyObject>> {
         let d = NSMutableDictionary::<NSString, AnyObject>::new();
         let text = |key: &NSString, s: &str| {
@@ -78,7 +74,7 @@ impl Shown {
             if t.duration_ms > 0 {
                 number(MPMediaItemPropertyPlaybackDuration, t.duration_ms as f64 / 1000.0);
             }
-            // macOS counts on from here by itself, at this rate.
+            // macOS counts up from here
             number(MPNowPlayingInfoPropertyElapsedPlaybackTime, pb.position_exact() / 1000.0);
             number(MPNowPlayingInfoPropertyPlaybackRate, if moving(pb) { 1.0 } else { 0.0 });
             number(MPNowPlayingInfoPropertyDefaultPlaybackRate, 1.0);
@@ -99,12 +95,11 @@ fn state(pb: &Playback) -> MPNowPlayingPlaybackState {
     }
 }
 
-/// Whether the position moves on by itself.
 fn moving(pb: &Playback) -> bool {
     pb.playing && !pb.loading
 }
 
-/// Whether macOS has to be told: not just because time passed, or something it doesn't show changed.
+/// Not when only time has passed, macOS counts that itself.
 fn differs(old: &Playback, new: &Playback) -> bool {
     let song = |p: &Playback| {
         p.track.as_ref().map(|t| {
@@ -122,7 +117,7 @@ fn artwork(bytes: &[u8]) -> Option<Retained<MPMediaItemArtwork>> {
     let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(bytes))?;
     let size: CGSize = image.size();
     let handler = RcBlock::new(move |_: CGSize| NonNull::from(&*image));
-    // Safety: the block keeps the image, so what it returns stays valid as long as the artwork does.
+    // SAFETY: the block owns the image, so it lives as long as the artwork
     Some(unsafe { MPMediaItemArtwork::initWithBoundsSize_requestHandler(MPMediaItemArtwork::alloc(), size, &handler) })
 }
 
@@ -136,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn only_told_about_what_it_shows() {
+    fn ignores_hidden_changes() {
         let a = playing("a", 10_000);
         assert!(!differs(&a, &playing("a", 10_300)));
         assert!(!differs(&a, &Playback { volume: 0.1, shuffle: true, ..a.clone() }));

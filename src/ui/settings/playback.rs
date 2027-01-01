@@ -1,5 +1,3 @@
-//! Settings, Playback: Spotify's player, and what plays when a song ends.
-
 use super::parts::{section, setting_row, toggle};
 use crate::ui::{open::open_link, prelude::*};
 
@@ -7,12 +5,12 @@ impl App {
     pub(super) fn playback_settings(&mut self, ui: &mut Ui, s: &mut Settings) {
         section(ui, "", |ui| self.player_settings(ui));
         section(ui, "Listening", |ui| {
-            let desc = "After a song you play on its own, from Home or Search, keep playing similar ones.";
+            let desc = "Play similar songs after one you started from Home or Search.";
             setting_row(ui, "Radio", desc, |ui| {
                 toggle(ui, &mut s.radio, "Radio");
             });
-            let desc = "Spotify decides how well it streams: with Premium, lossless up to 24-bit/44.1 kHz. \
-                        Your own FLAC, ALAC and WAV files always play in full quality.";
+            let desc = "Lossless, up to 24-bit/44.1 kHz. Spotify decides, so there's no setting for it. \
+                        Your own files play as they are.";
             setting_row(ui, "Audio quality", desc, |_| {});
         });
     }
@@ -31,14 +29,14 @@ impl App {
         self.soloist_key_row(ui);
         let busy = matches!(self.engine.state, EngineState::Downloading | EngineState::Starting);
         let can = self.settings.soloist_key && !busy;
-        let desc = "Once: open Spotify on your phone or PC, tap the devices icon and pick \"Feather\". \
-                    Pair again to switch accounts.";
+        let desc = "Open Spotify on your phone or PC, tap the devices icon and pick \"Feather\". You only \
+                    have to do it once. Pair again to switch accounts.";
         setting_row(ui, "Your account", desc, |ui| {
             if btn(ui, "Pair again", Look::Soft, can).clicked() {
                 self.be.send(Cmd::Repair);
             }
         });
-        let desc = "Spotify's player expires every 90 days. Feather gets a fresh one from Spotify by itself.";
+        let desc = "Spotify's player stops working after 90 days. Feather downloads the new one by itself.";
         setting_row(ui, "Player updates", desc, |ui| {
             if btn(ui, "Update now", Look::Soft, can).clicked() {
                 self.be.send(Cmd::UpdateEngine);
@@ -48,14 +46,9 @@ impl App {
 
     fn soloist_key_row(&mut self, ui: &mut Ui) {
         let (desc, hint) = if self.settings.soloist_key {
-            let desc = concat!(
-                "Saved. Spotify's player keeps it on this ",
-                computer!(),
-                "; Feather never stores or sends it anywhere."
-            );
-            (desc, "Another key")
+            ("Saved in Spotify's player. Feather doesn't keep it.", "Another key")
         } else {
-            ("Spotify's player needs one from your developer account, which takes Premium.", "Paste it here")
+            ("Spotify's player needs one. You need Premium to get it.", "Paste it here")
         };
         setting_row(ui, "Soloist key", desc, |ui| {
             let ok = self.settings_page.key.trim().len() >= 16;

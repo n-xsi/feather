@@ -1,15 +1,13 @@
-//! Liked Songs: which songs are in it, and the heart that changes that.
-
 use crate::{spotify::CHECK_MAX, ui::prelude::*};
 
-/// Which songs (by id) are in Liked Songs, as far as that's known.
+/// By song id, as far as we know
 #[derive(Default)]
 pub struct Likes {
-    /// Whether each is liked, and as of when.
+    /// Liked or not, and as of when
     known: HashMap<String, (bool, Instant)>,
-    /// Songs drawn this frame that aren't in `known`.
+    /// Drawn this frame and not in `known`
     unknown: Vec<String>,
-    /// When each of those was last asked about.
+    /// When we last asked
     asked: HashMap<String, Instant>,
 }
 
@@ -18,8 +16,7 @@ impl Likes {
         self.known.get(id).map(|(on, _)| *on)
     }
 
-    /// Learn that a song was liked, or wasn't, at `at`. What's known from later stays: an answer
-    /// can still be on its way when the user clicks the heart.
+    /// Newer knowledge stays. An old answer can come in after a click on the heart.
     pub fn learn(&mut self, id: String, on: bool, at: Instant) {
         let known = self.known.entry(id).or_insert((on, at));
         if at >= known.1 {
@@ -29,8 +26,7 @@ impl Likes {
 }
 
 impl App {
-    /// Whether a song is in Liked Songs, as far as that's known; none if it can't be. `key` is the
-    /// list it's in.
+    /// None if it can't be liked. `key` is the list it's in.
     pub fn liked(&mut self, t: &Track, key: &str) -> Option<bool> {
         if t.id.is_empty() || !matches!(t.kind.as_str(), "" | "track") {
             return None;
@@ -42,14 +38,12 @@ impl App {
         Some(known.unwrap_or(key == "liked"))
     }
 
-    /// Add a song to Liked Songs, or remove it. Shown right away; the backend takes it back if
-    /// Spotify refuses.
+    /// Shown right away. The backend undoes it if Spotify refuses.
     pub fn like(&mut self, id: &str, on: bool) {
         self.likes.learn(id.to_owned(), on, Instant::now());
         self.cmd(Cmd::SetSaved(id.to_owned(), on));
     }
 
-    /// The heart of song `id`.
     pub fn heart(&mut self, ui: &mut Ui, c: Pos2, song: &str, on: bool, id: Id) {
         let resp = ui.interact(Rect::from_center_size(c, vec2(30.0, 32.0)), id, Sense::click());
         let t = hover_t(ui, id, resp.hovered());
@@ -63,14 +57,14 @@ impl App {
         }
     }
 
-    /// Ask which of the songs just drawn are liked, once the page stands still.
+    /// Waits until the page stands still.
     pub fn ask_liked(&mut self, scrolling: bool) {
         let mut ids = std::mem::take(&mut self.likes.unknown);
         if scrolling || ids.is_empty() {
             return;
         }
         ids.retain(|id| {
-            // Asked again after a while, in case the answer never came.
+            // again after a minute, in case the answer never came
             let due = self.likes.asked.get(id).is_none_or(|t| t.elapsed() > Duration::from_secs(60));
             if due {
                 self.likes.asked.insert(id.clone(), Instant::now());
@@ -88,7 +82,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_late_answer_does_not_undo_a_click() {
+    fn late_answer() {
         let mut likes = Likes::default();
         assert_eq!(likes.get("a"), None);
         let asked = Instant::now();
@@ -96,7 +90,7 @@ mod tests {
         likes.learn("a".into(), true, clicked);
         likes.learn("a".into(), false, asked);
         assert_eq!(likes.get("a"), Some(true));
-        // One that was asked for afterwards counts, and so does taking back a like that failed.
+        // a later answer counts, and so does undoing a like that failed
         likes.learn("a".into(), false, clicked + Duration::from_secs(1));
         assert_eq!(likes.get("a"), Some(false));
     }

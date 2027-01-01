@@ -1,5 +1,3 @@
-//! What's playing, for other programs to see and control.
-
 use super::state::{loop_status, metadata, micros, status, track_id};
 use crate::spotify::{Cmd, Playback, Repeat};
 use std::{
@@ -12,7 +10,6 @@ use zbus::{
     zvariant::{ObjectPath, OwnedValue},
 };
 
-/// `org.mpris.MediaPlayer2.Player`: what's playing.
 pub(super) struct Player {
     pub cmds: UnboundedSender<Cmd>,
     pub now: Arc<Mutex<Playback>>,
@@ -50,7 +47,7 @@ impl Player {
     fn stop(&self) {
         self.send(Cmd::SetPlaying(false));
     }
-    /// Seek by `offset` microseconds. Past the end means the next song.
+    /// MPRIS wants the next song if it goes past the end.
     fn seek(&self, offset: i64) {
         let Some((at, len)) = self.read(|p| p.track.as_ref().map(|t| (p.position_now(), t.duration_ms))) else {
             return;
@@ -58,7 +55,7 @@ impl Player {
         let to = at.saturating_add_signed(offset / 1000);
         self.send(if len > 0 && to >= len { Cmd::Next } else { Cmd::Seek(to) });
     }
-    /// Seek to `position` microseconds, unless another song has started since or it's out of range.
+    /// Ignored if the song has changed or `position` is out of range.
     fn set_position(&self, track: ObjectPath<'_>, position: i64) {
         let Ok(us) = u64::try_from(position) else { return };
         let fits =

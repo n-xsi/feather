@@ -1,5 +1,3 @@
-//! The services answered from this PC, with made-up data.
-
 use super::{
     Card,
     lists::{LISTS, attr},
@@ -43,7 +41,6 @@ fn shelf(title: &str, items: &[&str]) -> Out {
     Out::default().msg(3, Out::default().msg(1, head).msg(2, Out::default().msg(1, items)))
 }
 
-/// Answers one request the way Spotify's services would, from made-up data.
 fn answer(path: &str, body: &[u8]) -> Option<Out> {
     if path.starts_with("/casita/v1/home/") {
         let page = Out::default()
@@ -98,8 +95,7 @@ fn answer(path: &str, body: &[u8]) -> Option<Out> {
     None
 }
 
-/// A server on this PC standing in for Spotify's; returns its address. `fail` makes it answer
-/// every request with an error.
+/// Fake services. `fail` answers everything with an error.
 async fn serve(fail: bool) -> String {
     let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let at = format!("http://{}", l.local_addr().unwrap());
@@ -147,12 +143,12 @@ fn connected_to(hosts: Vec<String>) -> Desktop {
 }
 
 #[tokio::test]
-async fn home_shelves_from_the_services() {
-    // The first host is down: the next one is asked.
+async fn home_shelves() {
+    // the first one is down
     let d = connected_to(vec![serve(true).await, serve(false).await]);
     let shelves = d.shelves().await.unwrap();
     let titles: Vec<&str> = shelves.iter().map(|s| s.title.as_str()).collect();
-    // No untitled shelf, and no second "Jump back in" from the Made For You page.
+    // no untitled one, and only one "Jump back in"
     assert_eq!(titles, ["Jump back in", "New for you", "Your mixes"]);
     let keys = |i: usize| shelves[i].cards.iter().map(|c: &Card| c.key.as_str()).collect::<Vec<_>>();
     assert_eq!(keys(0), ["album:al1", "artist:ar1"]);
@@ -169,15 +165,15 @@ async fn home_shelves_from_the_services() {
 }
 
 #[tokio::test]
-async fn playlists_and_artists_from_the_services() {
+async fn playlist_and_artist() {
     let d = connected_to(vec![serve(false).await]);
     let c = d.playlist("mix1", None).await.unwrap();
     assert_eq!((c.title.as_str(), c.owner.as_str(), c.snapshot.as_str()), ("Daily Mix 1", "Spotify", "0102"));
-    // A song that's on it twice stays twice.
+    // a song that's in it twice stays twice
     let songs: Vec<&str> = c.tracks.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(songs, ["tr1", "tr2", "tr1"]);
     assert!(c.complete && c.image.is_some());
-    // Unchanged since: the copy from before is used.
+    // unchanged, so it's the old copy
     let known = Collection { title: "from before".into(), ..c };
     assert_eq!(d.playlist("mix1", Some(known)).await.unwrap().title, "from before");
     let gone = d.playlist("gone", None).await.err().unwrap();
@@ -200,7 +196,7 @@ fn ids() {
 }
 
 #[test]
-fn only_spotify_hosts_get_the_login() {
+fn only_spotify_hosts() {
     let v = json!({"spclient": {"regional": ["gew4-spclient.spotify.com:443", "evil.example:443"],
         "global": ["spclient.wg.spotify.com:443", "x.spotify.com:80", "a/b.spotify.com:443", "evilspotify.com:443"]}});
     assert_eq!(api_hosts(&v), ["https://gew4-spclient.spotify.com", "https://spclient.wg.spotify.com"]);

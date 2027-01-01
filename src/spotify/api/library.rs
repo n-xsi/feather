@@ -1,5 +1,3 @@
-//! The user and their library.
-
 use super::{Api, urlencode};
 use crate::{
     config,
@@ -11,7 +9,7 @@ use reqwest::Method;
 use serde_json::Value;
 use std::time::Instant;
 
-/// Songs that can be looked up in Liked Songs with one request.
+/// Ids per request
 pub const CHECK_MAX: usize = 40;
 
 impl Api {
@@ -26,14 +24,13 @@ impl Api {
         Ok(())
     }
 
-    /// The user's playlists, then their saved albums and followed artists.
     pub async fn library(&self) -> Result<()> {
         let mut all = Vec::new();
         self.pages::<Playlist>("/me/playlists?limit=50".into(), None, 5000, |items, _| all.extend(items)).await?;
         config::save_json("library", &all);
         self.emit(Ev::Library(all));
 
-        // A failure keeps what was cached.
+        // keep the cached part if one fails
         let mut more: LibraryMore = config::load_json("library-more").unwrap_or_default();
         let mut albums = Vec::new();
         if self.pages("/me/albums?limit=50".into(), Some("album"), 1000, |page, _| albums.extend(page)).await.is_ok() {
@@ -80,7 +77,6 @@ impl Api {
         Ok(serde_json::from_value(self.get(&format!("/tracks/{id}")).await?)?)
     }
 
-    /// Look up which of these songs, at most `CHECK_MAX`, are in Liked Songs.
     pub async fn check_saved(&self, ids: Vec<String>) -> Result<()> {
         let at = Instant::now();
         let uris: Vec<String> = ids.iter().map(|id| urlencode(&format!("spotify:track:{id}"))).collect();
@@ -91,7 +87,7 @@ impl Api {
         Ok(())
     }
 
-    /// Like a song, or take it back. If Spotify refuses, the UI is told that nothing has changed.
+    /// If it fails, the UI gets the old state back.
     pub async fn set_saved(&self, id: &str, save: bool) -> Result<()> {
         let method = if save { Method::PUT } else { Method::DELETE };
         let url = format!("/me/library?uris={}", urlencode(&format!("spotify:track:{id}")));

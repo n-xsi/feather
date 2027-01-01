@@ -1,5 +1,3 @@
-//! Sign-in: the browser OAuth flow, and logins kept on disk.
-
 use crate::config::{self, REDIRECT_URI};
 use anyhow::{Result, anyhow};
 use librespot_oauth::{OAuthClient, OAuthClientBuilder, OAuthToken};
@@ -9,7 +7,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// What the Web API login may do.
 pub const WEB_SCOPES: &[&str] = &[
     "user-read-private",
     "user-read-email",
@@ -32,7 +29,6 @@ const LOGIN_PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8"><ti
 <div style="text-align:center"><div style="font-size:28px;font-weight:600">Done</div>
 <div style="margin-top:8px;color:#ACACAC">You can close this tab and go back to Feather.</div></div></body></html>"#;
 
-/// The file a login is kept in, in the settings folder.
 #[derive(Clone, Copy)]
 pub struct LoginFile(pub &'static str);
 
@@ -48,7 +44,6 @@ impl LoginFile {
         config::data_dir().join(self.0)
     }
 
-    /// The saved login's refresh token, empty if there's none for this app.
     fn load(self, client_id: &str) -> String {
         let saved = std::fs::read_to_string(self.path()).ok().and_then(|s| serde_json::from_str::<Saved>(&s).ok());
         saved.filter(|s| s.client_id == client_id).map(|s| s.refresh_token).unwrap_or_default()
@@ -63,7 +58,6 @@ impl LoginFile {
     }
 }
 
-/// A login to one of Spotify's apps, renewed when it runs out.
 pub struct Login {
     pub client_id: String,
     scopes: &'static [&'static str],
@@ -74,13 +68,11 @@ pub struct Login {
 }
 
 impl Login {
-    /// The login kept in `file`, if there's one for this app.
     pub fn load(client_id: &str, scopes: &'static [&'static str], file: LoginFile) -> Self {
         let refresh = file.load(client_id);
         Self { client_id: client_id.to_owned(), scopes, file, refresh, access: String::new(), expires: None }
     }
 
-    /// One that's good for an hour with this access token.
     #[cfg(test)]
     pub fn for_test(access: &str) -> Self {
         let expires = Some(Instant::now() + Duration::from_secs(3600));
@@ -88,12 +80,11 @@ impl Login {
         Self { client_id: "test".into(), scopes: &[], file, refresh: "test".into(), access: access.into(), expires }
     }
 
-    /// Whether there's a login at all; Spotify may still have ended it.
+    /// Spotify may have ended it anyway.
     pub fn exists(&self) -> bool {
         !self.refresh.is_empty() && !self.client_id.is_empty()
     }
 
-    /// Use what the browser came back with, now and from the next start on.
     pub fn accept(&mut self, t: OAuthToken) {
         self.refresh = t.refresh_token;
         self.access = t.access_token;
@@ -101,7 +92,6 @@ impl Login {
         self.file.save(&self.client_id, &self.refresh);
     }
 
-    /// Forget the login, here and on disk.
     pub fn forget(&mut self) {
         self.refresh.clear();
         self.access.clear();
@@ -109,13 +99,12 @@ impl Login {
         let _ = std::fs::remove_file(self.file.path());
     }
 
-    /// Get a new access token next time, though this one should still work.
+    /// Gets a new token next time.
     pub fn expire(&mut self) {
         self.access.clear();
     }
 
-    /// An access token, renewed if the last one has run out. Forgets the login when Spotify says
-    /// it's gone (revoked, or the app changed).
+    /// Forgets the login if Spotify says it's gone.
     pub async fn token(&mut self) -> Result<String> {
         let soon = Instant::now() + Duration::from_secs(60);
         if !self.access.is_empty() && self.expires.is_some_and(|e| e > soon) {
@@ -154,7 +143,6 @@ fn oauth_client(client_id: &str, scopes: &[&str], open: bool) -> Result<OAuthCli
     b.build().map_err(|e| anyhow!("{e}"))
 }
 
-/// Sign in through the browser.
 pub async fn browser_login(client_id: String, scopes: &'static [&'static str]) -> Result<OAuthToken> {
     let got = tokio::time::timeout(
         Duration::from_secs(300),
@@ -173,8 +161,7 @@ pub async fn browser_login(client_id: String, scopes: &'static [&'static str]) -
     }
 }
 
-/// End a `browser_login` that's waiting for the browser, by answering it without a login. Left
-/// alone it would keep the port, and the next login couldn't start.
+/// Answers the waiting `browser_login`. It would keep the port, and the next one couldn't start.
 pub async fn stop_waiting() {
     use tokio::io::AsyncWriteExt as _;
     if let Ok(mut s) = tokio::net::TcpStream::connect(("127.0.0.1", 8898)).await {
@@ -186,11 +173,10 @@ pub async fn stop_waiting() {
 mod tests {
     use super::*;
 
-    /// Waits for a login (without opening the browser) and cancels it, twice: the second can only
-    /// listen if the first has let go of the port.
+    /// The second one only gets the port if the first let go of it.
     #[tokio::test]
     #[ignore = "listens on the login port"]
-    async fn a_cancelled_login_frees_the_port() {
+    async fn cancel_frees_port() {
         for _ in 0..2 {
             let wait = tokio::task::spawn_blocking(|| {
                 oauth_client("test", &["streaming"], false)

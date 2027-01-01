@@ -1,12 +1,5 @@
-//! Linux desktop integration over D-Bus.
-//!
-//! - MPRIS: media keys, `playerctl`, and the "now playing" widgets of bars and desktops control
-//!   Feather and show what's playing. It talks to the backend directly, not through the window, so
-//!   it also works while the window is hidden on another workspace (where it isn't drawn).
-//! - One Feather at a time: a second one would stop the first one's Soloist, as both use the same
-//!   data folder. Starting Feather again asks the running one to show itself instead.
-//!
-//! Without a session bus, all of this is skipped and Feather works as before.
+//! MPRIS (media keys, `playerctl`, widgets in bars) and the single instance, both over D-Bus. Talks
+//! to the backend, not the window: that isn't drawn while it's on another workspace.
 
 mod player;
 mod program;
@@ -32,7 +25,6 @@ const NAME: &str = "org.mpris.MediaPlayer2.feather-player";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
 
-/// The backend's end: tell it what's playing.
 pub struct Mpris {
     tx: mpsc::Sender<Playback>,
 }
@@ -64,7 +56,7 @@ fn serve(rx: mpsc::Receiver<Playback>, cmds: UnboundedSender<Cmd>, ctx: egui::Co
         .name(NAME)?
         .build()?;
     while let Ok(mut pb) = rx.recv() {
-        // Several updates often come at once; only the last one counts.
+        // skip to the latest
         while let Ok(newer) = rx.try_recv() {
             pb = newer;
         }

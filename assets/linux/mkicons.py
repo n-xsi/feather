@@ -1,11 +1,9 @@
-"""Builds icons.ttf, the icon font Feather uses where Segoe Fluent Icons isn't available
-(Linux). Each icon comes from Phosphor (MIT licensed, see LICENSE-phosphor.txt) and is placed at
-the Segoe Fluent code point Feather already draws (src/ui/theme/ic.rs), so the drawing code is
-the same on every platform.
+"""icons.ttf for Linux and macOS: Phosphor icons (MIT, see LICENSE-phosphor.txt) at the code points of
+Segoe Fluent Icons, so src/ui/theme/ic.rs is the same everywhere.
 
 Usage: python mkicons.py <Phosphor.ttf> <Phosphor-Fill.ttf> <codepoints.rs>
-  (the fonts and codepoints.rs are in the egui-phosphor crate: res/ and src/variants/)
-Needs fontTools.
+
+All three are in the egui-phosphor crate, in res/ and src/variants/. Needs fontTools.
 """
 
 import re
@@ -14,7 +12,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-# Segoe code point -> (variant, Phosphor name). One line per constant in ic.rs.
+# Segoe code point -> (variant, Phosphor name)
 ICONS = {
     0xE768: ("fill", "PLAY"),
     0xE892: ("fill", "SKIP_BACK"),

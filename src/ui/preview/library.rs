@@ -1,5 +1,3 @@
-//! A made-up library, and music files on this PC.
-
 use super::sample::{ARTISTS, Sample, artist};
 use crate::{
     local,
@@ -31,7 +29,7 @@ impl App {
         self.library.more = more(s);
         let (mut pins, mut recent) = (vec!["playlist:p3".into()], vec!["album:alGlass Houses".into()]);
         if s.real.is_some() {
-            // With real songs: one made-up playlist, and real albums for the rest.
+            // real songs: one made-up playlist, the rest are real albums
             self.library.playlists.truncate(1);
             let keys: Vec<String> = self.library.more.albums.iter().map(|a| format!("album:{}", a.id)).collect();
             pins = keys.iter().take(1).cloned().collect();
@@ -62,7 +60,7 @@ impl App {
 }
 
 fn playlist(s: &Sample, i: usize, name: &str) -> Playlist {
-    // One of them is someone else's, so it can't be changed.
+    // one of them is someone else's
     let (id, display_name) = if i == 4 { ("nova", "Nova") } else { ("you", "you") };
     Playlist {
         tracks: Some(serde_json::json!({ "total": 18 + (i * 37) % 140 })),
@@ -74,7 +72,6 @@ fn playlist(s: &Sample, i: usize, name: &str) -> Playlist {
     }
 }
 
-/// Saved albums and followed artists.
 fn more(s: &Sample) -> LibraryMore {
     if let Some(h) = &s.real {
         return LibraryMore {

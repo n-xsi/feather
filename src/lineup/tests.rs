@@ -1,5 +1,3 @@
-//! What plays next, and what the player is told of it.
-
 use super::{sync::WINDOW, *};
 use crate::model::Track;
 
@@ -24,7 +22,7 @@ fn send(l: &mut Lineup, cur: &Track) {
 }
 
 #[test]
-fn plays_in_order_from_target() {
+fn plays_in_order() {
     let mut l = Lineup::default();
     let ts = list(5);
     l.start("playlist:x", &ts, &ts[2], false, false);
@@ -32,7 +30,7 @@ fn plays_in_order_from_target() {
 }
 
 #[test]
-fn shuffle_differs_between_runs_and_keeps_target_first() {
+fn shuffle_is_random() {
     let ts = list(60);
     let mut orders = HashSet::new();
     for _ in 0..5 {
@@ -47,7 +45,7 @@ fn shuffle_differs_between_runs_and_keeps_target_first() {
 }
 
 #[test]
-fn radio_has_nothing_queued_after_it() {
+fn radio_queue() {
     let mut l = Lineup::default();
     let ts = list(6);
     l.start("search", &ts, &ts[3], true, true);
@@ -57,7 +55,7 @@ fn radio_has_nothing_queued_after_it() {
 }
 
 #[test]
-fn queue_plays_first_then_continues_the_list() {
+fn queue_before_list() {
     let mut l = Lineup::default();
     let ts = list(5);
     l.start("album:a", &ts, &ts[0], false, false);
@@ -73,7 +71,7 @@ fn queue_plays_first_then_continues_the_list() {
 }
 
 #[test]
-fn removing_and_clearing_queue_needs_sync() {
+fn queue_edits_need_sync() {
     let mut l = Lineup::default();
     let ts = list(4);
     l.start("album:a", &ts, &ts[0], false, false);
@@ -100,7 +98,7 @@ fn advance_and_jumps() {
 }
 
 #[test]
-fn foreign_tracks_are_reported() {
+fn foreign_track() {
     let mut l = Lineup::default();
     let ts = list(3);
     l.start("album:a", &ts, &ts[0], false, false);
@@ -109,7 +107,7 @@ fn foreign_tracks_are_reported() {
 }
 
 #[test]
-fn shuffle_toggle_keeps_current_and_unshuffle_restores_order() {
+fn shuffle_and_back() {
     let mut l = Lineup::default();
     let ts = list(20);
     l.start("playlist:p", &ts, &ts[5], false, false);
@@ -122,7 +120,7 @@ fn shuffle_toggle_keeps_current_and_unshuffle_restores_order() {
 }
 
 #[test]
-fn long_lists_are_sent_in_windows() {
+fn long_list_window() {
     let mut l = Lineup::default();
     let ts = list(WINDOW + 50);
     l.start("liked", &ts, &ts[0], false, false);

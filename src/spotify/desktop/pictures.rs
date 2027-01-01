@@ -1,5 +1,3 @@
-//! Addresses of Spotify's pictures.
-
 use crate::{model::Image, spotify::proto::Msg};
 
 pub(super) fn hex(b: &[u8]) -> String {
@@ -10,7 +8,6 @@ pub(super) fn image_address(id: &[u8]) -> String {
     format!("https://i.scdn.co/image/{}", hex(id))
 }
 
-/// A playlist picture's web address.
 pub(super) fn picture_url(s: &str) -> Option<String> {
     let hash = |id: &str| id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit());
     if let Some(id) = s.strip_prefix("spotify:image:") {
@@ -28,7 +25,7 @@ pub(super) fn pick_picture(all: &[(String, String)], order: &[&str]) -> Option<S
     order.iter().find_map(|n| all.iter().find(|p| p.0 == *n)).or(all.last()).map(|p| p.1.clone())
 }
 
-/// Pictures listed in field `list`, or in field 1 of the group in field `group`.
+/// In field `list`, or field 1 of the message in `group`
 pub(super) fn images(m: Msg, list: u32, group: u32) -> Vec<Image> {
     let grouped = m.msg(group).map(|g| g.msgs(1).collect::<Vec<_>>()).unwrap_or_default();
     let all = if grouped.is_empty() { m.msgs(list).collect() } else { grouped };

@@ -1,6 +1,3 @@
-//! Sending requests: one at a time per permit, retried when Spotify is slow or unwell, and held
-//! back when it asks for that.
-
 use super::Api;
 use crate::model;
 use anyhow::{Context as _, Result, anyhow};
@@ -58,7 +55,6 @@ impl Api {
         }
     }
 
-    /// An error while Spotify refuses this kind of request (see `back_off`).
     fn check_used_up(&self, url: &str) -> Result<()> {
         let until = self.used_up.lock().unwrap().get(&kind(url)).copied();
         let left = until.map_or(Duration::ZERO, |u| u.saturating_duration_since(Instant::now()));
@@ -66,12 +62,11 @@ impl Api {
             return Ok(());
         }
         let min = left.as_secs() / 60 + 1;
-        Err(anyhow!("rate limited: Spotify's API quota for your developer app is used up; try again in {min} min"))
+        Err(anyhow!("rate limited: your developer app used up its quota for now, try again in {min} min"))
     }
 
-    /// Spotify asked for a pause of `wait` seconds. A short one holds back every request. One that's
-    /// too long to wait for is only about this kind of request: until then those fail, and the rest
-    /// goes on.
+    /// `wait` is in seconds. Short ones pause everything. Long ones can be hours, but are only for
+    /// one kind of request: those fail until then and the rest goes on.
     fn back_off(&self, url: &str, wait: u64, tries: u64) -> Result<()> {
         log::warn!("429 on {url}, retry after {wait}s");
         let until = Instant::now() + Duration::from_secs(wait);
@@ -96,7 +91,7 @@ impl Api {
         self.request(Method::GET, url, None).await
     }
 
-    /// Follow `next` links, calling `each` per page, up to `max` items.
+    /// Follows `next`, up to `max` items.
     pub async fn pages<T: for<'de> Deserialize<'de>>(
         &self,
         mut url: String,
@@ -119,19 +114,18 @@ impl Api {
     }
 }
 
-/// What an address asks for, whoever or whatever it's about: its path without the ids.
+/// The path without ids
 fn kind(url: &str) -> String {
     let path = url.trim_start_matches(API).split('?').next().unwrap_or_default();
     let is_id = |part: &&str| part.len() == 22 && part.bytes().all(|b| b.is_ascii_alphanumeric());
     path.split('/').filter(|part| !is_id(part)).collect::<Vec<_>>().join("/")
 }
 
-/// How many seconds an answer asks to wait before trying again.
+/// In seconds
 pub fn retry_after(r: &Response) -> Option<u64> {
     r.headers().get("retry-after")?.to_str().ok()?.trim().parse().ok()
 }
 
-/// An error in words for the user.
 pub fn short_err(e: &anyhow::Error) -> String {
     let s = format!("{e}");
     if s.starts_with("rate limited") {
@@ -174,8 +168,7 @@ mod tests {
         }
     }
 
-    /// Stands in for Spotify: refuses releases for hours and answers everything else. Returns its
-    /// address and how often it refused.
+    /// A fake Spotify that refuses releases for hours. Also returns how often it did.
     async fn serve() -> (String, Arc<AtomicUsize>) {
         let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let at = format!("http://{}", l.local_addr().unwrap());
@@ -199,7 +192,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_used_up_kind_of_request_leaves_the_rest_alone() {
+    async fn rate_limit_per_kind() {
         let (api, (at, refused)) = (api(), serve().await);
         let artist = |id: &str| format!("{at}/artists/{id}");
         for id in ["7tYKF4w9nC0nq9CsPZTHyP", "4V8LLVI7PbaPR0K2TGSxFF"] {
@@ -213,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn requests_of_one_kind() {
+    fn url_kinds() {
         let releases = kind("/artists/7tYKF4w9nC0nq9CsPZTHyP/albums?limit=10&offset=0");
         assert_eq!(kind(&format!("{API}/artists/4V8LLVI7PbaPR0K2TGSxFF/albums?limit=10&offset=10")), releases);
         assert_ne!(kind("/artists/4V8LLVI7PbaPR0K2TGSxFF"), releases);

@@ -1,5 +1,3 @@
-//! The full-screen player's top corners: where the music is from, and the buttons.
-
 use super::Beside;
 use crate::ui::{
     device::paint_device,
@@ -17,7 +15,7 @@ impl App {
             window_buttons(ui, full.right() - 14.0, cy, tone().dim, Color32::from_white_alpha(36));
             x = full.right() - 14.0 - BUTTONS_W - 34.0;
         }
-        if self.corner_button(ui, pos2(x, cy), ic::DOWN, false, "Close now playing (Esc)", "fs-close") {
+        if self.corner_button(ui, pos2(x, cy), ic::DOWN, false, "Close (Esc)", "fs-close") {
             self.acts.push(Act::Stage(false));
         }
         let on = self.stage.fullscreen;
@@ -30,7 +28,7 @@ impl App {
         if self.stage_has_room(full) {
             for (what, glyph, [show, hide], id) in [
                 (Beside::Lyrics, ic::LYRICS, ["Show lyrics", "Hide lyrics"], "fs-lyrics"),
-                (Beside::Queue, ic::QUEUE, ["Show what's next", "Hide what's next"], "fs-queue"),
+                (Beside::Queue, ic::QUEUE, ["Show the queue", "Hide the queue"], "fs-queue"),
             ] {
                 let on = self.stage.beside == what;
                 if self.corner_button(ui, pos2(end - 20.0, cy), glyph, on, if on { hide } else { show }, id) {
@@ -42,7 +40,7 @@ impl App {
         self.device_button(ui, pos2(end, cy));
     }
 
-    /// Which list is playing, in the top left corner. In a small window the cover needs the room.
+    /// Not in small windows, the cover needs the room.
     fn playing_from(&self, ui: &Ui, full: Rect, cover: Rect) {
         let Some(key) = self.pb.context.as_ref().filter(|_| self.pb.track.is_some()) else { return };
         let title = self.context_title(key);
@@ -68,8 +66,7 @@ impl App {
         resp.clicked()
     }
 
-    /// While another device has the music: which one, as a button that brings it here. It ends at
-    /// `right`.
+    /// Shows which device has the music. A click brings it here.
     fn device_button(&mut self, ui: &mut Ui, right: Pos2) {
         let Some(name) = self.other_device() else { return };
         let g = line_galley(ui, &name, semi(13.0), TEXT, 200.0);
@@ -84,7 +81,6 @@ impl App {
         }
     }
 
-    /// The round shape these buttons have in common.
     fn corner(&mut self, ui: &mut Ui, r: Rect, tip: &str, id: &str) -> Response {
         let resp =
             ui.interact(r, Id::unique(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tip);

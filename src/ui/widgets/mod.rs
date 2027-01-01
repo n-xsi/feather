@@ -1,4 +1,4 @@
-//! Small drawing helpers and widgets shared by the whole interface.
+//! Small drawing helpers and widgets.
 
 mod button;
 mod edges;
@@ -27,12 +27,12 @@ pub use text::{
 
 use crate::ui::prelude::*;
 
-/// Says what a drawn button is, for screen readers.
+/// For screen readers
 pub fn describe(resp: &Response, label: &str) {
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, resp.enabled(), label));
 }
 
-/// Lay out `add` inside `rect`, wherever the next widget would go.
+/// No matter where the cursor is
 pub fn inside<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), add).inner
 }

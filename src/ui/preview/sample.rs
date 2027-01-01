@@ -1,5 +1,3 @@
-//! Songs, artists and albums that don't exist, and pictures to stand in for their covers.
-
 use super::var;
 use crate::{
     model::{ArtistRef, Image},
@@ -7,12 +5,12 @@ use crate::{
 };
 
 pub struct Sample {
-    /// `FEATHER_PREVIEW_SONGS` swaps the made-up songs for real ones.
+    /// From `FEATHER_PREVIEW_SONGS`
     pub real: Option<Home>,
-    /// Addresses of covers.
+    /// Cover URLs
     pics: Vec<String>,
     pub made_up: Vec<Track>,
-    /// The songs shown on the pages: the real ones, if there are any.
+    /// The real ones if there are any
     pub tracks: Vec<Track>,
 }
 
@@ -30,7 +28,6 @@ impl Sample {
         s
     }
 
-    /// The images of something with number `i`.
     pub fn pic(&self, i: usize) -> Vec<Image> {
         self.cover(i).into_iter().map(|url| Image { url, width: 640 }).collect()
     }
@@ -74,18 +71,16 @@ pub fn artist(name: &str) -> ArtistRef {
     ArtistRef { id: format!("a{name}"), name: name.into() }
 }
 
-/// A picture on this PC, as an address.
 pub fn picture(path: &str) -> String {
     format!("file://{}", path.replace('\\', "/"))
 }
 
-/// The pictures in the folder `FEATHER_PREVIEW_ART`.
+/// From the folder in `FEATHER_PREVIEW_ART`
 fn pictures() -> Vec<String> {
     let files = var("ART").and_then(|dir| std::fs::read_dir(dir).ok());
     files.into_iter().flatten().flatten().map(|f| picture(&f.path().display().to_string())).collect()
 }
 
-/// The covers of real songs.
 fn covers(h: &Home) -> Vec<String> {
     let of_songs = h.recent.iter().chain(&h.top_tracks).filter_map(|t| t.album.as_ref());
     let mut out: Vec<String> = Vec::new();

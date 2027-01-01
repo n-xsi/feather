@@ -1,5 +1,3 @@
-//! What Soloist reports about itself and what it plays.
-
 use super::{Backend, News};
 use crate::{
     clock,
@@ -13,13 +11,12 @@ use crate::{
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
-/// Spotify's suggestions kept.
 const SUGGESTED_MAX: usize = 30;
 
 impl Backend {
     pub(super) fn on_report(&mut self, v: &Value) {
         let kind = v["type"].as_str().unwrap_or("");
-        // While a file on this PC plays, what Spotify's player does isn't what's on.
+        // a local file is playing, not Spotify
         if self.files.on && matches!(kind, "playback_state" | "track_changed" | "playback_changed" | "position_sync") {
             return;
         }
@@ -81,7 +78,7 @@ impl Backend {
         self.apply_position(v);
         self.apply_volume(v);
         self.apply_options(v);
-        // The answer to `fix_asked`: decide now, with what Soloist just said.
+        // this is the answer to `fix_asked`
         if self.steering.fix_asked && self.steering.fix_at.is_none() {
             self.steering.fix_at = Some(Instant::now());
         }
@@ -100,7 +97,7 @@ impl Backend {
         let at = p["position_ms"].as_u64().unwrap_or(0);
         let since = p["timestamp_ms"].as_u64().unwrap_or(0);
         let speed = p["speed"].as_f64().unwrap_or(0.0);
-        // It has played on since the report was written, unless the clocks don't agree.
+        // the report is a little old by now, unless the clocks disagree
         let age = clock::now_ms().saturating_sub(since);
         let on = if since > 0 && age < 60_000 { (age as f64 * speed.max(0.0)) as u64 } else { 0 };
         self.pb.set_position(at + on);
@@ -114,8 +111,8 @@ impl Backend {
 
     fn apply_options(&mut self, v: &Value) {
         let Some(options) = v.get("options") else { return };
-        // Shuffle is done by Feather (Spotify's own shuffle repeats the same order), so Spotify's
-        // flag is expected to be off and isn't mirrored.
+        // Spotify's shuffle repeats the same order, so we do it ourselves and its flag is always
+        // off
         self.pb.shuffle = self.settings.shuffle;
         if let Some(repeat) = options["repeat"].as_str() {
             self.pb.repeat = match repeat {
@@ -129,8 +126,7 @@ impl Backend {
     fn apply_context(&mut self, v: &Value) {
         let Some(uri) = v["context"]["uri"].as_str() else { return };
         let key = context_key(uri);
-        // Feather only ever sends plain track lists, so a real context means playback was
-        // started from another Spotify app: follow it and stop managing the lineup.
+        // we only send plain lists, so a real context means another app started this
         if self.lineup.managed {
             if !is_list(&key) {
                 return;
@@ -152,7 +148,7 @@ impl Backend {
         let mut suggested = tracks("autoplay");
         suggested.truncate(SUGGESTED_MAX);
         if self.lineup.managed {
-            // Feather never adds to Spotify's queue, so anything there is left over.
+            // left over, the lineup doesn't use it
             self.steering.stale = from("queue").count();
         } else {
             (self.pb.queue, self.pb.upcoming) = (tracks("queue"), tracks("context"));
@@ -162,13 +158,12 @@ impl Backend {
         self.radio.suggested = suggested;
     }
 
-    /// Soloist plays this now.
     fn apply_track(&mut self, item: &Value) {
         let Some(t) = track_of(item) else { return };
         let same = self.pb.track.as_ref().is_some_and(|c| c.uri == t.uri);
         let known = self.known.get(&t.uri).cloned();
         let in_full = known.is_some();
-        // For the song that was on already, what an earlier lookup found is kept.
+        // keep the details we already looked up
         if in_full || !same {
             self.pb.track = Some(known.unwrap_or_else(|| t.clone()));
         }
@@ -189,8 +184,7 @@ impl Backend {
         }
     }
 
-    /// Move the lineup along with the song that has started, or plan to go back to it when that
-    /// isn't one of ours.
+    /// Plans to go back to the lineup if it isn't one of ours.
     fn follow(&mut self, uri: &str) {
         if self.steering.handoff.take().is_some_and(|u| u != uri) {
             log::info!("handed-off track was skipped");
@@ -199,8 +193,7 @@ impl Backend {
         self.top_up_radio();
         self.steering.foreign = foreign;
         if foreign && !self.pb.elsewhere && self.lineup.managed && self.lineup.upcoming().next().is_some() {
-            // Spotify played something we didn't send (an old queue entry). Put our next
-            // track back unless another app takes over in the meantime.
+            // probably an old queue entry. Go back, unless another app takes over meanwhile
             log::info!("unexpected track {uri}, returning to the lineup");
             self.steering.fix_at = Some(Instant::now() + Duration::from_millis(700));
             self.steering.fix_asked = false;
@@ -208,7 +201,7 @@ impl Backend {
     }
 }
 
-/// Whether a key is for a list of songs with a page of its own.
+/// Has its own page, unlike search or home
 pub(super) fn is_list(key: &str) -> bool {
     key == "liked" || ["playlist:", "album:", "artist:"].iter().any(|kind| key.starts_with(kind))
 }

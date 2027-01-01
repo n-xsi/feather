@@ -1,8 +1,7 @@
-"""Builds mark.ttf: the app's logo as the letters of a font whose size is the mark's height. F is the
-mark (../mark.svg), and L is the mark with the name beside it (../logo.svg). The app draws them like
-text, so they're as sharp as text at every size.
+"""mark.ttf: the logo as a font, so it's as sharp as text at any size. F is the mark (../mark.svg), L
+the mark with the name (../logo.svg). The font size is the height of the mark.
 
-Usage: python mkmark.py        Needs fontTools.
+Usage: python mkmark.py (needs fontTools)
 """
 
 import re
@@ -15,12 +14,11 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 
 LETTERS = {"F": "mark.svg", "L": "logo.svg"}
-# In hundredths of the mark's height: from one of the feather's bars to the next, and where the
-# second bar starts. The letters begin two such steps before it: they're drawn from whole pixels on,
-# so when a step is whole pixels too, so is every bar.
+# Distance between two bars, and where the second one starts, in hundredths of the height. Glyphs
+# start two steps before that one, so if a step is a whole number of pixels, every bar is on one.
 STEP, SECOND = 15.69, 22.37
 SIDE = 2 * STEP - SECOND
-# What the name stands on, which is the letters' base line.
+# base line of the name
 BASE = 78.74
 
 here = Path(__file__).parent
@@ -38,14 +36,14 @@ font = FontBuilder(1000, isTTF=True)
 font.setupGlyphOrder(list(glyphs))
 font.setupCharacterMap({ord(letter): letter for letter in LETTERS})
 font.setupGlyf(glyphs)
-# Where each letter's outline starts, which its own numbers have to agree with.
+# the left side bearing has to match the outline
 font.setupHorizontalMetrics({n: (w, getattr(font.font["glyf"][n], "xMin", 0)) for n, (w, _) in metrics.items()})
 above = round(BASE * 10)
 font.setupHorizontalHeader(ascent=above, descent=above - 1000)
 font.setupNameTable({"familyName": "Feather mark", "styleName": "Regular"})
 font.setupOS2(sTypoAscender=above, sTypoDescender=above - 1000, sTypoLineGap=0, usWinAscent=above, usWinDescent=1000 - above)
 font.setupPost()
-# One fixed date (the start of 2026), so it's the same file every time it's built.
+# fixed date, so the file is the same every time
 font.font["head"].created = font.font["head"].modified = 3_850_070_400
 font.font.recalcTimestamp = False
 font.save(here / "mark.ttf")

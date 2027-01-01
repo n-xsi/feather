@@ -1,18 +1,15 @@
-//! Keeping a song that was started on its own going.
-
 use super::{Backend, News};
 use crate::model::Track;
 
-/// Radio is topped up when fewer songs than this are left.
+/// Adds more when fewer are left
 const MIN_LEFT: usize = 5;
 
 #[derive(Default)]
 pub(super) struct Radio {
-    /// Counts lineups started, so late songs for an old one are dropped.
+    /// Counts lineups, so songs that come too late are dropped
     batch: u64,
-    /// Songs are being picked.
     pub busy: bool,
-    /// Spotify's autoplay suggestions from the last queue report.
+    /// From Spotify's last queue report
     pub suggested: Vec<Track>,
 }
 
@@ -24,10 +21,9 @@ impl Radio {
 }
 
 impl Backend {
-    /// For a song started on its own, keep a few songs lined up after it. Spotify's own autoplay
-    /// suggestions are used when it has them; otherwise Feather picks (see `Api::radio`).
-    /// Spotify's autoplay can't be relied on: it's off for some accounts and never starts after a
-    /// plain list of songs on others.
+    /// Uses Spotify's suggestions if there are any, else our own (`Api::radio`). We can't rely on
+    /// Spotify's autoplay: some accounts have it off, and for others it never starts after a plain
+    /// list of songs.
     pub(super) fn top_up_radio(&mut self) {
         let on = self.settings.radio && self.lineup.radio && self.lineup.managed;
         if !on || self.radio.busy || self.lineup.left() >= MIN_LEFT {
@@ -56,7 +52,7 @@ impl Backend {
         log::info!("radio: adding {} songs", tracks.len());
         let stopped = self.idle && !self.files.on;
         if tracks.is_empty() {
-            // Nothing found: leave it to Spotify's autoplay, if it has anything.
+            // nothing found, maybe Spotify's autoplay has something
             if stopped {
                 self.engine.skip_next();
             }
@@ -66,8 +62,7 @@ impl Backend {
             self.remember(t);
         }
         self.edit_lineup(|l| l.extend(tracks));
-        // The song already ended while these were being picked: carry on (unless another device
-        // has taken over since).
+        // the song ended while we were looking
         if stopped
             && !self.pb.elsewhere
             && let Some(t) = self.lineup.advance()

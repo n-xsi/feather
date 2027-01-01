@@ -1,5 +1,4 @@
-//! Playlist, album and Liked Songs pages: what it is on the left, which stays while its songs
-//! scroll past on the right.
+//! Playlists, albums and Liked Songs. The left side stays while the songs scroll.
 
 mod info;
 mod side;
@@ -13,7 +12,7 @@ use crate::{
 };
 use info::{Info, long_date};
 
-/// The least width with room for the songs beside the cover.
+/// Narrower pages have the cover above the songs.
 const BESIDE: f32 = 720.0;
 
 impl App {
@@ -22,7 +21,7 @@ impl App {
             return bones(ui);
         };
         let album = c.kind == Some(Kind::Album);
-        // An album's own details travel with its tracks.
+        // the album's details are in its tracks
         let al = c.tracks.iter().find_map(|t| t.album.clone()).filter(|_| album).unwrap_or_default();
         let info = Info::of(&c, &al, self.me.as_ref().map_or("", |m| &m.display_name));
 
@@ -52,8 +51,8 @@ impl App {
     fn collection_songs(&mut self, ui: &mut Ui, key: &str, c: &Collection, al: &Album) {
         if c.tracks.is_empty() && c.complete {
             return match c.kind {
-                Some(Kind::Liked) => empty(ui, "No liked songs yet", "Click a song's heart, and it shows up here."),
-                Some(Kind::Album) => empty(ui, "No songs here", "Spotify lists none for this album."),
+                Some(Kind::Liked) => empty(ui, "No liked songs yet", "Click the heart on a song to add it."),
+                Some(Kind::Album) => empty(ui, "No songs here", "Spotify has none for this album."),
                 _ => empty(ui, "No songs yet", "Right-click any song and choose Add to playlist."),
             };
         }
@@ -67,7 +66,7 @@ impl App {
         release_details(ui, al);
     }
 
-    /// The other releases of an album's artist, once their page is loaded.
+    /// Once the artist's page is loaded
     fn more_by(&mut self, ui: &mut Ui, a: &ArtistRef, c: &Collection) {
         let to = Route::Artist(a.id.clone());
         let Some(page) = self.artists.pages.get(&format!("artist:{}", a.id)) else {
@@ -88,7 +87,7 @@ impl App {
     }
 }
 
-/// When an album came out and on which label, small, like the back of a sleeve.
+/// Release date and label
 fn release_details(ui: &mut Ui, al: &Album) {
     let date = long_date(&al.release_date);
     let released = if date.is_empty() { String::new() } else { format!("Released {date}") };
@@ -104,7 +103,7 @@ fn release_details(ui: &mut Ui, al: &Album) {
     }
 }
 
-/// The page's shapes while it loads.
+/// Placeholder while it loads
 fn bones(ui: &mut Ui) {
     let w = ui.available_width();
     let o = ui.cursor().min;

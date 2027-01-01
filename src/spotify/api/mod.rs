@@ -1,5 +1,3 @@
-//! Spotify Web API client: requests, paging, rate-limit backoff, and parsing into `model` types.
-
 mod artist;
 mod collections;
 mod home;
@@ -30,7 +28,6 @@ use std::{
 };
 use tokio::sync::{Mutex as AsyncMutex, Semaphore};
 
-/// Concurrent Web API requests.
 const PARALLEL: usize = 3;
 
 #[derive(Clone)]
@@ -39,14 +36,12 @@ pub struct Api {
     login: Arc<AsyncMutex<Login>>,
     me_id: Arc<Mutex<String>>,
     gate: Arc<Semaphore>,
-    /// While set and in the future, no request is sent (Spotify asked us to back off).
+    /// No requests until then
     blocked_until: Arc<Mutex<Option<Instant>>>,
-    /// Kinds of requests Spotify refuses for longer than that, and until when.
+    /// Same, but only for one kind of request (see `back_off`)
     used_up: Arc<Mutex<HashMap<String, Instant>>>,
-    /// Held per playlist while it's loaded or changed, so a load that began before a change
-    /// can't put the old songs back.
+    /// Per playlist. A load that started before a change would bring the old songs back.
     playlist_locks: Arc<Mutex<HashMap<String, Arc<AsyncMutex<()>>>>>,
-    /// Spotify's own services, for what the Web API leaves out.
     pub desktop: Desktop,
     events: Sender<Ev>,
     ctx: egui::Context,
@@ -70,13 +65,12 @@ impl Api {
         }
     }
 
-    /// Tell the UI something.
     pub fn emit(&self, ev: Ev) {
         let _ = self.events.send(ev);
         self.ctx.request_repaint();
     }
 
-    /// Tell the user something, in a line at the bottom of the window.
+    /// A line at the bottom of the window
     pub fn toast(&self, text: impl Into<String>) {
         self.emit(Ev::Toast(text.into()));
     }
@@ -93,7 +87,7 @@ impl Api {
         self.login.lock().await.forget();
     }
 
-    /// Use another developer app from now on. It needs a login of its own.
+    /// Each developer app needs its own login.
     pub async fn set_client_id(&self, id: &str) {
         let mut login = self.login.lock().await;
         login.client_id = id.to_owned();

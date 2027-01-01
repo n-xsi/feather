@@ -1,9 +1,7 @@
-//! Rows of the menus that open on a click, and buttons that open one.
-
 use crate::ui::{prelude::*, surface::edge};
 
-/// Width for a menu row: just its content while egui measures the menu (its sizing pass),
-/// then the menu's full width, so every row's highlight lines up.
+/// Just the content in egui's sizing pass, then the full width of the menu, so all highlights line
+/// up.
 pub fn menu_row_width(ui: &Ui, content: f32) -> f32 {
     if ui.is_sizing_pass() { content } else { ui.available_width().max(content) }
 }
@@ -12,7 +10,7 @@ pub fn menu_item(ui: &mut Ui, glyph: &str, label: &str) -> Response {
     menu_row(ui, Some(glyph), label)
 }
 
-/// `menu_item` that closes the menu when it's clicked, and returns whether it was.
+/// Closes the menu. Returns whether it was clicked.
 pub fn menu_pick(ui: &mut Ui, glyph: &str, label: &str) -> bool {
     let picked = menu_item(ui, glyph, label).clicked();
     if picked {
@@ -21,7 +19,7 @@ pub fn menu_pick(ui: &mut Ui, glyph: &str, label: &str) -> bool {
     picked
 }
 
-/// A menu row without an icon, for lists of names.
+/// No icon, for lists of names
 pub fn menu_name(ui: &mut Ui, name: &str) -> Response {
     menu_row(ui, None, name)
 }
@@ -44,19 +42,16 @@ fn menu_row(ui: &mut Ui, glyph: Option<&str>, label: &str) -> Response {
     resp
 }
 
-/// The menu of a row or card: it opens from its three dots (`more`), or with a right-click anywhere
-/// on it.
+/// Opens from the dots (`more`), or with a right-click anywhere on `row`.
 pub fn row_menu(row: &Response, more: &Response, mut add: impl FnMut(&mut Ui)) {
     egui::Popup::menu(more).id(row.id.with("menu")).show(&mut add);
     row.context_menu(add);
 }
 
-/// Whether that menu is open.
 pub fn menu_open(ui: &Ui, row: &Response) -> bool {
     row.context_menu_opened() || egui::Popup::is_id_open(ui.ctx(), row.id.with("menu"))
 }
 
-/// A quiet label over a group in a menu.
 pub fn small_label(ui: &mut Ui, t: &str) {
     let g = ui.painter().layout_no_wrap(t.to_owned(), semi(12.0), tone().faint);
     let w = menu_row_width(ui, g.size().x + 20.0);
@@ -64,7 +59,6 @@ pub fn small_label(ui: &mut Ui, t: &str) {
     ui.painter().galley(pos2(r.left() + 10.0, r.center().y - g.size().y / 2.0), g, TEXT);
 }
 
-/// A menu row that opens another menu beside it.
 pub fn sub_menu(ui: &mut Ui, glyph: &str, label: &str, add: impl FnOnce(&mut Ui)) {
     let resp = menu_item(ui, glyph, label);
     let open = egui::containers::menu::SubMenu::new().show(ui, &resp, add).is_some();
@@ -73,11 +67,10 @@ pub fn sub_menu(ui: &mut Ui, glyph: &str, label: &str, add: impl FnOnce(&mut Ui)
     ui.painter().add(egui::containers::menu::SubMenuButton::arrow_shape(arrow, col));
 }
 
-/// A button showing one of several choices, which opens the rest as a menu. Returns whether
-/// another one was picked.
+/// A dropdown. Returns whether it changed.
 pub fn choice<T: Copy + PartialEq>(ui: &mut Ui, cur: &mut T, all: &[(T, &str)]) -> bool {
     let label = all.iter().find(|(v, _)| v == cur).map_or("", |(_, l)| *l);
-    // As wide as its longest choice, so it stays put when that changes.
+    // as wide as the longest one, so it doesn't change size
     let w = all.iter().map(|(_, l)| text_width(ui, l, semi(13.5))).fold(0.0, f32::max) + 50.0;
     let (r, resp) = ui.allocate_exact_size(vec2(w, 36.0), Sense::click());
     let fill = lerp_color(tone().raised, tone().lifted, hover_t(ui, resp.id, resp.hovered()));

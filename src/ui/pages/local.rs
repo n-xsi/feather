@@ -1,23 +1,19 @@
-//! Music files on this PC, played without Spotify: the folders to look in, and what's found there.
-
 use crate::ui::{filter::Filter, open::open_folder, prelude::*};
 use std::{path::PathBuf, sync::mpsc::TryRecvError};
 
-/// Music found on this PC, and the state of looking for it.
 #[derive(Default)]
 pub struct LocalFiles {
     pub songs: Vec<Track>,
     pub loaded: bool,
     pub scanning: bool,
-    /// It has been looked for since Feather started.
+    /// Scanned since the start
     pub asked: bool,
     filter: String,
-    /// The answer from the open "Add folder" dialog.
+    /// From the open "Add folder" dialog
     picking: Option<Receiver<Option<PathBuf>>>,
 }
 
 impl App {
-    /// Take in what a scan found.
     pub fn set_local(&mut self, songs: Vec<Track>) {
         self.local.loaded = true;
         self.local.scanning = false;
@@ -33,7 +29,7 @@ impl App {
         self.local.songs = songs;
     }
 
-    /// Look for music once after starting, and whenever the user adds a folder.
+    /// Scans once after starting, and when a folder is added.
     pub fn watch_local(&mut self) {
         if !self.local.asked {
             self.local.asked = true;
@@ -42,7 +38,6 @@ impl App {
         self.poll_folder_pick();
     }
 
-    /// Folders searched for local music.
     fn local_dirs(&self) -> Vec<String> {
         self.side.local_dirs.clone().unwrap_or_else(crate::local::default_dirs)
     }
@@ -58,7 +53,7 @@ impl App {
         self.be.send(Cmd::LocalScan(self.local_dirs()));
     }
 
-    /// Starts the folder picker on its own thread (the dialog is modal).
+    /// On its own thread, the dialog blocks.
     fn pick_folder(&mut self) {
         if self.local.picking.is_some() {
             return;
@@ -88,7 +83,7 @@ impl App {
 
     pub fn page_local(&mut self, ui: &mut Ui) {
         page_title(ui, "Local files");
-        // (Put back once they're drawn.)
+        // put back below
         let songs = std::mem::take(&mut self.local.songs);
         self.local_tools(ui, &songs);
         ui.add_space(20.0);
@@ -98,7 +93,6 @@ impl App {
         self.local.songs = songs;
     }
 
-    /// Play them, add a folder, or look again.
     fn local_tools(&mut self, ui: &mut Ui, songs: &[Track]) {
         let (at, w) = (ui.cursor().min, ui.available_width());
         let none = songs.is_empty();
@@ -106,7 +100,7 @@ impl App {
         let (picking, scanning) = (self.local.picking.is_some(), self.local.scanning);
         let add = if picking { "Choose a folder" } else { "Add folder" };
         let scan = if scanning { "Scanning" } else { "Scan again" };
-        // In a row of their own where there's no room beside Play.
+        // on their own line if there's no room next to Play
         let need = button_w(ui, Lead::Nothing, add) + 8.0 + button_w(ui, Lead::Nothing, scan);
         let first = if x + need > at.x + w { at + vec2(0.0, 54.0) } else { pos2(x, at.y) };
         let tools = Rect::from_min_max(first, pos2(at.x + w, first.y + 44.0));
@@ -126,7 +120,6 @@ impl App {
         ui.advance_cursor_after_rect(Rect::from_min_max(at, tools.max));
     }
 
-    /// The folders looked in. Each opens in the file manager; its cross stops looking there.
     fn folder_rows(&mut self, ui: &mut Ui) {
         let mut dirs = self.local_dirs();
         let mut remove = None;
@@ -143,7 +136,7 @@ impl App {
             let g = line_galley(ui, d, body(14.0), TEXT, r.width() - 90.0);
             ui.painter().galley(pos2(r.left() + 42.0, cy - g.size().y / 2.0), g, TEXT);
             let c = pos2(r.right() - 20.0, cy);
-            let tip = "Stop looking in this folder. Its files stay where they are.";
+            let tip = "Remove this folder from the list. Your files stay.";
             if over && icon_btn(ui, c, 28.0, (ic::CLOSE, 9.5), false, tip, id.with("x")).clicked() {
                 remove = Some(i);
             } else if resp.on_hover_text("Open this folder").clicked() {

@@ -1,5 +1,3 @@
-//! Details of songs, albums and artists.
-
 use super::{
     ArtistExtra,
     pictures::{images, picture_url},
@@ -17,17 +15,15 @@ use std::collections::HashMap;
 
 pub(super) const METADATA: &str = "/extended-metadata/v0/extended-metadata";
 
-/// Kinds of details asked for by number.
 pub(super) const ARTIST: u32 = 8;
 pub(super) const ALBUM: u32 = 9;
 pub(super) const TRACK: u32 = 10;
 pub(super) const VISUAL_IDENTITY: u32 = 179;
 pub(super) const REPUTATION: u32 = 185;
-/// Things asked for in one request.
 const BATCH: usize = 400;
 
 impl Desktop {
-    /// Details by (kind, URI).
+    /// By (kind, URI)
     pub(super) async fn metadata(&self, wanted: &[(u32, String)]) -> Result<HashMap<(u32, String), Vec<u8>>> {
         let mut out = HashMap::new();
         for chunk in wanted.chunks(BATCH) {
@@ -62,7 +58,7 @@ impl Desktop {
     }
 }
 
-/// Spotify's 16-byte id as it's written in links.
+/// 16 bytes to the id used in links
 pub(super) fn base62(gid: &[u8]) -> String {
     const DIGITS: &[u8; 62] = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let Ok(b) = <[u8; 16]>::try_from(gid) else { return String::new() };
@@ -115,10 +111,9 @@ pub(super) fn read_track(uri: &str, m: Msg) -> Track {
     }
 }
 
-/// The largest wide picture.
 fn read_banner(m: Msg) -> Option<String> {
     let all: Vec<(u64, String)> =
         m.msg(6)?.msgs(1).filter_map(|i| Some((i.int(2), picture_url(&i.msg(1)?.text(1))?))).collect();
-    // Sizes are 0 default, 1 small, 2 large, 3 extra large.
+    // 0 default, 1 small, 2 large, 3 extra large
     all.into_iter().max_by_key(|(size, _)| if *size == 0 { 1 } else { *size * 2 }).map(|(_, u)| u)
 }

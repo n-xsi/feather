@@ -1,5 +1,4 @@
-//! What people see the first time this version runs: what changed, what's new, and a look to pick
-//! right away. Settings, About shows it again.
+//! Shown on the first start of a version: what's new, and a look to pick. Also in Settings > About.
 
 use super::{PAD, note, panel, title_line};
 use crate::{
@@ -14,17 +13,16 @@ use crate::{
     update::CHANGES_URL,
 };
 
-/// The version this is about. It's saved once it has been read, so that it shows only once.
+/// The version this is about. Saved once it was read, so it only shows once.
 const NEWS: &str = "0.6.0";
 
 #[derive(Default)]
 pub struct Welcome {
     pub open: bool,
-    /// They had the app when it was called Resona.
+    /// Had it when it was called Resona
     pub back: bool,
 }
 
-/// What it says.
 struct Words {
     title: &'static str,
     intro: &'static str,
@@ -35,7 +33,7 @@ struct Words {
 struct Point {
     title: &'static str,
     text: &'static str,
-    /// Something it's about that has a shortcut.
+    /// To show its shortcut
     key: Option<Action>,
 }
 
@@ -46,67 +44,55 @@ impl Point {
 }
 
 const COLOURS: Point = Point::new(
-    "Colours from your music",
-    "The window takes its colours from the cover that's playing. Or pick a theme and keep it.",
+    "Colours from the cover",
+    "The window takes its colours from the cover that's playing. You can pick a fixed theme instead.",
 );
 
-/// For people who had Resona.
+/// For people who had Resona
 const BACK: Words = Words {
     title: "Resona is now Feather",
-    intro: "The name, the logo and the layout changed. Your settings, sign-in and playlists didn't.",
+    intro: "It has a new name, logo and layout. Your settings and sign-in are still there.",
     head: "What's new",
     points: [
-        Point::new("A new layout", "The player moved to the bottom, and what plays next has the right side to itself."),
+        Point::new("New layout", "The player is at the bottom now, and up next is on the right."),
         COLOURS,
         Point {
             key: Some(Action::NowPlaying),
-            ..Point::new(
-                "The queue in full screen",
-                "See what plays next beside the cover. The lyrics are still one click away.",
-            )
+            ..Point::new("Queue in full screen", "It can be next to the cover now, like the lyrics.")
         },
-        Point::new(
-            "A heart on every song",
-            "Like songs right where they're listed: in playlists, albums, search and your history.",
-        ),
+        Point::new("Hearts in lists", "You can like songs right in playlists, albums, search and your history."),
     ],
 };
 
-/// For everyone else.
+/// For everyone else
 const NEW: Words = Words {
     title: "Welcome to Feather",
-    intro: "A light app for your Spotify library, its lyrics and your own music files.",
+    intro: "A light Spotify client that plays your own files too.",
     head: "Good to know",
     points: [
         Point::new(
             "Where things are",
-            "Your library is on the left, what plays next on the right, and the player along the bottom.",
+            "Your library is on the left, up next on the right and the player at the bottom.",
         ),
         COLOURS,
         Point {
             key: Some(Action::NowPlaying),
-            ..Point::new(
-                "Lyrics in full screen",
-                "They fill in as they're sung, and the queue can take their place when you want it.",
-            )
+            ..Point::new("Full screen", "Shows the lyrics next to the cover. You can switch to the queue.")
         },
-        Point::new(
-            "Your own files too",
-            "Add folders of music under Local files. They play in the same queue as Spotify.",
-        ),
+        Point::new("Local files", "Add folders with your own music. It plays in the same queue as Spotify."),
     ],
 };
 
-/// The two sides, and the space between them.
+/// Left, right, and the gap
 const WORDS_W: f32 = 352.0;
 const LOOKS_W: f32 = 344.0;
 const GUTTER: f32 = 48.0;
-/// The row with the button, under what scrolls.
+/// Row with the button
 const FOOT: f32 = 72.0;
 const BUTTON_H: f32 = 44.0;
 
 impl App {
-    /// Open it, unless it has been read.
+    /// Not if it was read already.
     pub fn greet(&mut self) {
         self.welcome.open |= unread(&self.settings);
     }
@@ -119,8 +105,7 @@ impl App {
         }
     }
 
-    /// The prompt over the rest of the window, along with the window's own buttons, which end at
-    /// `right`. Returns whether it's there.
+    /// Draws the window buttons again on top, ending at `right`. Returns whether it's open.
     pub fn welcome(&mut self, ctx: &egui::Context, right: Pos2) -> bool {
         let open = self.welcome.open;
         let shown = smooth(ctx.animate_bool_with_time(Id::unique("welcome-shown"), open, 0.16));
@@ -134,7 +119,7 @@ impl App {
             .constrain(false)
             .interactable(open);
         if open {
-            // Nothing below can be reached, by keyboard either.
+            // blocks what's below, for the keyboard too
             ctx.memory_mut(|m| m.set_modal_layer(area.layer()));
         }
         area.show(ctx, |ui| {
@@ -142,7 +127,7 @@ impl App {
             ui.allocate_rect(full, POINTER_ONLY);
             ui.painter().rect_filled(full, 0, Color32::from_black_alpha(150));
             drag_zone(ui, Rect::from_min_size(full.min, vec2(full.width(), GAP + TOP_H)), "drag-welcome");
-            // In a narrow window, the card is right under the window's buttons.
+            // right under the window buttons in narrow windows
             let top = if full.width() < 1100.0 { GAP + TOP_H - 6.0 } else { 40.0 };
             let room = Rect::from_min_max(full.min + vec2(12.0, top), full.max - vec2(12.0, 40.0));
             let done = inside(ui, room, |ui| self.welcome_card(ui));
@@ -190,7 +175,7 @@ impl App {
         }
         if wide {
             let at = pos2(at.x + WORDS_W + GUTTER, r.center().y);
-            let hint = "You can change it any time in Settings.";
+            let hint = "You can change this later in Settings.";
             ui.painter().text(at, Align2::LEFT_CENTER, hint, body(13.5), tone().dim);
         }
         done
@@ -219,7 +204,7 @@ impl App {
         }
     }
 
-    /// What the window can look like. It changes as soon as something is picked.
+    /// Applies right away.
     fn looks(&mut self, ui: &mut Ui) {
         const GAP: f32 = 16.0;
         let before = self.look.clone();
@@ -264,7 +249,6 @@ fn unread(s: &Settings) -> bool {
     s.news_read != NEWS
 }
 
-/// Keys to press, after what they're for.
 fn key_cap(ui: &mut Ui, keys: &str) {
     let g = ui.painter().layout_no_wrap(keys.to_owned(), semi(11.5), tone().dim);
     let (r, _) = ui.allocate_exact_size(g.size() + vec2(12.0, 5.0), Sense::hover());
@@ -277,7 +261,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn it_shows_once() {
+    fn shows_once() {
         let mut s: Settings = serde_json::from_str(r#"{"client_id": "x", "volume": 0.4}"#).unwrap();
         assert!(unread(&s), "settings from an older version");
         assert!(unread(&Settings::default()), "a new install");

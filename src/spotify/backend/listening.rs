@@ -1,5 +1,3 @@
-//! The listening history.
-
 use super::{Backend, News};
 use crate::{
     clock,
@@ -9,13 +7,13 @@ use crate::{
 use tokio::task::spawn_blocking;
 
 pub(super) struct Listening {
-    /// Newest first.
+    /// Newest first
     plays: Vec<Played>,
-    /// The current play is already in there.
+    /// The current play is already in there
     heard: bool,
-    /// When the current play started (Unix seconds).
+    /// When it started, in Unix seconds
     since: u64,
-    /// Spotify's recently played list was merged into it this run.
+    /// Spotify's recent plays were added, once per run
     synced: bool,
 }
 
@@ -26,14 +24,12 @@ impl Listening {
 }
 
 impl Backend {
-    /// A new song started: it isn't in the history until it has played a while.
     pub(super) fn new_play(&mut self) {
         self.history.heard = false;
         self.history.since = clock::now_secs();
     }
 
-    /// Called every few seconds: once the current song has played long enough, add it to the
-    /// listening history.
+    /// Called every few seconds.
     pub(super) fn note_listen(&mut self) {
         if self.history.heard || !self.pb.playing || self.pb.loading {
             return;
@@ -73,7 +69,6 @@ impl Backend {
         self.keep_history();
     }
 
-    /// Save the history as it is now, and show it.
     fn keep_history(&self) {
         history::save(&self.history.plays);
         self.emit(Ev::History(self.history.plays.clone()));

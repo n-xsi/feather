@@ -1,21 +1,17 @@
-//! What a playlist, album or Liked Songs page is: its cover, its title with what's said under it,
-//! and its buttons.
-
 use super::info::Info;
 use crate::{
     model::ArtistRef,
     ui::{links::Names, prelude::*},
 };
 
-/// Height of the line that says who it's by.
+/// Who it's by
 const BY_H: f32 = 23.0;
-/// Space between the words and what's above and below them.
+/// Above and below the text
 const GAP_ABOVE: f32 = 18.0;
 const BUTTONS_H: f32 = 44.0;
 
 impl App {
-    /// The left side of the page, inside `r`: it stays below the page's top row until the songs
-    /// end. Returns how high it is.
+    /// Stays in place until the songs end. Returns its height.
     pub(super) fn collection_side(&mut self, ui: &mut Ui, r: Rect, key: &str, c: &Collection, info: &Info) -> f32 {
         let w = r.width();
         let view = ui.clip_rect();
@@ -25,12 +21,12 @@ impl App {
         if !c.description.is_empty() {
             words.about = Some(wrap_galley(ui, &c.description, body(13.5), tone().dim, w, 4));
         }
-        // The cover takes what a short window leaves.
+        // smaller cover in short windows
         let text = words.height();
         let room = bottom - stay - text - GAP_ABOVE - 20.0 - BUTTONS_H;
         let d = w.min(room).max(120.0).floor();
         let h = d + GAP_ABOVE + text + 20.0 + BUTTONS_H;
-        // (Too tall for the window, it scrolls until its end shows, and stays there.)
+        // if it's too tall, it scrolls to its end and stays there
         let pin = stay.min(bottom - h);
         let at = pos2(r.left(), pin.min(r.bottom() - h).max(r.top()));
         if at.y == stay {
@@ -42,7 +38,7 @@ impl App {
         h
     }
 
-    /// The same above the songs, for narrow pages.
+    /// Above the songs, for narrow pages
     pub(super) fn collection_top(&mut self, ui: &mut Ui, key: &str, c: &Collection, info: &Info) {
         let w = ui.available_width();
         let at = ui.cursor().min;
@@ -61,7 +57,7 @@ impl App {
         }
     }
 
-    /// Paints the words from `at` down. Returns where they end.
+    /// Returns the bottom.
     fn collection_words(&mut self, ui: &mut Ui, mut at: Pos2, words: Words, key: &str) -> f32 {
         let paint = |ui: &Ui, at: Pos2, g: Arc<Galley>| {
             let h = g.size().y;
@@ -88,7 +84,7 @@ impl App {
         egui::Popup::menu(&more).show(|ui| self.place_menu(ui, key));
     }
 
-    /// The cover. While its songs play, the record is halfway out of it.
+    /// With the record halfway out while it plays
     fn sleeve(&mut self, ui: &mut Ui, r: Rect, key: &str, c: &Collection) {
         let playing = self.is_ctx(key) && self.pb.playing;
         let out = smooth(ui.ctx().animate_bool_with_time(Id::unique(("record", key)), playing, 0.45));
@@ -105,20 +101,20 @@ impl App {
     }
 }
 
-/// The title and what's said under it, laid out to fit in a width.
+/// Title and the text under it
 struct Words<'a> {
     w: f32,
     title: Arc<Galley>,
-    /// Space under the title.
+    /// Under the title
     gap: f32,
     by: &'a [ArtistRef],
     facts: Arc<Galley>,
-    /// Its description, if it's told here.
+    /// Description
     about: Option<Arc<Galley>>,
 }
 
 impl<'a> Words<'a> {
-    /// `rows` is how many lines the title can take. Long ones are set a little smaller.
+    /// The title gets `rows` lines at most, and a smaller font if it's long.
     fn new(ui: &Ui, c: &Collection, info: &'a Info, w: f32, rows: usize) -> Self {
         let size = if text_width(ui, &c.title, heavy(30.0)) <= w * 1.6 { 30.0 } else { 24.0 };
         let title = wrap_galley(ui, &c.title, heavy(size), TEXT, w, rows);
@@ -133,7 +129,6 @@ impl<'a> Words<'a> {
     }
 }
 
-/// A record, as it looks from above.
 fn record(p: &Painter, c: Pos2, r: f32) {
     let t = tone();
     p.circle_filled(c, r, lerp_color(t.frame[1], Color32::BLACK, 0.25));

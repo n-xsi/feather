@@ -1,5 +1,3 @@
-//! The page a preview opens, and what's on it.
-
 use super::{
     sample::{ALBUMS, Sample, picture},
     var,
@@ -35,7 +33,7 @@ impl App {
                     self.stage.beside = Beside::Queue;
                 }
                 self.preview_lyrics(s, false);
-                self.stage.open = true; // no real full screen in a preview
+                self.stage.open = true; // not real full screen
                 return;
             }
             "lyrics" | "lyrics-ar" => {
@@ -65,7 +63,7 @@ impl App {
         };
     }
 
-    /// The one playlist that can be opened.
+    /// The only one that can be opened
     pub(super) fn preview_playlist(&mut self, s: &Sample) {
         let mut c = Collection {
             key: "playlist:p1".into(),
@@ -81,7 +79,7 @@ impl App {
             ..Default::default()
         };
         if s.real.is_some() {
-            // Its cover: that of an album which isn't shown in the library itself.
+            // the cover of an album that isn't in the library
             let saved = |a: &&Album| self.library.more.albums.iter().any(|b| b.id == a.id);
             let album = s.tracks.iter().filter_map(|t| t.album.as_ref()).find(|a| !saved(a));
             let images = album.map(|a| a.images.clone()).unwrap_or_default();
@@ -108,7 +106,7 @@ impl App {
         Route::Search
     }
 
-    /// Plays spread over the last few days, a few minutes apart.
+    /// Over the last few days, a few minutes apart
     fn preview_history(&mut self, s: &Sample) -> Route {
         let mut at = clock::now_secs() - 600;
         let play = |(i, t): (usize, &Track)| {
@@ -120,8 +118,7 @@ impl App {
         Route::History
     }
 
-    /// A real artist from the cache, by the id in `FEATHER_PREVIEW_ARTIST`, or their album in
-    /// `FEATHER_PREVIEW_ALBUM`.
+    /// From the cache, by the id in `FEATHER_PREVIEW_ARTIST` or `FEATHER_PREVIEW_ALBUM`
     fn cached_artist(&mut self, album: bool) -> Option<Route> {
         let id = var("ARTIST")?;
         let key = format!("artist:{id}");
@@ -195,7 +192,7 @@ fn artist_page(s: &Sample) -> ArtistPage {
         },
         top: s.tracks.iter().take(5).cloned().collect(),
         albums: (0..14).map(release).collect(),
-        // A banner and numbers, as with the extra sign-in.
+        // as with the second sign-in
         extra: var("BANNER").map_or_else(ArtistExtra::default, |file| ArtistExtra {
             banner: Some(picture(&file)),
             followers: 1_204_311,
@@ -204,7 +201,6 @@ fn artist_page(s: &Sample) -> ArtistPage {
     }
 }
 
-/// The page of an album by the made-up artist, with songs of its own.
 fn album_page(s: &Sample, al: Album) -> Collection {
     let artists = vec![ArtistRef { id: "ar1".into(), name: "Nova Lane".into() }];
     let al = Album { label: "Harbor Lights Records".into(), artists: artists.clone(), ..al };

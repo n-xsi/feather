@@ -1,5 +1,3 @@
-//! Changing the songs of a playlist: adding, removing and moving them.
-
 use super::{
     Collection, Ev,
     api::{Api, short_err},
@@ -13,20 +11,20 @@ use reqwest::Method;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-/// A change to a playlist's songs.
 #[derive(Clone)]
 pub enum Edit {
-    /// Add this song at the end.
     Add(Track),
-    /// Take this song out, every copy of it (Spotify removes songs by URI, not by position).
+    /// Every copy of it, Spotify removes by URI.
     Remove(Track),
-    /// Move the song at `from`, which is `uri`, so that it ends up at `to`.
-    Move { uri: String, from: usize, to: usize },
+    Move {
+        uri: String,
+        from: usize,
+        to: usize,
+    },
 }
 
 impl Edit {
-    /// Make the same change to our copy of the playlist. A copy that's still loading is left
-    /// alone: the change shows up when the playlist is sent again.
+    /// Changes our copy as well, unless it's still loading.
     pub fn apply(&self, c: &mut Collection) {
         if !c.complete {
             return;
@@ -50,7 +48,7 @@ impl Edit {
         }
     }
 
-    /// Whether a move still makes sense: the song is where it was when the move was asked for.
+    /// Is the song still where it was?
     fn fits(&self, c: &Collection) -> bool {
         match self {
             Edit::Move { uri, from, to } => *to < c.tracks.len() && c.tracks.get(*from).is_some_and(|t| t.uri == *uri),
@@ -65,15 +63,13 @@ pub struct Job {
     pub edit: Edit,
 }
 
-/// Spotify's `insert_before` for moving a song from `from` to `to`: it counts positions as they
-/// are before the move.
+/// `insert_before` counts positions from before the move.
 fn insert_before(from: usize, to: usize) -> usize {
     if to > from { to + 1 } else { to }
 }
 
 impl Api {
-    /// Makes playlist changes in the order they come. The UI shows each one right away; once
-    /// there are no more waiting, it's sent the playlists as they really are.
+    /// One at a time, in order. The UI doesn't wait, and gets the real playlists at the end.
     pub async fn edit_playlists(self, mut jobs: UnboundedReceiver<Job>) {
         let mut touched: Vec<String> = Vec::new();
         while let Some(job) = jobs.recv().await {
@@ -100,9 +96,8 @@ impl Api {
         let lock = self.playlist_lock(id);
         let _held = lock.lock().await;
 
-        // Positions count in the playlist as it is now, and the cached copy can only take the
-        // change if it was up to date before it. Adding to a playlist that was never opened
-        // needs neither.
+        // positions are for the playlist as it is now, and the cached copy has to be up to date to
+        // take the change. Adding needs neither
         let opened = config::load_json::<Collection>(&key).is_some();
         let coll = match edit {
             Edit::Add(_) if !opened => None,
@@ -118,18 +113,17 @@ impl Api {
         if let Edit::Remove(t) = edit
             && coll.tracks.iter().filter(|x| x.uri == t.uri).count() != 1
         {
-            // See what Spotify made of it rather than assume every copy went.
+            // not every copy may be gone, so look again
             self.load_playlist(id).await?;
             return Ok(());
         }
         edit.apply(&mut coll);
-        // Without a new snapshot id the playlist is simply loaded again next time.
+        // without it the playlist is loaded again next time
         coll.snapshot = done["snapshot_id"].as_str().unwrap_or_default().to_owned();
         config::save_json(&key, &coll);
         Ok(())
     }
 
-    /// Have Spotify make the change; returns its answer. `coll` is the playlist as it is now.
     async fn send_edit(&self, id: &str, edit: &Edit, coll: Option<&Collection>) -> Result<Value> {
         let (method, body) = match edit {
             Edit::Add(t) => (Method::POST, json!({ "uris": [t.uri] })),
@@ -158,8 +152,7 @@ impl Api {
         self.request(method, &format!("/playlists/{id}/items"), Some(body)).await
     }
 
-    /// The position on Spotify of each song we list. They differ when a playlist has entries
-    /// that can't be shown (removed from Spotify), which still count there.
+    /// Where our songs are on Spotify. Entries we can't show still count there.
     async fn playlist_positions(&self, id: &str) -> Result<Vec<usize>> {
         let mut url = format!("/playlists/{id}/items?limit=50");
         let (mut at, mut n) = (Vec::new(), 0);
@@ -219,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn stale_moves_are_ignored() {
+    fn stale_move() {
         let mut c = playlist("abc");
         mv("b", 0, 2).apply(&mut c);
         mv("c", 2, 3).apply(&mut c);
@@ -228,9 +221,9 @@ mod tests {
     }
 
     #[test]
-    fn adding_and_removing_keep_the_count() {
+    fn add_and_remove() {
         let mut c = playlist("abac");
-        // Two more entries on Spotify that can't be shown.
+        // two that can't be shown
         c.total = 6;
         let a = c.tracks[0].clone();
         Edit::Remove(a.clone()).apply(&mut c);
@@ -240,7 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn a_playlist_still_loading_is_left_alone() {
+    fn skips_loading_playlist() {
         let mut c = playlist("ab");
         c.complete = false;
         let a = c.tracks[0].clone();

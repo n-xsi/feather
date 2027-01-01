@@ -1,14 +1,12 @@
-//! The library in the sidebar.
-
 use super::{LibItem, LibKind, LibSort, prefs::LibShow};
 use crate::ui::{keybinds::Action, prelude::*};
 
 impl App {
-    /// The heading of the library, with its tools. On the rail: a way to unfold it.
+    /// Just a button to expand it when `folded`.
     pub(super) fn side_list_head(&mut self, ui: &mut Ui, folded: bool) {
         let w = ui.available_width();
         if folded {
-            // (A narrow window has no room for the whole sidebar.)
+            // no room for the whole sidebar in narrow windows
             if self.fit == Fit::Full {
                 let (r, _) = ui.allocate_exact_size(vec2(w, 44.0), Sense::hover());
                 let tip = self.keybinds.tip("Unfold the sidebar", Action::ToggleSidebar);
@@ -40,7 +38,6 @@ impl App {
         }
     }
 
-    /// What the list shows, in which order, and how.
     fn side_list_menu(&mut self, ui: &mut Ui) {
         let check = |on: bool| if on { ic::CHECK } else { "" };
         let before = (self.side.show, self.side.sort, self.side.compact);
@@ -82,7 +79,7 @@ impl App {
     }
 
     pub(super) fn side_list(&mut self, ui: &mut Ui, folded: bool) {
-        // What the user chose to see here, and every pin. (Liked Songs is above it, with the places.)
+        // the chosen kind, and all pins. Liked Songs has its own place above
         let kind = self.side.show.kind();
         let mut items = self.sorted_items(None, &self.library.filter, 64);
         items.retain(|it| it.key != "liked" && (kind.is_none_or(|k| k == it.kind) || self.side.pins.contains(&it.key)));
@@ -100,7 +97,6 @@ impl App {
         ui.add_space(8.0);
     }
 
-    /// Says what would be here.
     fn side_empty(&self, ui: &mut Ui) {
         let what = match self.side.show {
             _ if !self.library.filter.trim().is_empty() => "Nothing matches.",
@@ -114,7 +110,6 @@ impl App {
         ui.painter().galley(r.min + vec2(22.0, 6.0), g, TEXT);
     }
 
-    /// One entry of the library list: its cover and name, and whose it is if it isn't the user's.
     fn side_item(&mut self, ui: &mut Ui, it: &LibItem, open: bool) -> Response {
         let compact = self.side.compact;
         let (here, pinned) = (self.is_ctx(&it.key), self.side.pins.contains(&it.key));
@@ -149,7 +144,7 @@ impl App {
         resp.on_hover_cursor(CursorIcon::PointingHand)
     }
 
-    /// An entry of the library on the rail: just its cover.
+    /// For the rail, just the cover
     fn rail_cover(&mut self, ui: &mut Ui, it: &LibItem, open: bool) -> Response {
         let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
         if !ui.is_rect_visible(rect) {
@@ -178,7 +173,7 @@ impl App {
         })
     }
 
-    /// Clicks on a library entry: open, double-click to play, right-click for more.
+    /// Click to open, double-click to play, right-click for the menu
     pub fn lib_item_clicks(&mut self, resp: &Response, it: &LibItem) {
         if resp.clicked() {
             self.acts.extend(Route::from_key(&it.key).map(Act::Go));
@@ -190,7 +185,7 @@ impl App {
     }
 }
 
-/// Stands in for the list while it loads.
+/// Placeholder while it loads
 fn side_bones(ui: &mut Ui) {
     for i in 0..6 {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::hover());

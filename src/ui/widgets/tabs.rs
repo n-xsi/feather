@@ -1,15 +1,12 @@
-//! Tabs and segmented controls.
-
 use crate::ui::{prelude::*, surface::edge};
 
-/// Tabs as plain words, with a line that slides to the one that's open. Returns the index clicked.
-/// They wrap where the page is too narrow for them.
+/// A line slides to the open one. Wraps on narrow pages. Returns the index that was clicked.
 pub fn tabs(ui: &mut Ui, labels: &[&str], selected: usize, salt: &str) -> Option<usize> {
     const ROW: f32 = 36.0;
     let w = ui.available_width();
     let sizes: Vec<Vec2> =
         labels.iter().map(|l| ui.painter().layout_no_wrap((*l).to_owned(), semi(15.0), TEXT).size()).collect();
-    // Closer together before they wrap.
+    // move closer together before wrapping
     let free = w - sizes.iter().map(|s| s.x).sum::<f32>();
     let gap = (free / (labels.len().max(2) - 1) as f32).floor().clamp(14.0, 26.0);
     let mut at = Vec::with_capacity(labels.len());
@@ -36,7 +33,7 @@ pub fn tabs(ui: &mut Ui, labels: &[&str], selected: usize, salt: &str) -> Option
         }
     }
     if let Some((offset, size)) = at.get(selected) {
-        // Slides along its own row only.
+        // only slides within a row
         let id = Id::unique((salt, "line", offset.y as i32));
         let x = ui.ctx().animate_value_with_time(id.with("x"), offset.x, 0.16);
         let w = ui.ctx().animate_value_with_time(id.with("w"), size.x, 0.16);
@@ -46,7 +43,6 @@ pub fn tabs(ui: &mut Ui, labels: &[&str], selected: usize, salt: &str) -> Option
     out
 }
 
-/// A segmented control.
 pub fn segments<T: Copy + PartialEq>(ui: &mut Ui, cur: &mut T, all: &[(T, &str)], salt: &str) {
     const H: f32 = 36.0;
     let widths = segment_widths(ui, all);

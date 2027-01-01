@@ -1,4 +1,4 @@
-//! Lyrics without times: plain text to scroll through.
+//! Lyrics without times.
 
 use super::{lane::lane_galley, mostly_rtl};
 use crate::ui::prelude::*;
@@ -19,7 +19,7 @@ pub fn plain_sheet(ui: &mut Ui, area: Rect, lines: &[String], size: f32, uri: &s
                 }
                 let g = lane_galley(ui, line, &heavy(size * 0.8), area.width(), rtl);
                 let (r, _) = ui.allocate_exact_size(vec2(area.width(), g.size().y), Sense::hover());
-                // They fade out towards the sheet's edges.
+                // fade out towards the edges
                 let rim = (r.center().y - area.top()).min(area.bottom() - r.center().y) - r.height() / 2.0;
                 let col = Color32::from_white_alpha((smooth(rim / 60.0) * 225.0) as u8);
                 ui.painter().galley(pos2(if rtl { r.right() } else { r.left() }, r.top()), g, col);

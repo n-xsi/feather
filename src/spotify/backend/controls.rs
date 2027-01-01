@@ -1,9 +1,7 @@
-//! The player's buttons.
-
 use super::Backend;
 use crate::{local::PlayerCmd, spotify::Repeat};
 
-/// "Previous" goes back to the start of the song when more than this has played.
+/// After this, "previous" restarts the song.
 const RESTART_MS: u64 = 3000;
 
 impl Backend {
@@ -37,7 +35,7 @@ impl Backend {
         if !self.ready() {
             return;
         }
-        // If Spotify's list is out of date, go to our next track directly.
+        // Spotify would go to the wrong one
         if self.lineup.managed
             && self.lineup.needs_sync()
             && let Some(t) = self.lineup.advance()
@@ -94,7 +92,6 @@ impl Backend {
         self.emit_playback();
     }
 
-    /// Reorders what's coming; the current song keeps playing.
     pub(super) fn set_shuffle(&mut self, on: bool) {
         self.settings.shuffle = on;
         self.settings.save();

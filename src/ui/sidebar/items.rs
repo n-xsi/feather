@@ -1,19 +1,16 @@
-//! What the library is made of, in the order the user chose.
-
 use super::{LibKind, LibSort};
 use crate::ui::{filter::Filter, prelude::*};
 
-/// Something in the library.
 #[derive(Default)]
 pub struct LibItem {
     pub key: String,
     pub title: String,
     pub kind: LibKind,
-    /// What's said under it: the album's artists, or whose playlist it is unless it's the user's own.
+    /// The album's artists or the playlist's owner. Empty for the user's own.
     pub by: String,
-    /// Artist or owner, to sort and filter by.
+    /// For sorting and filtering
     pub creator: String,
-    /// How many songs a playlist has, if that's known.
+    /// 0 if unknown
     pub songs: u32,
     pub image: Option<String>,
 }
@@ -30,8 +27,7 @@ impl LibItem {
 }
 
 impl App {
-    /// Everything in the library, as Spotify orders it: Liked Songs, playlists, saved albums and
-    /// followed artists. Covers are at least `px` wide.
+    /// In Spotify's order. Covers are at least `px` wide.
     pub fn lib_items(&self, px: u32) -> Vec<LibItem> {
         let liked = LibItem { key: "liked".into(), title: "Liked Songs".into(), ..Default::default() };
         let playlists = self.library.playlists.iter().map(|p| {
@@ -69,12 +65,11 @@ impl App {
         std::iter::once(liked).chain(playlists).chain(albums).chain(artists).collect()
     }
 
-    /// Whether the user made this playlist themselves.
     fn is_mine(&self, p: &Playlist) -> bool {
         p.owner.display_name.is_empty() || self.me.as_ref().is_some_and(|m| m.id == p.owner.id)
     }
 
-    /// What's said under a playlist: whose it is, or how long if it's the user's own.
+    /// The owner, or the number of songs for the user's own
     pub fn playlist_line(&self, p: &Playlist) -> String {
         match (self.is_mine(p), p.total()) {
             (false, _) => format!("By {}", p.owner.display_name),
@@ -83,8 +78,7 @@ impl App {
         }
     }
 
-    /// Library entries of `kind` (all if none) with `filter` in their title or creator, in the chosen
-    /// order: Liked Songs first, then pins.
+    /// Liked Songs first, then pins, then the chosen order.
     pub fn sorted_items(&self, kind: Option<LibKind>, filter: &str, px: u32) -> Vec<LibItem> {
         let filter = Filter::of(filter);
         let mut items = self.lib_items(px);
@@ -102,7 +96,7 @@ impl App {
         items
     }
 
-    /// What was played here last, then what Spotify says was, then the rest as it was.
+    /// Played here, then what Spotify says was played, then the rest.
     fn sort_by_played(&self, items: &mut [LibItem]) {
         let jump: &[Shortcut] = self.home.as_ref().map_or(&[], |h| &h.jump);
         items.sort_by_key(|it| {

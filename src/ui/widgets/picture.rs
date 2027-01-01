@@ -1,4 +1,4 @@
-//! Covers and other pictures from the web, which load in the background and fade in.
+//! Covers and other pictures from the web. They load in the background and fade in.
 
 use crate::{
     art::{art_uri, touch},
@@ -6,15 +6,14 @@ use crate::{
 };
 use egui::load::{SizedTexture, TexturePoll};
 
-/// Snap a rect to physical pixels so images are sampled 1:1.
+/// To physical pixels, so images are sampled 1:1
 fn snap(ui: &Ui, r: Rect) -> Rect {
     let ppp = ui.ctx().pixels_per_point();
     let f = |v: f32| (v * ppp).round() / ppp;
     Rect::from_min_max(pos2(f(r.min.x), f(r.min.y)), pos2(f(r.max.x), f(r.max.y)))
 }
 
-/// Texture for `url` scaled for drawing `points` wide, plus a 0..1 fade-in factor: art that
-/// was still loading when first asked for fades in instead of popping.
+/// Scaled for `points`, and its opacity. Art that had to load fades in.
 pub fn art_texture(ui: &Ui, url: &str, points: f32) -> Option<(SizedTexture, f32)> {
     let ctx = ui.ctx();
     let uri = art_uri(url, points * ctx.pixels_per_point());
@@ -48,12 +47,11 @@ pub fn art_texture(ui: &Ui, url: &str, points: f32) -> Option<(SizedTexture, f32
     }
 }
 
-/// Start loading art that's about to scroll into view.
 pub fn prefetch(ui: &Ui, url: &str, points: f32) {
     let _ = art_texture(ui, url, points);
 }
 
-/// UV rect that crops a texture to fill `rect` (like CSS object-fit: cover).
+/// Like CSS `object-fit: cover`
 pub fn cover_uv(size: Vec2, rect: Rect) -> Rect {
     let ta = size.x / size.y.max(1.0);
     let ra = rect.width() / rect.height().max(1.0);
@@ -74,12 +72,12 @@ fn paint_texture(ui: &Ui, rect: Rect, tex: SizedTexture, r: u8, alpha: f32) {
         .paint_at(ui, rect);
 }
 
-/// Cover art with a placeholder underneath while it loads.
+/// With a placeholder while it loads
 pub fn art(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str) {
     art_for(ui, rect, url, r, glyph, rect.width());
 }
 
-/// Like `art`, for a rect that grows and shrinks: the picture is loaded once, for `points` wide.
+/// For a rect that changes size. Loads it once, for `points`.
 pub fn art_for(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str, points: f32) {
     if !ui.is_rect_visible(rect) {
         return;
@@ -104,7 +102,7 @@ pub fn art_for(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str, point
     }
 }
 
-/// `art` that dissolves into the next picture when `url` changes.
+/// Fades to the next picture when `url` changes.
 pub fn art_dissolve(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str, id: Id) {
     #[derive(Clone, Default)]
     struct Shown {
@@ -118,7 +116,7 @@ pub fn art_dissolve(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str, 
         at: -1.0,
         ..Default::default()
     });
-    // The old one stays until the next has loaded.
+    // keep the old one until the next has loaded
     if s.url.as_deref() != url && url.is_none_or(|u| art_texture(ui, u, rect.width()).is_some()) {
         s = Shown { url: url.map(str::to_owned), before: s.url, at: now };
     }
@@ -135,7 +133,7 @@ pub fn art_dissolve(ui: &Ui, rect: Rect, url: Option<&str>, r: u8, glyph: &str, 
     ui.data_mut(|d| d.insert_temp(id, s));
 }
 
-/// Just the image, nothing while it loads.
+/// No placeholder
 pub fn art_image(ui: &Ui, rect: Rect, url: &str, r: u8) {
     let rect = snap(ui, rect);
     if let Some((t, a)) = art_texture(ui, url, rect.width()) {
@@ -143,8 +141,7 @@ pub fn art_image(ui: &Ui, rect: Rect, url: &str, r: u8) {
     }
 }
 
-/// Paint a picture's part `uv` in horizontal strips whose opacity is `alpha(y)`, with `y` from 0 at the
-/// top of `rect` to 1 at its bottom.
+/// Draws `uv` in horizontal strips with the opacity `alpha(y)`, where `y` is 0..1 from the top.
 pub fn strips(p: &Painter, rect: Rect, tex: egui::TextureId, uv: Rect, alpha: impl Fn(f32) -> f32) {
     strips_of(p, rect, tex, alpha, |pos, a| {
         let uv = uv.lerp_inside((pos - rect.min) / rect.size());
@@ -152,7 +149,7 @@ pub fn strips(p: &Painter, rect: Rect, tex: egui::TextureId, uv: Rect, alpha: im
     });
 }
 
-/// The same with any texture: `vertex` gives a corner of a strip, as strong as it's told.
+/// With any texture. `vertex` gets a corner and its opacity.
 pub fn strips_of(
     p: &Painter,
     rect: Rect,

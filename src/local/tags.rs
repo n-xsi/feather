@@ -1,5 +1,3 @@
-//! What a music file says about itself: its tags and cover.
-
 use super::PREFIX;
 use crate::{
     config,
@@ -43,7 +41,6 @@ impl Tags {
     }
 }
 
-/// A track from a file's tags, falling back to its file name.
 pub fn read_track(path: &Path) -> Track {
     let tags = Tags::read(path);
     let file_name = || path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -76,7 +73,6 @@ fn file_url(p: &Path) -> String {
     format!("file://{}", p.display().to_string().replace('\\', "/"))
 }
 
-/// Saves a file's embedded cover so the art loader can show it.
 fn save_art(path: &Path, bytes: &[u8]) -> Option<String> {
     let mut h = DefaultHasher::new();
     path.hash(&mut h);
@@ -87,7 +83,6 @@ fn save_art(path: &Path, bytes: &[u8]) -> Option<String> {
     Some(file_url(&out))
 }
 
-/// cover.jpg / folder.jpg next to the file.
 fn folder_art(p: &Path) -> Option<String> {
     let dir = p.parent()?;
     ["cover.jpg", "cover.png", "folder.jpg", "folder.png", "front.jpg", "front.png", "album.jpg"]

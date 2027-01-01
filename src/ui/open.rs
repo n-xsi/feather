@@ -1,14 +1,10 @@
-//! Opening what isn't in Feather: web pages, and folders on this PC.
-
 use crate::ui::prelude::*;
 use std::process::Command;
 
-/// Open a web page in the browser.
 pub fn open_link(ui: &Ui, url: impl ToString) {
     ui.ctx().open_url(egui::OpenUrl::new_tab(url));
 }
 
-/// Open the file manager at a folder.
 pub fn open_folder(dir: &Path) {
     let program = if cfg!(windows) {
         "explorer"
@@ -18,12 +14,12 @@ pub fn open_folder(dir: &Path) {
         "xdg-open"
     };
     if let Ok(mut child) = Command::new(program).arg(dir).spawn() {
-        // Collect it when it ends, or Linux keeps a dead entry for it as long as Feather runs.
+        // or it stays around as a zombie on Linux
         std::thread::spawn(move || child.wait());
     }
 }
 
-/// Open the file manager at a file (selected, on Windows and macOS).
+/// Selects it on Windows and macOS.
 pub fn show_in_folder(file: &Path) {
     #[cfg(windows)]
     {

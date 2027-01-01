@@ -1,5 +1,4 @@
-//! Keyboard shortcuts: the actions that can be bound, their defaults, and matching key presses.
-//! Custom bindings are kept in `keybinds.json` in the data folder.
+//! Custom ones are saved in keybinds.json.
 
 mod action;
 mod binding;
@@ -12,13 +11,12 @@ use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-/// The bindings in use: the defaults, with the user's changes on top.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Keybinds {
     map: BTreeMap<Action, Option<Binding>>,
 }
 
-/// keybinds.json: only what differs from the defaults ("" = unbound).
+/// Only what differs from the defaults, "" is unbound
 #[derive(Default, Serialize, Deserialize)]
 struct Stored(BTreeMap<Action, String>);
 
@@ -61,7 +59,7 @@ impl Keybinds {
         self.map.get(&a).copied().flatten()
     }
 
-    /// `what` a button does, with the keys that do the same.
+    /// `what` and its shortcut, for tooltips
     pub fn tip(&self, what: &str, a: Action) -> String {
         self.get(a).map_or_else(|| what.to_owned(), |b| format!("{what} ({})", b.text()))
     }
@@ -74,7 +72,7 @@ impl Keybinds {
         *self == Self::default()
     }
 
-    /// Bind `a` to `b`. Another action that had `b` loses it; that action is returned.
+    /// Returns the action that had `b` and lost it.
     pub fn set(&mut self, a: Action, b: Option<Binding>) -> Option<Action> {
         let mut taken = None;
         if let Some(b) = b {
@@ -93,7 +91,7 @@ impl Keybinds {
         self.set(a, a.default_binding())
     }
 
-    /// Actions whose keys were pressed this frame. `typing` is true while a text field has focus.
+    /// `typing`: a text field has focus.
     pub fn pressed(&self, input: &egui::InputState, typing: bool) -> Vec<Action> {
         let mut out = Vec::new();
         for e in &input.events {
@@ -115,7 +113,7 @@ mod tests {
     use eframe::egui::Key;
 
     #[test]
-    fn bindings_survive_a_save_round_trip() {
+    fn stores_bindings() {
         for b in [
             Binding::ctrl(Key::Comma),
             Binding { ctrl: true, shift: true, alt: false, key: Key::ArrowUp },
@@ -130,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_moves_from_one_action_to_another() {
+    fn rebinding() {
         let mut k = Keybinds::default();
         let space = Binding::plain(Key::Space);
         assert_eq!(k.set(Action::Mute, Some(space)), Some(Action::PlayPause));

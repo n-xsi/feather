@@ -1,5 +1,3 @@
-//! The two pictures of the glass style, made from a cover or from a theme's colours.
-
 use crate::ui::{
     blur::gaussian,
     motion::{lerp_color, smooth},
@@ -11,28 +9,28 @@ use eframe::egui::{Color32, ColorImage, Pos2, lerp};
 const W: usize = 96;
 const H: usize = 60;
 
-/// How light the colours behind the panels are (in OKLab), from the darkest place to the lightest.
-/// Then the same for what a panel lets through of them, so that text stays readable on all of it.
+/// Lightness in OKLab, darkest to lightest. First between the panels, then through one, which has
+/// to be dark enough for text.
 const OPEN: [f32; 2] = [0.140, 0.360];
 const GLASS: [f32; 2] = [0.150, 0.308];
 
-/// Frosted glass is milky: this much of it is white.
+/// How much white is mixed in
 const MILK: f32 = 0.08;
 
-/// All this is so dark that its few levels would show as bands. The pictures are this many times
-/// brighter, and dimmed again as they're drawn.
+/// Colours this dark have so few levels that they show bands. So the pictures are brighter and get
+/// dimmed when they're drawn.
 pub const GAIN: f32 = 2.0;
 
 #[derive(Clone, PartialEq)]
 pub struct Pictures {
-    /// What shows between the panels.
+    /// Between the panels
     pub open: ColorImage,
-    /// The same seen through one.
+    /// Seen through a panel
     pub glass: ColorImage,
 }
 
 impl Pictures {
-    /// The whole cover, spread over the window.
+    /// Stretched over the window
     pub fn of_cover(cover: &ColorImage) -> Self {
         let [w, h] = cover.resolution();
         Self::of(|x, y| {
@@ -42,9 +40,9 @@ impl Pictures {
         })
     }
 
-    /// Lights in a theme's colours, with some dark between them.
+    /// A few lights in the theme's colours
     pub fn of_colours(s: Seed) -> Self {
-        // The hue of each, its middle (0..1), how far it reaches and how light it is.
+        // colour, centre (0..1), reach, lightness
         let lights = [
             (s.main, [0.10, 0.02], 0.62, 0.66),
             (s.other, [0.98, 0.92], 0.56, 0.56),
@@ -67,7 +65,7 @@ impl Pictures {
         })
     }
 
-    /// `color` gives the colour behind each point (0..1) of the window, in OKLab.
+    /// `color` takes a point (0..1) and returns OKLab.
     fn of(color: impl Fn(f32, f32) -> [f32; 3]) -> Self {
         let mid = |i: usize, n: usize| (i as f32 + 0.5) / n as f32;
         let mut px: Vec<f32> = (0..W * H).flat_map(|i| color(mid(i % W, W), mid(i / W, H))).collect();
@@ -79,7 +77,7 @@ impl Pictures {
         Pictures { open, glass }
     }
 
-    /// The colour seen through a panel at a point (0..1) of the window.
+    /// Through a panel, at 0..1
     pub fn seen(&self, at: Pos2) -> Color32 {
         let px = self.glass.pixels();
         let split = |v: f32, n: usize| {
@@ -92,7 +90,7 @@ impl Pictures {
         dimmed([c.r(), c.g(), c.b()].map(f32::from))
     }
 
-    /// The same for all of the window on average.
+    /// Average of `glass`
     pub fn mean(&self) -> Color32 {
         let px = self.glass.pixels();
         let sum = |part: fn(&Color32) -> u8| px.iter().map(|c| part(c) as f32).sum::<f32>() / px.len() as f32;
@@ -100,14 +98,14 @@ impl Pictures {
     }
 }
 
-/// A colour of the glass's picture as it's drawn.
+/// As it's drawn, without `GAIN`
 fn dimmed(c: [f32; 3]) -> Color32 {
     let [r, g, b] = c.map(|v| (v / GAIN).round() as u8);
     Color32::from_rgb(r, g, b)
 }
 
-/// Puts the lightness of colours in OKLab on a scale of 0 to 1. Half of it is how light they are, and
-/// half how light they are among the others: so there's light and dark in every cover.
+/// Lightness to 0..1. Half is the value and half is its rank, so every cover has light and dark
+/// parts.
 fn spread(px: &mut [f32]) {
     let (px, _) = px.as_chunks_mut::<3>();
     let (low, high) = px.iter().fold((1.0f32, 0.0f32), |(low, high), c| (low.min(c[0]), high.max(c[0])));
@@ -117,8 +115,7 @@ fn spread(px: &mut [f32]) {
     }
 }
 
-/// Such colours as a picture between two lightnesses, with that much white mixed in. They get `more`
-/// times as strong as they are, up to `most`.
+/// Colours get `more` times as strong, up to `most`.
 fn picture(px: &[f32], [dark, bright]: [f32; 2], [more, most]: [f32; 2], milk: f32) -> ColorImage {
     let (px, _) = px.as_chunks::<3>();
     let color = |[l, a, b]: &[f32; 3]| {
@@ -135,13 +132,12 @@ mod tests {
     use super::*;
     use crate::ui::theme::{DANGER, TEXT, Tones, seed_tests::*};
 
-    /// A cover with one colour on the left and another on the right.
     fn cover(left: [u8; 3], right: [u8; 3]) -> ColorImage {
         let px = (0..48 * 48).map(|i| if i % 48 < 24 { left } else { right });
         ColorImage::new([48, 48], px.map(|[r, g, b]| Color32::from_rgb(r, g, b)).collect())
     }
 
-    /// Everything on a panel that lets it through is readable, wherever on the panel it is.
+    /// Text has to be readable everywhere on a panel.
     fn check(p: &Pictures, t: Tones, what: &str) {
         let over = |c: Color32, back: Color32| back.blend(c);
         for y in 0..12 {
@@ -163,14 +159,14 @@ mod tests {
     }
 
     #[test]
-    fn text_is_readable_through_every_theme() {
+    fn themes_are_readable() {
         for s in seeds().step_by(7) {
             check(&Pictures::of_colours(s), s.on_glass(), &format!("{s:?}"));
         }
     }
 
     #[test]
-    fn text_is_readable_through_every_cover() {
+    fn covers_are_readable() {
         const ENDS: [u8; 3] = [0, 128, 255];
         let colours: Vec<[u8; 3]> =
             ENDS.iter().flat_map(|r| ENDS.iter().flat_map(move |g| ENDS.map(|b| [*r, *g, b]))).collect();
@@ -185,13 +181,13 @@ mod tests {
     }
 
     #[test]
-    fn a_grey_cover_makes_grey_glass() {
+    fn grey_cover_glass() {
         let p = Pictures::of_cover(&cover([30; 3], [220; 3]));
         for c in p.open.pixels() {
             let (hi, lo) = (c.r().max(c.g()).max(c.b()), c.r().min(c.g()).min(c.b()));
             assert!(hi - lo <= 1, "{c:?}");
         }
-        // The dark half stays darker than the light one, through glass too.
+        // dark stays darker than light, through glass too
         assert!(luminance(p.seen(Pos2::new(0.2, 0.9))) < luminance(p.seen(Pos2::new(0.8, 0.9))));
     }
 }

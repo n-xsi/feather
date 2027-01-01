@@ -1,11 +1,9 @@
-//! Edges: fading out, rounding off, and the ring around what the keyboard is on.
-
 use crate::ui::{prelude::*, surface::Backdrop};
 use egui::{Mesh, epaint::Vertex};
 use std::f32::consts::FRAC_PI_2;
 
-/// Fades over what's in `r` into what's behind it, from the top of `r` to its bottom. `strong` is how
-/// much covers it at most, and `solid_below` puts that at the bottom.
+/// Fades what's in `r` into `back`. `strong` is the most it covers, which is at the bottom with
+/// `solid_below`, else at the top.
 pub fn fade(p: &Painter, r: Rect, back: Backdrop, strong: f32, solid_below: bool) {
     const DOWN: u32 = 16;
     const ACROSS: u32 = 6;
@@ -26,16 +24,16 @@ pub fn fade(p: &Painter, r: Rect, back: Backdrop, strong: f32, solid_below: bool
     p.add(m);
 }
 
-/// Soft edges for a list in the sidebar or the column: where there's more, it fades out.
+/// For lists in the sidebar and the column. Fades where there's more to scroll.
 pub fn soft_edges<R>(ui: &Ui, out: &egui::scroll_area::ScrollAreaOutput<R>) {
     fade_edges(ui, out, 26.0, Backdrop::side(ui.ctx()));
 }
 
-/// The same over anything: `back` is what's behind the list, `size` how far it fades.
+/// `back` is what's behind the list.
 pub fn fade_edges<R>(ui: &Ui, out: &egui::scroll_area::ScrollAreaOutput<R>, size: f32, back: Backdrop) {
     let (r, y) = (out.inner_rect, out.state.clamped_offset().y);
     let below = out.content_size.y - r.height() - y;
-    // Glass has round corners down there, and nothing of the list reaches them.
+    // glass has round corners there, and the list doesn't reach them
     let r = if matches!(back, Backdrop::Glass(_)) { r.shrink2(vec2(4.0, 0.0)) } else { r };
     let edge = |r: Rect, more: f32, below: bool| {
         if more > 0.5 {
@@ -46,8 +44,7 @@ pub fn fade_edges<R>(ui: &Ui, out: &egui::scroll_area::ScrollAreaOutput<R>, size
     edge(Rect::from_min_max(pos2(r.left(), r.bottom() - size), r.max), below, true);
 }
 
-/// Cover the corners outside a rounded rect, where a picture reaches its edges. `back` is what's
-/// behind the rect.
+/// Covers the corners of a picture. `back` is what's behind it.
 pub fn round_corners(p: &Painter, rect: Rect, r: f32, back: Backdrop) {
     const STEPS: u32 = 10;
     for (corner, dir) in [
@@ -75,9 +72,9 @@ pub fn round_corners(p: &Painter, rect: Rect, r: f32, back: Backdrop) {
     }
 }
 
-/// Adds a rounded rect to a mesh, as rings that lie at `depths` inside its edge, no deeper than
-/// `round`. `vertex` is told where a corner of the mesh is, which way is straight out of the rect
-/// there, and how deep it lies. `fill` closes the innermost ring.
+/// Adds a rounded rect to a mesh, as rings at `depths` inside its edge (`round` at most). `vertex`
+/// gets the position, the direction out of the rect and the depth. `fill` closes the innermost
+/// ring.
 pub fn rings(
     mut m: Mesh,
     r: Rect,
@@ -88,7 +85,8 @@ pub fn rings(
 ) -> Mesh {
     const ARC: usize = 9;
     const SIDE: usize = 6;
-    // Around it: the middle of each corner's arc with the ways out of it, then points along the side.
+    // for each corner the centre of its arc and the directions out of it, then points along the
+    // side
     let inner = r.shrink(round);
     let middles = [inner.right_top(), inner.right_bottom(), inner.left_bottom(), inner.left_top()];
     let around: Vec<(Pos2, Vec2)> = (0..4)
@@ -116,7 +114,7 @@ pub fn rings(
     m
 }
 
-/// A ring around what the keyboard is on. (Text fields show it themselves.)
+/// Around what has the keyboard focus. Text fields do that themselves.
 pub fn focus_ring(ctx: &egui::Context) {
     let Some(resp) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else { return };
     if resp.sense.senses_click() && !ctx.text_edit_focused() {

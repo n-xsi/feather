@@ -1,5 +1,5 @@
-"""Draws the installer's wizard images: the tall welcome-page image (the mark on the icon's
-grey) and the small corner image (the app's icon), each at 100% and 200%. Needs Pillow.
+"""The installer's pictures: the tall one on the left and the small one in the corner, both at 100%
+and 200%. Needs Pillow.
 
     python installer/mkimages.py
 """

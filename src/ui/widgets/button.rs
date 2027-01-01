@@ -1,21 +1,16 @@
-//! Buttons.
-
 use crate::ui::{prelude::*, surface::edge};
 
-/// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Look {
-    /// The main thing to do here. At most one on a page.
+    /// At most one on a page
     Main,
-    /// Anything else.
     Soft,
 }
 
-/// What's drawn before a button's label.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Lead {
     Nothing,
-    /// Play, or pause while playing.
+    /// Shows pause if true
     Play(bool),
 }
 
@@ -25,18 +20,17 @@ impl Lead {
     }
 }
 
-/// A button filling `rect`.
+/// Fills `rect`
 pub fn button(ui: &mut Ui, rect: Rect, lead: Lead, label: &str, look: Look, id: Id) -> Response {
     let resp = ui.interact(rect, id, Sense::click());
     paint_button(ui, resp, lead, label, look, true)
 }
 
-/// How wide a button with this label likes to be.
 pub fn button_w(ui: &Ui, lead: Lead, label: &str) -> f32 {
     (text_width(ui, label, semi(13.5)) + 32.0 + lead.width()).max(64.0)
 }
 
-/// A button as wide as its label, placed by the layout.
+/// As wide as its label
 pub fn btn(ui: &mut Ui, label: &str, look: Look, enabled: bool) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (_, resp) = ui.allocate_exact_size(vec2(button_w(ui, Lead::Nothing, label), 36.0), sense);
@@ -70,8 +64,7 @@ fn paint_button(ui: &Ui, resp: Response, lead: Lead, label: &str, look: Look, en
     if enabled { resp.on_hover_cursor(CursorIcon::PointingHand) } else { resp }
 }
 
-/// A round button showing only an icon (a glyph and its size), `d` wide, with a circle behind it
-/// under the pointer. `on` marks what it stands for as switched on.
+/// Round, with just an icon. `on` highlights it.
 pub fn icon_btn(ui: &mut Ui, c: Pos2, d: f32, (glyph, size): (&str, f32), on: bool, tip: &str, id: Id) -> Response {
     let resp = ui.interact(Rect::from_center_size(c, Vec2::splat(d)), id, Sense::click());
     let t = hover_t(ui, id, resp.hovered());
@@ -84,7 +77,7 @@ pub fn icon_btn(ui: &mut Ui, c: Pos2, d: f32, (glyph, size): (&str, f32), on: bo
     resp.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(tip)
 }
 
-/// Three dots that open a menu. Shown in `rest` until pointed at.
+/// Three dots. `rest` is their colour without hover.
 pub fn more_btn(ui: &mut Ui, c: Pos2, rest: Color32, id: Id) -> Response {
     let resp = ui.interact(Rect::from_center_size(c, vec2(30.0, 30.0)), id, Sense::click());
     let t = hover_t(ui, id, resp.hovered());
@@ -99,7 +92,6 @@ pub fn more_btn(ui: &mut Ui, c: Pos2, rest: Color32, id: Id) -> Response {
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// The round play or pause button over a cover.
 pub fn play_dot(ui: &mut Ui, c: Pos2, d: f32, playing: bool, id: Id) -> Response {
     let resp = ui.interact(Rect::from_center_size(c, vec2(d, d)), id, Sense::click());
     let t = hover_t(ui, id, resp.hovered());
@@ -109,7 +101,6 @@ pub fn play_dot(ui: &mut Ui, c: Pos2, d: f32, playing: bool, id: Id) -> Response
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-/// Words that act, underlined under the pointer.
 pub fn link(ui: &mut Ui, label: &str) -> Response {
     let g = ui.painter().layout_no_wrap(label.to_owned(), semi(13.0), TEXT);
     let (rect, resp) = ui.allocate_exact_size(g.size(), Sense::click());

@@ -21,7 +21,7 @@ jobs:
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
           $name = "feather-$version-windows"
-          # What versions before 0.6.0 update from: the same program, under the name they know.
+          # versions before 0.6.0 look for these names
           $old = "resona-$version-windows-x64"
           New-Item -ItemType Directory "$name/licenses", $old | Out-Null
           Copy-Item target/release/feather.exe, README.md, LICENSE $name
@@ -55,7 +55,7 @@ jobs:
             resona-*-windows-x64.zip*
 
   linux:
-    # The oldest supported Ubuntu, so the build runs on older distributions too (glibc).
+    # the oldest one GitHub has, for its glibc
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -68,7 +68,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           name="feather-$version-linux"
-          # What versions before 0.6.0 update from: the same program, under the name they know.
+          # versions before 0.6.0 look for these names
           old="resona-$version-linux-x86_64"
           mkdir -p "$name/licenses" "$old"
           cp target/release/feather "$name/feather-player"
@@ -90,7 +90,7 @@ jobs:
             resona-*-linux-x86_64.zip*
 
   macos:
-    # Apple silicon: Spotify's player has no build for Intel Macs.
+    # Spotify's player has no build for Intel Macs
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +102,7 @@ jobs:
         run: |
           name="feather-${GITHUB_REF_NAME#v}-macos"
           packaging/macos/bundle.sh
-          # The disk image is for people, the zip for Feather's own updates.
+          # the zip is for updates
           packaging/macos/dmg.sh "$name.dmg"
           ditto -c -k --norsrc --noextattr --keepParent target/release/Feather.app "$name.zip"
           for f in "$name.dmg" "$name.zip"; do
@@ -127,21 +127,20 @@ jobs:
       - name: Release notes
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v v="## $version" '$0==v {on=1; next} /^## / && on {exit} on' CHANGELOG.md > notes.md
+          # unwrapped, GitHub shows every line break
+          awk -v v="## $version" '$0==v {on=1; next} /^## / && on {exit} on' CHANGELOG.md | sed -z 's/\n  / /g' > notes.md
           [ -s notes.md ] || echo "Feather $version" > notes.md
           cat >> notes.md <<NOTES
 
           ## Install
 
-          **Windows:** download and run \`feather-$version-setup.exe\`. It installs Feather for your user account (no admin rights needed), with a Start menu shortcut and an uninstaller. If you'd rather not install anything, \`feather-$version-windows.zip\` has the same \`feather.exe\` to run from any folder.
+          Windows: run \`feather-$version-setup.exe\`, or unzip \`feather-$version-windows.zip\` and run \`feather.exe\`.
+          Mac with Apple silicon: open \`feather-$version-macos.dmg\` and drag Feather to Applications.
+          Linux: unzip \`feather-$version-linux.zip\` and run \`./feather-player\`. For Arch there's a [pacman repository](https://feather.nxsi.dev/arch).
 
-          **macOS (Apple silicon):** download \`feather-$version-macos.dmg\`, open it and drag Feather to the Applications folder. The app isn't notarized, so the first time, allow it under System Settings → Privacy & Security → Open Anyway.
+          Windows and macOS warn you the first time, because it isn't signed. [What to click](https://feather.nxsi.dev/setup)
 
-          **Linux (x86_64):** download \`feather-$version-linux.zip\`, unzip it and run \`./feather-player\`. Nothing needs installing; the [README](https://github.com/${{ github.repository }}#1-install) shows how to add it to your app menu. On Arch Linux, install \`feather-player-bin\` from Feather's signed pacman repository (see the README's Arch Linux section), or build from source with \`packaging/arch/PKGBUILD\`.
-
-          Feather tells you when a new version is out and installs it when you say so. See the [README](https://github.com/${{ github.repository }}#getting-started) for the one-time Spotify setup.
-
-          The files that start with \`resona-\` are for copies from before 0.6.0, when the app was called Resona. They update themselves from those.
+          The \`resona-\` files are for updating from versions before 0.6.0.
           NOTES
 
       - name: Publish
@@ -149,7 +148,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "Feather $GITHUB_REF_NAME" --notes-file notes.md
 
-      # The website reads the latest release when it builds, so rebuild it now.
+      # the website reads the latest release when it's built
       - name: Rebuild the website
         env:
           HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
@@ -157,7 +156,6 @@ jobs:
           if [ -n "$HOOK" ]; then curl -fsS -X POST "$HOOK" > /dev/null && echo "Website rebuild started"
           else echo "No CF_PAGES_DEPLOY_HOOK secret; skipping"; fi
 
-  # Arch Linux: the pacman repository (and the AUR). See arch.yml.
   arch:
     needs: publish
     uses: ./.github/workflows/arch.yml

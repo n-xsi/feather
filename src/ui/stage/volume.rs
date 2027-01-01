@@ -1,4 +1,4 @@
-//! The full-screen player's volume: a slider that rises from the mute button.
+//! The volume in full screen, a slider that comes up from the mute button.
 
 use super::ROUND;
 use crate::ui::{
@@ -8,15 +8,14 @@ use crate::ui::{
 };
 
 impl App {
-    /// A mute button centred on `at`; pointing at it raises a slider above it. The wheel works on
-    /// both.
+    /// The wheel works on the button and the slider.
     pub(super) fn stage_volume(&mut self, ui: &mut Ui, at: Pos2, backdrop: Backdrop) {
         let ctx = ui.ctx().clone();
         let now = ctx.input(|i| i.time);
         let button = Rect::from_center_size(at, vec2(40.0, 40.0));
         let panel = Rect::from_min_max(pos2(at.x - 23.0, button.top() - 180.0), pos2(at.x + 23.0, button.top() - 2.0));
         let rest = &mut self.stage.rest;
-        // Once open it stays while the pointer is anywhere around the two.
+        // once open, it stays while the pointer is near
         let near = if rest.volume_open { button.union(panel).expand(14.0) } else { button };
         let over = ui.is_enabled() && ctx.pointer_hover_pos().is_some_and(|p| near.contains(p));
         let dragging = ctx.is_being_dragged(Id::unique("fs-vol"));
@@ -43,8 +42,7 @@ impl App {
         self.wheel_volume(ui, over);
     }
 
-    /// The slider on its panel, with the volume as a number above it. `shown` is how far it has
-    /// faded in.
+    /// `shown` is the opacity.
     fn volume_panel(&mut self, ui: &mut Ui, panel: Rect, shown: f32, backdrop: Backdrop) {
         let slot = Rect::from_min_max(panel.min + vec2(0.0, 36.0), panel.max - vec2(0.0, 12.0));
         let resp = ui

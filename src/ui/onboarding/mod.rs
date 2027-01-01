@@ -1,5 +1,4 @@
-//! What comes before the player: starting, entering a Client ID, signing in, and the first time a
-//! version runs, what's new in it.
+//! Everything before the player: Client ID, sign-in, and what's new.
 
 mod welcome;
 
@@ -14,10 +13,9 @@ use crate::ui::{
 };
 use egui::emath::GuiRounding as _;
 
-/// How far the user is on their way to the player.
 pub enum Phase {
     Starting,
-    /// Entering a Client ID.
+    /// Needs a Client ID
     Setup(Setup),
     Login(Login),
     Ready,
@@ -31,15 +29,14 @@ pub struct Setup {
 
 #[derive(Default)]
 pub struct Login {
-    /// It's happening, in the browser.
+    /// Waiting for the browser
     pub busy: bool,
-    /// What the user has to do there, if it's something particular.
+    /// What to do there, if it isn't obvious
     pub step: String,
     pub error: Option<String>,
 }
 
 impl App {
-    /// Everything shown until the user is signed in.
     pub fn sign_in(&mut self, ui: &mut Ui) {
         let full = ui.max_rect();
         paint_frame(ui, full);
@@ -47,7 +44,7 @@ impl App {
         inside(ui, full.shrink2(vec2(12.0, 56.0)), |ui| match self.phase {
             Phase::Login(_) => self.login_screen(ui),
             Phase::Setup(_) => self.setup_screen(ui),
-            // This takes a moment at most: just the mark.
+            // only for a moment, so just the logo
             _ => mark(ui.painter(), full.center(), 10.0),
         });
         window_buttons(ui, full.right() - 12.0, full.top() + TOP_LINE, tone().dim, tone().raised);
@@ -75,7 +72,7 @@ impl App {
                 Some(e) => warn(ui, &format!("Couldn't sign in: {e}")),
                 None if login.busy && !login.step.is_empty() => note(ui, &login.step),
                 None if login.busy => note(ui, "Finish in the browser tab that opened."),
-                None => note(ui, "Your browser opens once, to approve your developer app."),
+                None => note(ui, "This opens your browser to approve the app."),
             }
             if !login.busy {
                 ui.add_space(18.0);
@@ -98,8 +95,8 @@ impl App {
             title_line(ui, "Connect your Spotify developer app");
             note(
                 ui,
-                "Apps reach Spotify through a developer app. A free one of your own keeps browsing quick, because \
-                 nobody else uses up its limit. It takes about a minute.",
+                "Spotify lets an app like this have six users at most, so everyone has to make their own. It's free \
+                 with Premium. You can only have one, so if you already made one, use that.",
             );
             ui.add_space(26.0);
 
@@ -109,10 +106,10 @@ impl App {
                     open_link(ui, config::DASHBOARD_URL);
                 }
             });
-            step(ui, 2, "Click Create app. The name is up to you; the Redirect URI has to be this:");
+            step(ui, 2, "Click Create app. Any name works. Add this as the Redirect URI:");
             under(ui, redirect_uri);
             step(ui, 3, "Tick Web API, accept the terms and save.");
-            step(ui, 4, "Open the new app's settings, and copy its Client ID here:");
+            step(ui, 4, "Open the app's settings and copy the Client ID here:");
             under(ui, |ui| done = client_id_field(ui, setup));
             if let Some(e) = &setup.error {
                 under(ui, |ui| warn(ui, e));
@@ -125,11 +122,9 @@ impl App {
     }
 }
 
-/// The margins of a panel.
 const PAD: Vec2 = vec2(40.0, 36.0);
 
-/// A panel in the middle of where `ui` is, as high as what's in it and `foot` below that, which stays
-/// if the rest has to scroll. Returns where it is.
+/// Centred, as high as its content. `foot` is room at the bottom that stays when the rest scrolls.
 fn panel(ui: &mut Ui, w: f32, id: &str, foot: f32, add: impl FnOnce(&mut Ui)) -> Rect {
     let room = ui.max_rect();
     let id = Id::unique(("panel", id));
@@ -139,10 +134,10 @@ fn panel(ui: &mut Ui, w: f32, id: &str, foot: f32, add: impl FnOnce(&mut Ui)) ->
     surface::panel(ui, r);
     let mut part = r.shrink2(PAD);
     let w = part.width();
-    // What scrolls ends above the foot, and its bar goes into the margin.
+    // the scroll bar goes into the margin
     part.max += vec2(18.0, -foot);
     let out = inside(ui, part, |ui| {
-        // Its height is known only once it's laid out.
+        // the height is only known after the first frame
         if known.is_none() {
             ui.set_opacity(0.0);
             ui.ctx().request_repaint();
@@ -152,7 +147,7 @@ fn panel(ui: &mut Ui, w: f32, id: &str, foot: f32, add: impl FnOnce(&mut Ui)) ->
             add(ui);
             ui.min_rect().height()
         });
-        // (Wider than the text, so that all of it fades.)
+        // wider than the text, so all of it fades
         out.inner_rect = out.inner_rect.expand2(vec2(8.0, 0.0));
         fade_edges(ui, &out, 28.0, Backdrop::panel(ui.ctx()));
         out
@@ -162,7 +157,7 @@ fn panel(ui: &mut Ui, w: f32, id: &str, foot: f32, add: impl FnOnce(&mut Ui)) ->
     r
 }
 
-/// In place of the button while the browser is open.
+/// Instead of the button while the browser is open
 fn waiting(ui: &Ui, r: Rect) {
     let (what, w) = ("Waiting for your browser", 28.0);
     ui.painter().rect_filled(r, R_CTRL, tone().raised);
@@ -173,7 +168,6 @@ fn waiting(ui: &Ui, r: Rect) {
     ui.ctx().request_repaint();
 }
 
-/// The Redirect URI, to be copied.
 fn redirect_uri(ui: &mut Ui) {
     let g = ui.painter().layout_no_wrap(config::REDIRECT_URI.to_owned(), FontId::monospace(13.5), TEXT);
     let (r, _) = ui.allocate_exact_size(vec2(g.size().x + 26.0, 36.0), Sense::hover());
@@ -189,7 +183,7 @@ fn redirect_uri(ui: &mut Ui) {
     }
 }
 
-/// Where the Client ID goes. Returns it once it's entered.
+/// Returns it once it's entered.
 fn client_id_field(ui: &mut Ui, setup: &mut Setup) -> Option<String> {
     let w = (ui.available_width() - 110.0).clamp(160.0, 330.0);
     let field = plain_field(ui, &mut setup.input, "32 letters and digits", w, false);
@@ -203,7 +197,7 @@ fn client_id_field(ui: &mut Ui, setup: &mut Setup) -> Option<String> {
         return None;
     }
     if !ok {
-        setup.error = Some("That isn't a Client ID: it has 32 letters and digits.".into());
+        setup.error = Some("That's not a Client ID. Those have 32 letters and digits.".into());
         return None;
     }
     Some(id.to_owned())
@@ -222,10 +216,9 @@ fn warn(ui: &mut Ui, t: &str) {
     ui.add(egui::Label::new(egui::RichText::new(t).font(body(14.5)).color(DANGER)).wrap());
 }
 
-/// Where a step's text starts, after its number.
+/// Text starts here, after the number.
 const STEP_X: f32 = 30.0;
 
-/// One step of the setup: its number and what to do.
 fn step(ui: &mut Ui, n: usize, text: &str) {
     if n > 1 {
         ui.add_space(22.0);
@@ -238,7 +231,6 @@ fn step(ui: &mut Ui, n: usize, text: &str) {
     });
 }
 
-/// A row under a step's text, with what helps with it.
 fn under(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {

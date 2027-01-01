@@ -1,8 +1,5 @@
-//! Text fields.
-
 use crate::ui::{prelude::*, surface::edge};
 
-/// A text field with a magnifier, and a cross that empties it.
 pub fn search_field(ui: &mut Ui, text: &mut String, id: &str, hint: &str, w: f32, h: f32, focus: bool) -> Response {
     let (rect, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     let id = Id::unique(("search_field", id));
@@ -37,13 +34,13 @@ pub fn search_field(ui: &mut Ui, text: &mut String, id: &str, hint: &str, w: f32
     resp
 }
 
-/// A plain text field for words.
+/// For words
 pub fn text_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32) -> Response {
     let font = typed(text, 14.0);
     plain(ui, text, hint, w, |edit| edit.font(font))
 }
 
-/// A plain text field for codes and keys; `secret` hides what's typed.
+/// For codes and keys. `secret` hides what's typed.
 pub fn plain_field(ui: &mut Ui, text: &mut String, hint: &str, w: f32, secret: bool) -> Response {
     plain(ui, text, hint, w, |edit| edit.font(FontId::monospace(13.0)).password(secret))
 }
@@ -70,7 +67,7 @@ fn plain(
     put(ui, inner, make(edit))
 }
 
-/// Like `ui.put`, without moving where the next widget goes.
+/// `ui.put`, but without moving the cursor
 fn put(ui: &mut Ui, r: Rect, edit: egui::TextEdit) -> Response {
     ui.new_child(egui::UiBuilder::new().max_rect(r)).put(r, edit)
 }

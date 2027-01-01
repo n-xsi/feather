@@ -1,5 +1,3 @@
-//! Feather's folders, and small helpers for files.
-
 use super::{APP_ID, is_preview};
 use std::{
     fs::{self, File},
@@ -10,35 +8,30 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-/// What the app's folders are called.
 const FOLDER: &str = if cfg!(windows) { "Feather" } else { APP_ID };
 
 const OLD_FOLDER: &str = "Resona";
 
-/// Whether the app was here before its name changed.
+/// Was it here before 0.6.0, as Resona?
 pub fn had_old_name() -> bool {
     data_dir().ends_with(OLD_FOLDER)
 }
 
-/// Roaming app data: settings and login.
 pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| app_dir(dirs::config_dir().unwrap_or_else(std::env::temp_dir))).clone()
 }
 
-/// Local cache root.
 pub fn cache_root() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| app_dir(dirs::cache_dir().unwrap_or_else(std::env::temp_dir))).clone()
 }
 
-/// `base\Feather`; previews use `base\Feather-preview` so they never touch real data.
 fn app_dir(base: PathBuf) -> PathBuf {
     if is_preview() { base.join(format!("{FOLDER}-preview")) } else { real_dir(&base) }
 }
 
-/// Before 0.6.0 the app was called Resona. Whoever had it then keeps that folder: Spotify's player
-/// stays paired only as long as its folder stays the same.
+/// People who had Resona keep that folder. Soloist loses its pairing when its folder moves.
 fn real_dir(base: &Path) -> PathBuf {
     let old = base.join(OLD_FOLDER);
     if old.is_dir() { old } else { base.join(FOLDER) }
@@ -52,20 +45,19 @@ pub fn json_dir() -> PathBuf {
     cache_root().join("data")
 }
 
-/// Write a file only the user can read, for logins. (Windows' app data folder already is.)
+/// Only the user can read it. %APPDATA% is like that anyway.
 pub fn write_private(path: &Path, text: &str) -> io::Result<()> {
     let mut o = File::options();
     o.write(true).create(true).truncate(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
     let mut f = o.open(path)?;
-    // The mode above is only for new files; earlier versions left theirs readable by everyone.
+    // older versions left it readable by everyone
     #[cfg(unix)]
     f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
     f.write_all(text.as_bytes())
 }
 
-/// A file name for any text, such as an address.
 pub fn hash_name(s: &str) -> String {
     let mut h = DefaultHasher::new();
     s.hash(&mut h);
@@ -88,7 +80,6 @@ pub fn clear_dir(p: &Path) {
     let _ = fs::create_dir_all(p);
 }
 
-/// Delete the oldest files in `dir` until it is under `limit` bytes.
 pub fn trim_dir(dir: &Path, limit: u64) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut files: Vec<(SystemTime, u64, PathBuf)> = rd
@@ -118,7 +109,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_old_folder_stays_in_use() {
+    fn keeps_old_folder() {
         let base = std::env::temp_dir().join(format!("feather-dirs-{}", std::process::id()));
         assert_eq!(real_dir(&base), base.join(FOLDER));
         fs::create_dir_all(base.join("Resona")).unwrap();
@@ -128,7 +119,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn logins_are_private() {
+    fn private_login_file() {
         use std::os::unix::fs::PermissionsExt;
         let path = std::env::temp_dir().join(format!("feather-private-{}", std::process::id()));
         fs::write(&path, "an older, longer login").unwrap();

@@ -1,26 +1,22 @@
-//! The song's progress, and moving to another part of it.
-
 use crate::ui::prelude::*;
 use egui::{emath::GuiRounding as _, epaint::RectShape};
 
 impl App {
-    /// How far the song is, 0..1, or where it would go while its progress is being dragged. `dur` is
-    /// its length.
+    /// 0..1, or where it's being dragged to
     pub fn progress(&self, dur: u64) -> f32 {
         let now = if dur > 0 { (self.clock.ms() / dur as f64) as f32 } else { 0.0 };
         self.seek_drag.unwrap_or(now).clamp(0.0, 1.0)
     }
 
-    /// Go to another part of the song. That shows right away: the player's word on it comes a moment
-    /// later.
+    /// Shows right away, the player confirms it a moment later.
     pub fn seek_to(&mut self, ms: u64) {
         self.pb.set_position(ms);
         self.clock.jump(ms);
         self.cmd(Cmd::Seek(ms));
     }
 
-    /// While the song plays, draw again once the end of a progress line this wide has moved by half a
-    /// pixel: that looks smooth, and is a lot less work than drawing all the time.
+    /// Redraws once the end of a line this wide has moved half a pixel. Looks smooth and is a lot
+    /// less work than drawing all the time.
     pub fn keep_moving(&self, ui: &Ui, width: f32, dur: u64) {
         if self.pb.playing && dur > 0 {
             let halves = width * ui.ctx().pixels_per_point() * 2.0;
@@ -29,8 +25,7 @@ impl App {
         }
     }
 
-    /// Clicking or dragging a progress bar goes to another part of the song. `at` is how far along the
-    /// bar the pointer is, 0..1.
+    /// `at` is where the pointer is on the bar, 0..1.
     pub fn seek_with(&mut self, bar: &Response, at: Option<f32>, dur: u64) {
         if dur == 0 {
             return;
@@ -45,8 +40,7 @@ impl App {
         }
     }
 
-    /// The song's progress along the bar's top edge. Under the pointer it says which moment that
-    /// would be.
+    /// On the bar's top edge. Shows the time under the pointer.
     pub(super) fn seek_line(&mut self, ui: &mut Ui, bar: Rect, dur: u64) {
         let (x, y) = (bar.x_range().shrink(R_PAGE as f32), bar.top());
         let id = Id::unique("seek");
@@ -77,8 +71,7 @@ impl App {
     }
 }
 
-/// A line in the first colour, filled up to `end` with the second. The end moves by parts of a pixel:
-/// in whole ones, it would be seen to hop.
+/// `end` isn't rounded to whole pixels, that would visibly hop.
 pub fn progress_line(p: &Painter, line: Rect, round: f32, end: f32, [back, fill]: [Color32; 2]) {
     p.rect_filled(line, round, back);
     let mut done = line.round_to_pixels(p.pixels_per_point());

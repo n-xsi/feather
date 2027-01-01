@@ -1,6 +1,3 @@
-//! The artist page's overview: popular songs, their latest release, liked songs, and a shelf for
-//! each kind of release.
-
 use super::{ArtistTab, discography::GROUPS};
 use crate::{
     model::ArtistRef,
@@ -57,14 +54,13 @@ impl App {
         self.track_list(ui, key, &a.top, ListOpts { art: true, first, by: &by, ..Default::default() });
     }
 
-    /// The newest release as one large card, `w` wide.
     fn latest_card(&mut self, ui: &mut Ui, al: &Album, w: f32) {
         section_head(ui, "Latest release", None);
         let (rect, _) = ui.allocate_exact_size(vec2(w, w + 56.0), Sense::hover());
         self.release_card(ui, rect, al);
     }
 
-    /// The same as a row, for narrow windows.
+    /// For narrow windows
     fn latest_row(&mut self, ui: &mut Ui, al: &Album) {
         section_head(ui, "Latest release", None);
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(520.0), 104.0), Sense::hover());
@@ -92,7 +88,7 @@ impl App {
         }
     }
 
-    /// The artist's songs among Liked Songs, if those have been loaded.
+    /// Empty if Liked Songs isn't loaded
     fn liked_by(&self, artist: &str) -> Vec<Track> {
         let theirs = |t: &&Track| t.artists.iter().any(|a| a.id == artist);
         self.colls.get("liked").map(|c| c.tracks.iter().filter(theirs).cloned().collect()).unwrap_or_default()
@@ -114,7 +110,6 @@ impl App {
     }
 }
 
-/// One of the parts that lie next to each other, `w` wide.
 fn part(ui: &mut Ui, w: f32, add: impl FnOnce(&mut Ui)) {
     ui.allocate_ui_with_layout(vec2(w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_width(w);

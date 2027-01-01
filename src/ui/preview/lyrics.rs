@@ -1,5 +1,3 @@
-//! Lyrics of a song that doesn't exist.
-
 use super::{sample::Sample, var};
 use crate::{
     spotify::{Lane, LyricLine, Word},
@@ -30,8 +28,7 @@ const ENGLISH: [&str; 9] = [
 ];
 
 impl App {
-    /// A song with its lyrics: Arabic, English, or those in `FEATHER_PREVIEW_LYRICS` with `|` between
-    /// lines.
+    /// `FEATHER_PREVIEW_LYRICS` has `|` between lines.
     pub(super) fn preview_lyrics(&mut self, s: &Sample, arabic: bool) {
         let own = var("LYRICS").unwrap_or_default();
         let own: Vec<&str> = own.split('|').filter(|l| !l.is_empty()).collect();
@@ -45,7 +42,7 @@ impl App {
             song.name = "HAWA / هوا".into();
         }
         if s.real.is_some() {
-            // A made-up song shouldn't wear a real album's cover.
+            // no real cover on a made-up song
             song.album.iter_mut().for_each(|al| al.images.clear());
         }
         let mut lyrics = Lyrics {
@@ -62,7 +59,7 @@ impl App {
         self.pb.track = Some(song);
         self.lyrics.asked_for = lyrics.uri.clone();
         self.lyrics.found = Some(lyrics);
-        // Where in the song to be (in ms), playing on from there.
+        // in ms
         if let Some(ms) = var("AT").and_then(|v| v.parse().ok()) {
             self.pb.position_ms = ms;
             self.pb.playing = var("PAUSED").is_none();
@@ -71,8 +68,8 @@ impl App {
     }
 }
 
-/// Times lyrics word by word, 4 seconds a line. An empty line is a pause, the second line after it
-/// has backing vocals and the one after that a second singer.
+/// 4 seconds a line. An empty line is a pause, the second one after it has backing vocals, the
+/// third is the second singer.
 fn timed(lines: &[&str]) -> Vec<LyricLine> {
     let lane = |text: &str, start: u64, len: u64| {
         let n = text.split_inclusive(' ').count() as u64;

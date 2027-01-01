@@ -1,10 +1,9 @@
 /target
 *.log
 
-# makepkg (packaging/*)
+# makepkg
 packaging/*/src/
 packaging/*/pkg/
 packaging/*/*.pkg.tar.*
 
-# Left by the scripts that draw the icons and installer pictures
 __pycache__/

@@ -1,6 +1,3 @@
-//! The connection to the services behind Spotify's desktop app: its login, its hosts, and asking
-//! them something.
-
 use crate::spotify::{
     api::retry_after,
     auth::{Login, LoginFile, browser_login, stop_waiting},
@@ -18,7 +15,6 @@ use std::{
 };
 use tokio::sync::Mutex;
 
-/// Spotify's desktop app.
 const CLIENT_ID: &str = "65b708073fc0480ea92a077233ca87bd";
 
 const SCOPES: &[&str] = &[
@@ -35,21 +31,19 @@ const SCOPES: &[&str] = &[
     "user-top-read",
 ];
 
-/// Lists Spotify's API hosts, nearest first.
+/// Lists the API hosts, nearest first
 const RESOLVE: &str = "https://apresolve.spotify.com/v2?type=spclient";
 
 const FALLBACK_HOST: &str = "https://spclient.wg.spotify.com";
 
-/// The login and connection, shared by all copies of `Api`.
+/// Shared by all copies of `Api`
 #[derive(Clone)]
 pub struct Desktop {
     http: Client,
     login: Arc<Mutex<Login>>,
-    /// Base addresses of Spotify's API hosts, once looked up.
     hosts: Arc<Mutex<Vec<String>>>,
-    /// The browser is open on Spotify's login page.
     waiting: Arc<AtomicBool>,
-    /// Held while the home page is being fetched, so it's fetched once.
+    /// So the home page isn't fetched twice at once
     pub(super) fetching: Arc<Mutex<()>>,
 }
 
@@ -61,7 +55,7 @@ impl Desktop {
     pub(in crate::spotify) fn with(login: Login, hosts: Vec<String>) -> Self {
         let http = Client::builder()
             .user_agent(concat!("Feather/", env!("CARGO_PKG_VERSION")))
-            // The login must never follow a redirect to somewhere else.
+            // never follow a redirect with the token
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(8))
             .timeout(Duration::from_secs(20))
@@ -80,12 +74,10 @@ impl Desktop {
         self.login.lock().await.exists()
     }
 
-    /// Forget the login, here and on disk.
     pub async fn forget(&self) {
         self.login.lock().await.forget();
     }
 
-    /// Sign in through the browser.
     pub async fn sign_in(&self) -> Result<()> {
         if self.waiting.swap(true, Relaxed) {
             return Err(anyhow!("already signing in"));
@@ -100,11 +92,10 @@ impl Desktop {
         Ok(())
     }
 
-    /// Stop a `sign_in` that's still waiting for the browser.
     pub async fn cancel(&self) {
         if self.waiting.load(Relaxed) {
             stop_waiting().await;
-            // Until it has let go of the port, the next login couldn't listen on it.
+            // wait until the port is free again
             for _ in 0..20 {
                 if !self.waiting.load(Relaxed) {
                     break;
@@ -127,7 +118,7 @@ impl Desktop {
                 Err(e) => log::warn!("looking up Spotify's hosts: {e}"),
             }
             if h.is_empty() {
-                // Not kept, so the next request looks again.
+                // not cached, so the next request tries again
                 return vec![FALLBACK_HOST.into()];
             }
         }
@@ -147,8 +138,7 @@ impl Desktop {
             .await
     }
 
-    /// Ask one of Spotify's hosts, moving to the next when one fails. `None` when there's no such
-    /// thing.
+    /// Tries the next host if one fails. `None` if there's no such thing.
     pub async fn call(&self, path: &str, body: Option<Out>) -> Result<Option<Vec<u8>>> {
         let hosts = self.hosts().await;
         let (mut host, mut renewed, mut waited) = (0, false, false);
@@ -194,13 +184,12 @@ impl Desktop {
     }
 }
 
-/// The address is left out of it: logs shouldn't carry it.
+/// Without the URL, it doesn't belong in logs.
 fn network_error(e: reqwest::Error) -> anyhow::Error {
     anyhow!("network error: {}", e.without_url())
 }
 
-/// Addresses of Spotify's API hosts from the lookup's answer. Anything that isn't Spotify's is
-/// dropped: the login is sent to these.
+/// These get the token, so anything that isn't Spotify's is dropped.
 pub(super) fn api_hosts(v: &Value) -> Vec<String> {
     let sp = &v["spclient"];
     let lists = [&sp["regional"], &sp["global"], sp];

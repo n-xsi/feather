@@ -1,5 +1,4 @@
-//! Spotify Web API objects, parsed leniently: missing or null fields fall back to defaults,
-//! and list entries that fail to parse are skipped instead of failing the whole page.
+//! Web API objects. Missing fields get defaults and broken list entries are skipped.
 
 mod images;
 mod pages;
@@ -13,7 +12,6 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
 
-/// For fields that may be missing or null.
 fn nd<'de, D, T>(d: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -50,7 +48,7 @@ pub struct Album {
     pub total_tracks: u32,
     #[serde(default, deserialize_with = "nd")]
     pub label: String,
-    /// On an artist's release list: album, single, compilation or appears_on.
+    /// album, single, compilation or appears_on
     #[serde(default, deserialize_with = "nd")]
     pub album_group: String,
 }
@@ -61,7 +59,6 @@ impl Album {
     }
 }
 
-/// Artists by name, as a line of text.
 pub fn names(artists: &[ArtistRef]) -> String {
     artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")
 }
@@ -92,7 +89,6 @@ impl Track {
     pub fn artist_line(&self) -> String {
         names(&self.artists)
     }
-    /// The name of the album it's on, or nothing.
     pub fn album_name(&self) -> &str {
         self.album.as_ref().map_or("", |a| &a.name)
     }
@@ -144,7 +140,6 @@ impl Playlist {
     pub fn total(&self) -> u32 {
         self.tracks.as_ref().and_then(|t| t.get("total")).and_then(|t| t.as_u64()).unwrap_or(0) as u32
     }
-    /// Whether this user may change its songs: the owner, or anyone if it's collaborative.
     pub fn editable_by(&self, user: &str) -> bool {
         self.collaborative || (!user.is_empty() && self.owner.id == user)
     }
@@ -187,14 +182,12 @@ pub struct Me {
 }
 
 impl Me {
-    /// What the account is subscribed to ("Spotify Premium"), or nothing if that isn't known.
     pub fn plan(&self) -> String {
         if self.product.is_empty() { String::new() } else { format!("Spotify {}", capitalize(&self.product)) }
     }
 }
 
-/// Drop repeats of a song (Spotify lists the single and album versions separately), by
-/// lowercase name, keeping the first.
+/// Spotify has the single and the album version as separate songs.
 pub fn dedupe_by_name(tracks: &mut Vec<Track>) {
     let mut seen = HashSet::new();
     tracks.retain(|t| seen.insert(t.name.to_lowercase()));

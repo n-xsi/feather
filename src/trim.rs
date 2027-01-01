@@ -1,9 +1,5 @@
-//! Hands Feather's memory back to Windows while the window is minimized.
-//!
-//! A minimized music player only needs its audio, which Soloist plays. So once the window has
-//! been minimized for a few seconds, the pages Feather was holding for drawing are released to
-//! Windows (the way Firefox does on minimize). Nothing is lost: Windows keeps them on its
-//! standby list and they come back the moment the window is drawn again.
+//! Gives memory back to Windows while minimized, like Firefox does. Soloist is its own process and
+//! plays on. The pages come back when the window is drawn again.
 
 use crate::instance::hwnd;
 use std::time::Duration;
@@ -13,10 +9,8 @@ use windows_sys::Win32::{
     UI::WindowsAndMessaging::IsIconic,
 };
 
-/// How long the window stays minimized before memory is released.
 const AFTER: Duration = Duration::from_secs(5);
 
-/// Watch `window` and release memory each time it has stayed minimized for `AFTER`.
 pub fn watch(window: &impl raw_window_handle::HasWindowHandle) {
     let Some(hwnd) = hwnd(window).map(|h| h as isize) else { return };
     let _ = std::thread::Builder::new().name("feather-trim".into()).spawn(move || {
@@ -25,12 +19,12 @@ pub fn watch(window: &impl raw_window_handle::HasWindowHandle) {
         let step = Duration::from_secs(1);
         loop {
             std::thread::sleep(step);
-            // Safety: IsIconic only reads window state, and is false once the window is gone.
+            // SAFETY: only reads window state, false for a closed window
             if unsafe { IsIconic(hwnd as HWND) } != 0 {
                 minimized_for += step;
                 if minimized_for >= AFTER && !released {
                     released = true;
-                    // Safety: the pseudo handle of this process needs no cleanup.
+                    // SAFETY: a pseudo handle, nothing to close
                     unsafe { K32EmptyWorkingSet(GetCurrentProcess()) };
                     log::debug!("released memory while minimized");
                 }

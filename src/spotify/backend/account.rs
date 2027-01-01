@@ -1,5 +1,3 @@
-//! Signing in and out, and settings.
-
 use super::Backend;
 use crate::{
     config::{self, REDIRECT_URI, Settings},
@@ -21,7 +19,6 @@ impl Backend {
         self.after_login().await;
     }
 
-    /// Show what's saved from last time, load it all again, and start the player.
     async fn after_login(&mut self) {
         self.emit(Ev::Ready(config::load_json("me").unwrap_or_default()));
         if let Some(l) = config::load_json("library") {
@@ -80,8 +77,7 @@ impl Backend {
         self.emit(Ev::NeedLogin);
     }
 
-    /// Sign in for what the Web API leaves out, in the background: music keeps playing and the app
-    /// stays usable while the browser is open.
+    /// In the background, so everything else works while the browser is open.
     pub(super) fn desktop_login(&self) {
         self.emit(Ev::Desktop(DesktopState::Waiting));
         let api = self.api.clone();

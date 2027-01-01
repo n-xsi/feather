@@ -1,5 +1,3 @@
-//! Soloist's life: getting it, starting it, pairing it, and starting it again when it stops.
-
 use super::{Backend, News};
 use crate::{
     soloist::{self, EngineEvent},
@@ -8,7 +6,7 @@ use crate::{
 use anyhow::Result;
 use std::time::{Duration, Instant};
 
-/// What Soloist exits with when it wants a newer build of itself.
+/// Exit code for "this build is too old"
 const OUTDATED: i32 = 10;
 
 fn about_the_key(message: &str) -> bool {
@@ -55,7 +53,6 @@ impl Backend {
         Ok(())
     }
 
-    /// Soloist didn't like the key it has.
     fn need_key(&mut self) {
         self.settings.soloist_key = false;
         self.save_settings();
@@ -86,7 +83,7 @@ impl Backend {
         self.start_engine(update).await;
     }
 
-    /// Pair with Spotify again, for when the account it's paired with isn't the right one.
+    /// For when it's paired with the wrong account
     pub(super) async fn repair(&mut self) {
         if !self.settings.soloist_key {
             return self.set_engine(EngineState::NeedKey);
@@ -114,7 +111,7 @@ impl Backend {
             }
             EngineEvent::Report(v) => self.on_report(&v),
             EngineEvent::Closed => log::info!("soloist websocket closed"),
-            // Unless it was replaced by another one since.
+            // ignore one that was already replaced
             EngineEvent::Exited { generation, code, tail } if generation == self.engine.generation() => {
                 self.on_exit(code, &tail).await;
             }
@@ -122,7 +119,6 @@ impl Backend {
         }
     }
 
-    /// Soloist stopped by itself: start it again, unless that's no use.
     async fn on_exit(&mut self, code: Option<i32>, tail: &str) {
         log::warn!("soloist exited with {code:?}: {tail}");
         self.pb.playing = false;

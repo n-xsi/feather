@@ -1,14 +1,12 @@
-//! The interface's colours at this moment: they follow the music, or stay with a theme, and fade
-//! over when that changes.
+//! The colours right now, from the cover or a theme. Fades when that changes.
 
 use super::{appearance::Appearance, motion::smooth, palette::palette_of, theme::Seed};
 use crate::{art::art_uri, ui::appearance::Pick};
 use eframe::egui::{self, SizeHint, load::ImagePoll};
 
-/// What the colours come from.
 #[derive(Clone, PartialEq)]
 enum Source {
-    /// A cover's address; none is grey.
+    /// URL, `None` is grey
     Cover(Option<String>),
     Theme(Pick),
 }
@@ -36,7 +34,7 @@ impl Tint {
         self.source = Some(source);
     }
 
-    /// Follow a cover, once it has loaded: until then, the colours stay as they are.
+    /// Keeps the old colours until the cover has loaded.
     pub fn follow(&mut self, ctx: &egui::Context, url: Option<&str>) {
         let source = Source::Cover(url.map(str::to_owned));
         if self.source.as_ref() == Some(&source) {
@@ -50,8 +48,7 @@ impl Tint {
         self.turn_to(source, seed, ctx.input(|i| i.time));
     }
 
-    /// Stay with the theme that's picked. Changes to it show at once, and so does the first one after
-    /// the start.
+    /// Editing a theme shows at once, without a fade. So does the first one after starting.
     pub fn stay(&mut self, ctx: &egui::Context, look: &Appearance) {
         let (source, seed) = (Source::Theme(look.picked.clone()), look.colors().seed());
         let same = self.source.as_ref() == Some(&source);
@@ -62,7 +59,6 @@ impl Tint {
         }
     }
 
-    /// The colours of this frame.
     pub fn now(&self, ctx: &egui::Context) -> Seed {
         let (seed, moving) = self.at(ctx.input(|i| i.time));
         if moving {

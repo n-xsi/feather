@@ -1,5 +1,3 @@
-//! Spotify's home page: rows of cards.
-
 use super::{Card, Shelf, services::Desktop};
 use crate::{
     config,
@@ -12,19 +10,18 @@ use crate::{
 use anyhow::{Context as _, Result};
 use std::collections::{HashMap, HashSet};
 
-/// Spotify's "Made For You" page.
 pub(super) const MADE_FOR_YOU: &str = "spotify:genre:0JQ5DAt0tbjZptfcdMSKl3";
 
 const CARDS_PER_SHELF: usize = 20;
 
-/// The shelves change through the day; fetched again at most this often.
+/// They change through the day.
 const SHELVES_SECS: u64 = 15 * 60;
 
-/// A row before its cards are known: its title and the URIs on it.
+/// Title and URIs
 type Row = (String, Vec<String>);
 
 impl Api {
-    /// Show Spotify's shelves: the ones from last time, then fresh ones when those are old.
+    /// Shows the cached ones first.
     pub async fn home_shelves(&self) -> Result<()> {
         if !self.desktop.connected().await {
             return Ok(());
@@ -52,7 +49,7 @@ impl Api {
 }
 
 impl Desktop {
-    /// Spotify's home page: its shelves in its order, then the rest of "Made For You".
+    /// In Spotify's order, then the rest of "Made For You"
     pub(super) async fn shelves(&self) -> Result<Vec<Shelf>> {
         let zone = iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into());
         let path = format!("/casita/v1/home/default?timezone={}", urlencode(&zone));
@@ -69,7 +66,6 @@ impl Desktop {
     }
 }
 
-/// Titles and item URIs of the home page's shelves.
 fn read_home(bytes: &[u8]) -> Vec<Row> {
     let Some(page) = Msg(bytes).msg(1) else { return Vec::new() };
     let mut out = Vec::new();
@@ -85,10 +81,10 @@ fn read_home(bytes: &[u8]) -> Vec<Row> {
     out
 }
 
-/// A shelf's title, in any of the forms Spotify sends it.
+/// Spotify sends these in several forms.
 pub(super) fn heading(h: Msg) -> String {
     if let Some(t) = h.msg(3) {
-        // "More like {0}", with the names to put in.
+        // "More like {0}" and the names
         let mut s = t.text(1);
         for (i, e) in t.msgs(2).enumerate() {
             s = s.replace(&format!("{{{i}}}"), &e.text(1));
@@ -100,8 +96,8 @@ pub(super) fn heading(h: Msg) -> String {
     [2, 5, 6].into_iter().filter_map(|n| h.msg(n)).map(|t| t.text(1)).find(|s| !s.is_empty()).unwrap_or_default()
 }
 
-/// Fill the rows with cards. Rows without a title or cards are dropped, and so are repeats: a
-/// title already used, or a row whose cards were all on an earlier one.
+/// Drops rows without a title or cards, and repeats: a title that was there before, or cards that
+/// were all in an earlier row.
 fn build_shelves(rows: Vec<Row>, cards: &HashMap<String, Card>) -> Vec<Shelf> {
     let mut titles = HashSet::new();
     let mut shown: HashSet<String> = HashSet::new();

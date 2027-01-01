@@ -1,25 +1,20 @@
-//! The list Spotify was given, and whether it still matches the lineup.
-
 use super::Lineup;
 use crate::model::Track;
 use std::iter::once;
 
-/// Most tracks handed to Spotify at once; the list is re-sent as it runs out.
+/// Spotify gets this many, then more as they run out.
 pub(super) const WINDOW: usize = 500;
 
-/// How a track change relates to the lineup.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Change {
-    /// The next track we expected (or one further along our list).
+    /// The next one in our list, or further along
     Followed,
-    /// Went back to an earlier track of ours.
     Back,
-    /// Something we didn't send: autoplay, a stale Spotify queue item, or another app.
+    /// Autoplay, a leftover in Spotify's queue, or another app
     Foreign,
 }
 
 impl Lineup {
-    /// URIs to hand Spotify: `current` first, then what's coming.
     pub fn uris_from(&self, current: &Track) -> Vec<String> {
         once(current.uri.clone()).chain(self.upcoming().map(|t| t.uri.clone())).take(WINDOW).collect()
     }
@@ -29,7 +24,7 @@ impl Lineup {
         self.sent_pos = 0;
     }
 
-    /// True when what Spotify will play next no longer matches the lineup.
+    /// Spotify would play something else than we show.
     pub fn needs_sync(&self) -> bool {
         if !self.managed || self.sent.is_empty() {
             return false;
@@ -41,13 +36,12 @@ impl Lineup {
             return true;
         }
         if up.len() < 64 && ahead.len() != up.len() {
-            return true; // something was added or removed at the end
+            return true; // added or removed at the end
         }
-        // The window Spotify has is about to run out but we have more.
+        // it's about to run out and we have more
         ahead.len() < 3 && up.len() > ahead.len()
     }
 
-    /// Track the lineup to a track change reported by Spotify.
     pub fn on_track(&mut self, uri: &str) -> Change {
         if !self.managed {
             return Change::Foreign;

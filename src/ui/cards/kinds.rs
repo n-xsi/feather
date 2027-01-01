@@ -1,10 +1,8 @@
-//! Rows of cards for songs, artists, albums and playlists.
-
 use super::Face;
 use crate::ui::{prelude::*, rows::album_route};
 
 impl App {
-    /// Songs as covers. Clicking one opens its album; its button plays it, and what follows it here.
+    /// A click opens the album, the button plays the song and the ones after it.
     pub fn track_cards(&mut self, ui: &mut Ui, key: &str, tracks: &[Track]) {
         self.shelf(ui, tracks.len(), |s, ui, rect, i| {
             let t = &tracks[i];
@@ -41,7 +39,7 @@ impl App {
         });
     }
 
-    /// An album or single on its artist's page, where it says when it came out instead of who it's by.
+    /// For the artist's page, with the year instead of the name
     pub fn release_card(&mut self, ui: &mut Ui, rect: Rect, al: &Album) {
         let about = release_line(al);
         let image = model::pick_image(&al.images, 300);
@@ -60,7 +58,6 @@ impl App {
         });
     }
 
-    /// Cards from Spotify's home page: click to open, or play from the button.
     pub fn spotify_cards(&mut self, ui: &mut Ui, title: &str, cards: &[Card]) {
         self.shelf(ui, cards.len(), |s, ui, rect, i| {
             let c = &cards[i];
@@ -86,7 +83,7 @@ impl App {
     }
 }
 
-/// What a release is and when it came out, or whose it is where the artist only appears on it.
+/// "Single, 2024", or the artist and year for appearances
 pub fn release_line(al: &Album) -> String {
     let kind = match (al.album_group.as_str(), al.album_type.as_str()) {
         ("appears_on", _) => al.artists.first().map(|a| a.name.clone()).unwrap_or_default(),
@@ -96,8 +93,7 @@ pub fn release_line(al: &Album) -> String {
     [kind.as_str(), al.year()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
 }
 
-/// Plays card `i` of a row. A song isn't a page of its own: like others on Home, it plays from its
-/// row, followed by radio.
+/// Songs play from their row, then radio.
 fn play_card(title: &str, cards: &[Card], i: usize) -> Act {
     if cards[i].track.is_none() {
         return Act::PlayKey(cards[i].key.clone());

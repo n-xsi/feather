@@ -1,26 +1,24 @@
-//! egui's own style, for what isn't drawn by hand: menus, tooltips, text fields, scroll bars.
+//! egui's own style, for menus, tooltips, text fields and scroll bars.
 
 use super::{R_CARD, TEXT, Tones, body, tone};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Margin, Stroke, style::Widgets};
 
-/// What stays the same whatever is playing, then the colours.
 pub fn install_style(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
     ctx.all_styles_mut(|style| {
         let s = &mut style.spacing;
         s.item_spacing = egui::vec2(8.0, 6.0);
         s.button_padding = egui::vec2(12.0, 6.0);
-        // Menus wrap long rows at this width; rows themselves are sized to their text.
+        // where long rows wrap
         s.menu_width = 280.0;
         s.scroll.bar_width = 8.0;
         s.scroll.floating = true;
-        // Clear of a panel's edge.
+        // away from the panel's edge
         s.scroll.bar_outer_margin = 4.0;
     });
     color_style(ctx);
 }
 
-/// Give egui's style the colours of the moment.
 pub fn color_style(ctx: &egui::Context) {
     let t = tone();
     ctx.all_styles_mut(|style| {
@@ -55,7 +53,7 @@ fn color_visuals(v: &mut egui::Visuals, t: Tones) {
     v.selection.stroke = Stroke::new(1.0, t.live);
     v.slider_trailing_fill = true;
     v.window_shadow = egui::Shadow::NONE;
-    // Menus lie over the page, and need to be told apart from it.
+    // or menus are hard to tell from the page
     v.popup_shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(90) };
 }
 

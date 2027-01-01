@@ -1,19 +1,16 @@
-//! The search page: what Spotify finds for the text in the page's top row.
-
 use crate::ui::{keybinds::Action, prelude::*};
 
-/// Space between kinds of results.
 const SECTION: f32 = 34.0;
 
 #[derive(Default)]
 pub struct Search {
     pub text: String,
-    /// What was last looked for.
+    /// Last searched text
     pub sent: String,
-    /// When the text last changed, until it's looked for.
+    /// When the text changed, until it's searched
     pub edited: Option<Instant>,
     pub results: Option<SearchResults>,
-    /// The field wants focus.
+    /// Focus the field
     pub focus: bool,
 }
 
@@ -23,7 +20,7 @@ impl App {
         if self.search.text.trim().is_empty() {
             let mut how = "Songs, artists, albums and playlists.".to_owned();
             if let Some(keys) = self.keybinds.get(Action::Search) {
-                how += &format!(" {} brings you here from any page.", keys.text());
+                how += &format!(" {} opens this from any page.", keys.text());
             }
             page_title(ui, "Search Spotify");
             quiet(ui, &how);
@@ -60,7 +57,7 @@ impl App {
         self.search.results = Some(res);
     }
 
-    /// Look for what's typed, once there's a pause in the typing.
+    /// Waits for a pause in typing.
     fn send_search(&mut self, ui: &Ui) {
         let Some(edited) = self.search.edited else { return };
         if edited.elapsed() <= Duration::from_millis(350) {

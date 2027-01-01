@@ -1,5 +1,3 @@
-//! The services lyrics come from, and what asking them has in common.
-
 pub mod lrc_red;
 pub mod lrclib;
 pub mod spotify;
@@ -11,12 +9,11 @@ use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use std::{sync::OnceLock, time::Duration};
 
-/// A web link and an email address for whoever publishes this build of Feather, like
-/// "https://example.org; me@example.org". lrc.red only wants requests that carry both, so it's
-/// left out while this is empty.
+/// Link and email of whoever publishes this build, like "https://example.org; me@example.org".
+/// lrc.red wants both in every request, so it's skipped while this is empty.
 pub const CONTACT: &str = "";
 
-/// Services in the order they're preferred when their lyrics are equally detailed.
+/// In order of preference, if they're equally detailed
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Source {
     Unison,
@@ -38,7 +35,7 @@ fn client() -> &'static Client {
     })
 }
 
-/// Ask for JSON; `None` when the service has nothing for this song.
+/// `None` if it doesn't have the song
 async fn ask(url: &str, query: &[(&str, &str)]) -> Result<Option<Value>> {
     let query: Vec<_> = query.iter().filter(|(_, v)| !v.is_empty()).collect();
     let r = client().get(url).query(&query).send().await?;
@@ -48,7 +45,7 @@ async fn ask(url: &str, query: &[(&str, &str)]) -> Result<Option<Value>> {
     Ok(Some(r.error_for_status()?.json().await?))
 }
 
-/// "Song - Remastered 2011" / "Song (feat. X)" -> "Song", for a looser second lookup.
+/// "Song - Remastered 2011" and "Song (feat. X)" to "Song"
 fn plain_title(name: &str) -> String {
     let mut n = name;
     for cut in [" - ", " (feat", " (with", " [feat", " (Feat"] {
@@ -59,12 +56,12 @@ fn plain_title(name: &str) -> String {
     n.trim().to_owned()
 }
 
-/// Letters and digits only, in lowercase, to compare titles and names.
+/// Lowercase letters and digits only, for comparing
 fn fold(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-/// Whether an answer is for this song: the same title and an artist in common.
+/// Same title and at least one artist
 fn same_song(t: &Track, title: &str, artist: &str) -> bool {
     let (a, b) = (fold(&plain_title(&t.name)), fold(&plain_title(title)));
     let titles = if a.is_empty() || b.is_empty() { t.name.trim() == title.trim() } else { a == b };
@@ -81,12 +78,10 @@ fn album_name(t: &Track) -> &str {
     t.album.as_ref().map(|a| a.name.as_str()).unwrap_or("")
 }
 
-/// The song's length in whole seconds, as the services want it.
 fn seconds(t: &Track) -> String {
     (t.duration_ms / 1000).to_string()
 }
 
-/// Untimed lyrics, line by line.
 fn plain_lines(text: &str) -> Vec<String> {
     text.lines().map(|s| s.trim().to_owned()).collect()
 }
@@ -106,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn titles_lose_their_extras() {
+    fn plain_titles() {
         assert_eq!(plain_title("Song - Remastered 2011"), "Song");
         assert_eq!(plain_title("Song (feat. X)"), "Song");
     }

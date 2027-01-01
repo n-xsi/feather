@@ -1,12 +1,10 @@
-//! The volume: its slider in the bar, and what the full-screen player's has in common with it.
-
 use crate::ui::prelude::*;
 
-/// Up to this it's muted.
+/// Counts as muted
 const SILENT: f32 = 0.001;
 
 impl App {
-    /// A mute button centred on `at`, and a slider in `line` if that has room. The wheel works on both.
+    /// The slider only shows if `line` has room.
     pub(super) fn volume(&mut self, ui: &mut Ui, at: Pos2, line: Rect) {
         let v = self.pb.volume;
         let tip = if v > SILENT { "Mute" } else { "Unmute" };
@@ -18,7 +16,7 @@ impl App {
         self.wheel_volume(ui, mute.hovered() || on_slider);
     }
 
-    /// Returns whether the pointer is on it.
+    /// Returns whether it's hovered.
     fn volume_slider(&mut self, ui: &mut Ui, line: Rect) -> bool {
         let id = Id::unique("bar-volume");
         let resp = ui.interact(line, id, Sense::click_and_drag()).on_hover_cursor(CursorIcon::PointingHand);
@@ -37,7 +35,6 @@ impl App {
         resp.hovered()
     }
 
-    /// The wheel changes the volume while the pointer is `over` it.
     pub fn wheel_volume(&mut self, ui: &Ui, over: bool) {
         let wheel = if over { ui.input(|i| i.smooth_scroll_delta.y) } else { 0.0 };
         if wheel != 0.0 {
@@ -53,7 +50,7 @@ impl App {
         }
     }
 
-    /// Mute, or go back to how loud it was before.
+    /// Goes back to the volume from before.
     pub fn toggle_mute(&mut self) {
         if self.pb.volume > SILENT {
             self.vol_before_mute = self.pb.volume;
@@ -64,7 +61,7 @@ impl App {
     }
 }
 
-/// Where the pointer is on a slider, while it's pressed on it.
+/// Pointer position while a slider is pressed
 pub fn slid_to(slider: &Response) -> Option<Pos2> {
     let held = slider.is_pointer_button_down_on() || slider.dragged();
     slider.interact_pointer_pos().filter(|_| held)

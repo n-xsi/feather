@@ -1,5 +1,3 @@
-//! What plays where, and starting it.
-
 use super::{Api, urlencode};
 use crate::{soloist::DEVICE_NAME, spotify::Device};
 use anyhow::Result;
@@ -7,7 +5,7 @@ use reqwest::Method;
 use serde_json::json;
 
 impl Api {
-    /// Soloist's id in the user's Spotify Connect device list.
+    /// In the user's list of Connect devices
     pub async fn device_id(&self) -> Option<String> {
         let v = self.get("/me/player/devices").await.ok()?;
         v.get("devices")?.as_array()?.iter().find_map(|d| {
@@ -15,7 +13,7 @@ impl Api {
         })
     }
 
-    /// The device playing, if any and if it isn't Feather's.
+    /// None if it's ours
     pub async fn playing_device(&self) -> Result<Option<Device>> {
         let v = self.get("/me/player").await?;
         let Some(d) = v.get("device") else { return Ok(None) };
@@ -27,7 +25,7 @@ impl Api {
         Ok(Some(Device { name, kind: text("type").to_lowercase() }))
     }
 
-    /// Start these songs on Soloist through the Web API: Soloist's own `play` only takes one.
+    /// Through the Web API, because Soloist's own `play` only takes one song.
     pub async fn start_playback(&self, device: Option<&str>, uris: &[String]) -> Result<()> {
         let url = match device {
             Some(d) => format!("/me/player/play?device_id={}", urlencode(d)),

@@ -1,13 +1,10 @@
-//! The menus of songs, and the entries they share.
-
 use crate::ui::{open::show_in_folder, prelude::*, rows::album_route, sidebar::LibKind, tracks::List};
 
 impl App {
-    /// What can be done with song `i` of a list.
     pub fn track_menu(&mut self, ui: &mut Ui, list: List, i: usize) {
         let t = &list.tracks[i];
         self.play_items(ui, list.key, list.tracks, i);
-        // (Only songs on Spotify have an id; files can't be added to its playlists.)
+        // files have no id
         if !t.id.is_empty() {
             sub_menu(ui, ic::LIST, "Add to playlist", |ui| self.add_to_items(ui, t, list.editing));
         }
@@ -27,7 +24,6 @@ impl App {
         self.like_item(ui, t, list.key);
     }
 
-    /// Play song `i` of a list, or put it in the queue.
     pub fn play_items(&mut self, ui: &mut Ui, key: &str, tracks: &[Track], i: usize) {
         if menu_pick(ui, ic::PLAY, "Play") {
             self.acts.push(Act::play(key, tracks, i));
@@ -40,7 +36,6 @@ impl App {
         }
     }
 
-    /// Go to a song's artist, or its album.
     pub fn go_items(&mut self, ui: &mut Ui, t: &Track) {
         if let Some(a) = t.artists.first().filter(|a| !a.id.is_empty())
             && menu_pick(ui, ic::PERSON, "Go to artist")
@@ -54,7 +49,6 @@ impl App {
         }
     }
 
-    /// Add a song to Liked Songs, or remove it.
     pub fn like_item(&mut self, ui: &mut Ui, t: &Track, key: &str) {
         let Some(on) = self.liked(t, key) else { return };
         let (glyph, label) =
@@ -64,7 +58,7 @@ impl App {
         }
     }
 
-    /// Copy the link of a page of Spotify's website ("album/ID").
+    /// `page` is like "album/ID".
     pub fn copy_item(&mut self, ui: &mut Ui, page: &str) {
         if menu_pick(ui, ic::COPY, "Copy link") {
             ui.ctx().copy_text(format!("https://open.spotify.com/{page}"));
@@ -72,8 +66,7 @@ impl App {
         }
     }
 
-    /// The playlists a song can be added to, in the sidebar's order. `open` is the playlist it's
-    /// being added from, which is left out.
+    /// In the sidebar's order, without the playlist that's `open`
     fn add_to_items(&mut self, ui: &mut Ui, t: &Track, open: Option<&str>) {
         let lists: Vec<(String, String)> = self
             .sorted_items(Some(LibKind::Playlist), "", 64)
@@ -94,7 +87,6 @@ impl App {
         });
     }
 
-    /// Move or remove song `i` of a playlist the user can change.
     fn edit_items(&mut self, ui: &mut Ui, id: &str, tracks: &[Track], i: usize) {
         let t = &tracks[i];
         let last = tracks.len() - 1;
@@ -114,7 +106,7 @@ impl App {
                 }
             });
         }
-        // The Web API removes songs by URI, which doesn't work for local files.
+        // the Web API can't remove local files
         if !t.is_local {
             let copies = tracks.iter().filter(|x| x.uri == t.uri).count();
             let label = match copies {

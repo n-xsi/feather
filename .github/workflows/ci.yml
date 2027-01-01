@@ -18,7 +18,7 @@ jobs:
       - run: cargo test --release --locked
 
   linux:
-    # The oldest supported Ubuntu, so the build runs on older distributions too (glibc).
+    # the oldest one GitHub has, for its glibc
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +28,7 @@ jobs:
       - run: cargo build --release --locked
       - run: cargo test --release --locked
 
-      # Start the preview on a virtual display (software Vulkan) and keep a screenshot.
+      # start it on a virtual display and keep a screenshot
       - name: Smoke test
         run: |
           sudo apt-get install -y xvfb libxkbcommon-x11-0 libegl1 libgl1-mesa-dri mesa-vulkan-drivers imagemagick fonts-noto-cjk
@@ -40,7 +40,7 @@ jobs:
           sleep 25
           import -window root preview.png
           cat ~/.cache/feather-player-preview/feather-preview.log 2>/dev/null || true
-          # Still running after 25 seconds, or the test fails.
+          # fails if it isn't running after 25 seconds
           kill "$app"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -68,7 +68,6 @@ jobs:
           name: macos-dmg
           path: Feather.dmg
 
-  # Arch Linux: build and install from source with packaging/arch/PKGBUILD, as users would.
   arch:
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -82,11 +81,10 @@ jobs:
           useradd -m builder
           chown -R builder "$GITHUB_WORKSPACE"
           cd packaging/arch
-          # Installing the dependencies also checks that each one exists in Arch's repositories.
+          # also checks that Arch has all the dependencies
           (. ./PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}")
           sudo -u builder makepkg -f --noconfirm
-          # Install it as an update of the package's old name (before 0.6.0), from a repository that
-          # still has that name too: pacman should swap the two.
+          # over the package from before 0.6.0, pacman should swap them
           mkdir /old /repo && chown builder /old
           printf 'pkgname=resona\npkgver=0.5.6\npkgrel=1\narch=(any)\n' > /old/PKGBUILD
           (cd /old && sudo -u builder makepkg --noconfirm && pacman -U --noconfirm resona-*.pkg.tar.zst)

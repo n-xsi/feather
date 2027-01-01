@@ -1,19 +1,17 @@
-//! The card at the foot of the sidebar: another device has the music, or the player needs something
-//! before it can play.
+//! The card at the bottom of the sidebar, when another device has the music or something needs to
+//! be set up.
 
 use crate::ui::{device::paint_device, prelude::*, settings::SettingsTab};
 
 struct Notice {
     title: String,
     line: String,
-    /// Spotify's word for the device that has the music, if another one does.
+    /// Kind of the other device
     device: Option<String>,
-    /// What can be done about it.
     act: Option<(&'static str, Act)>,
 }
 
 impl App {
-    /// What there is to say, if anything.
     fn notice(&self) -> Option<Notice> {
         if let Some(name) = self.other_device() {
             return Some(Notice {
@@ -24,22 +22,20 @@ impl App {
             });
         }
         let (title, line) = match &self.engine.state {
-            EngineState::NeedKey => ("Add your Soloist key", "Spotify's player needs it before it can play."),
-            EngineState::Unpaired => (
-                "Pick \"Feather\" in Spotify",
-                "Once: open Spotify on your phone or computer and tap the devices icon.",
-            ),
+            EngineState::NeedKey => ("Add your Soloist key", "Spotify's player needs it to play music."),
+            EngineState::Unpaired => {
+                ("Pick \"Feather\" in Spotify", "Open Spotify on your phone or computer and tap the devices icon.")
+            }
             EngineState::Failed(e) => ("The player stopped", e.as_str()),
             EngineState::Downloading => ("Getting the player", "Downloading it from Spotify."),
             _ => return None,
         };
-        // (A download takes care of itself.)
+        // a download doesn't need anything
         let act =
             (self.engine.state != EngineState::Downloading).then_some(("Open settings", Act::Go(Route::Settings)));
         Some(Notice { title: title.into(), line: line.into(), device: None, act })
     }
 
-    /// Do what a notice offers.
     fn heed(&mut self, act: Act) {
         if matches!(act, Act::Go(Route::Settings)) {
             self.settings_page.tab = SettingsTab::Playback;
@@ -47,7 +43,7 @@ impl App {
         self.acts.push(act);
     }
 
-    /// Draws the notice as a card. Returns the height it took.
+    /// Returns its height.
     pub(super) fn side_notice(&mut self, ui: &mut Ui, rect: Rect) -> f32 {
         let Some(n) = self.notice() else { return 0.0 };
         let w = rect.width() - 22.0;
@@ -74,7 +70,7 @@ impl App {
         h + 8.0
     }
 
-    /// The notice on the rail: a button that does what it offers. Returns the height it took.
+    /// For the rail, just a button. Returns its height.
     pub(super) fn rail_notice(&mut self, ui: &mut Ui, rect: Rect) -> f32 {
         let Some(n) = self.notice() else { return 0.0 };
         let c = pos2(rect.center().x, rect.bottom() - 24.0);

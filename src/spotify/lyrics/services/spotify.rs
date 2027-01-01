@@ -1,4 +1,4 @@
-//! Spotify's own lyrics, for those who've connected its services.
+//! Needs the second sign-in.
 
 use crate::{
     model::Track,
@@ -39,7 +39,7 @@ fn read(answer: Msg) -> Lyrics {
     Lyrics::with(tidy(lines), plain).credited(&[("Spotify", "https://open.spotify.com")])
 }
 
-/// A line's text with the times of its syllables, which come as numbers of characters.
+/// Syllables come as a number of characters.
 fn lane(line: Msg, text: &str) -> Lane {
     let mut words = Vec::new();
     let mut chars = text.chars();
@@ -47,7 +47,7 @@ fn lane(line: Msg, text: &str) -> Lane {
         let part: String = chars.by_ref().take(s.int(3) as usize).collect();
         words.push(Word { start: s.int(1), end: s.int(2), text: part });
     }
-    // Anything the timings don't cover goes with the last word.
+    // the rest goes to the last word
     if let Some(w) = words.last_mut() {
         w.text.extend(chars);
     }
@@ -60,7 +60,7 @@ mod tests {
     use crate::spotify::proto::Out;
 
     #[test]
-    fn spotify_lines_and_syllables() {
+    fn spotify_syllables() {
         let line = |start, end, text: &str, sy: &[(u64, u64, u64)]| {
             sy.iter().fold(Out::default().int(1, start).int(2, end).text(3, text), |o, s| {
                 o.msg(4, Out::default().int(1, s.0).int(2, s.1).int(3, s.2))
@@ -75,7 +75,7 @@ mod tests {
         assert_eq!(l.lines[0].main.timings(), [(1000, 1300, "Hé "), (1300, 2000, "you")]);
         assert_eq!((l.lines[0].end, l.lines.len()), (2500, 2));
         assert_eq!(l.plain, ["Hé you", "", "Bye"]);
-        // Without times, only the text is used.
+        // no times, just text
         let l = read(Msg(&Out::default().msg(1, Out::default().msg(2, line(0, 0, "Hey", &[]))).0));
         assert!(l.found && l.lines.is_empty());
         assert!(!read(Msg(&[])).found);

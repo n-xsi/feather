@@ -1,17 +1,15 @@
-//! A cover's main colours.
-
 use eframe::egui;
 
-/// Red, green and blue, 0..1 (sRGB).
+/// sRGB, 0..1
 type Rgb = [f32; 3];
 
-/// Four colours from a cover, most prominent first.
+/// Most prominent first
 pub type Palette = [Rgb; 4];
 
-/// Greys, for songs without a cover.
+/// For songs without a cover
 pub const DEFAULT_PALETTE: Palette = [[0.42; 3], [0.20; 3], [0.32; 3], [0.12; 3]];
 
-/// Picks a cover's main colours, favouring colourful ones.
+/// Prefers colourful ones.
 pub fn palette_of(img: &egui::ColorImage) -> Palette {
     let px: Vec<Rgb> = img
         .pixels()
@@ -29,11 +27,10 @@ pub fn palette_of(img: &egui::ColorImage) -> Palette {
     std::array::from_fn(|i| tame(groups[i % groups.len()].0))
 }
 
-/// Sorts pixels into six groups of similar ones (a small k-means). Returns each group's average
-/// colour and its size.
+/// k-means with six groups. Returns the average colour and size of each.
 fn groups(px: &[Rgb]) -> Vec<(Rgb, usize)> {
     let distance = |a: &Rgb, b: &Rgb| (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2);
-    // Start from spread-out pixels: the mean, then each time the pixel farthest from all picks.
+    // start with the mean, then always the pixel farthest from the others
     let n = px.len() as f32;
     let mean = px.iter().fold([0.0; 3], |m, p| [m[0] + p[0] / n, m[1] + p[1] / n, m[2] + p[2] / n]);
     let mut groups = vec![(mean, 0)];
@@ -67,8 +64,8 @@ fn saturation(c: &Rgb) -> f32 {
     if hi <= 0.0 { 0.0 } else { (hi - lo) / hi }
 }
 
-/// A colour that works behind text: dull ones lifted a little so the wash isn't muddy, and none
-/// so bright that a white cover washes out the lyrics (its hue stays).
+/// For behind text. Dull colours get lighter, or it looks muddy. Bright ones get darker, or a white
+/// cover washes out the lyrics.
 fn tame(c: Rgb) -> Rgb {
     let grey = (c[0] + c[1] + c[2]) / 3.0;
     let boost = match saturation(&c) {
