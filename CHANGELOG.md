@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.4
+
+- The queue is down to two lists: your queue, and what's next from the album, playlist or song you played. It
+  was hard to tell the old three apart.
+- Similar songs are closer to what you played. They used to be mixed with your own top songs.
+- They also play when an album or playlist ends. The music used to stop there. The setting is called Autoplay
+  now, it was Radio.
+- A song from History is followed by similar songs, not by the rest of your history.
+- Spotify's own playlists, like New Music Friday and Discover Weekly, show up in your library and in search.
+  Home has two more rows, with new releases. You need to have Spotify's home page connected for these, in
+  Settings > Account.
+
 ## 0.7.3
 
 - Artist pages: when songs failed to load, All songs stayed empty for a day. It says why now, and tries again
