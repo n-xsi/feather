@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- Discography: albums, singles, compilations and so on are tabs now, not a dropdown.
+- Moved the logo, search bar and window buttons up. There was too much empty space above them.
+- Windows: opening Feather while it's already running shows the open window. It used to start a second copy,
+  and the two kept stopping each other.
+
 ## 0.7.1
 
 - **Media controls on the Mac.** The media keys, Control Center and AirPods now play, pause and skip.
