@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- Artist pages: when songs failed to load, All songs stayed empty for a day. It says why now, and tries again
+  when you open it.
+- Reworded the setup on the first start, the settings and a few other texts.
+
 ## 0.7.2
 
 - Discography: albums, singles, compilations and so on are tabs now, not a dropdown.
