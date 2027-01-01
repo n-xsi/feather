@@ -1,73 +1,118 @@
-/* Feather's look on the web, after the app's (src/ui/theme, src/ui/tint.rs): black, white and grey
-   until a cover brings its colour. Buttons are neutral, and nothing has a border or a glow. */
-
-/* The tint. a and b are the cover's hue in OKLab, shorter the greyer the cover is; k is how
-   colourful it is, 0 to 1. useTint.ts sets them. */
-@property --a {
-  syntax: '<number>';
+/* The colours of the cover that's playing. Registered, so they fade from one song to the next. */
+@property --cover-1 {
+  syntax: '<color>';
   inherits: true;
-  initial-value: 0;
+  initial-value: #3c3c3f;
 }
-@property --b {
-  syntax: '<number>';
+@property --cover-2 {
+  syntax: '<color>';
   inherits: true;
-  initial-value: 0;
+  initial-value: #4e4e52;
 }
-@property --k {
-  syntax: '<number>';
+@property --cover-3 {
+  syntax: '<color>';
   inherits: true;
-  initial-value: 0;
+  initial-value: #5f5f63;
+}
+@property --dim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c6c6c8;
 }
 
 :root {
-  --a: 0;
-  --b: 0;
-  --k: 0;
+  --cover-1: #3c3c3f;
+  --cover-2: #4e4e52;
+  --cover-3: #5f5f63;
+  --dim: #c6c6c8;
 
-  /* The tones without a tint, which is all that browsers without oklab() get. */
-  --frame: #161616;
-  --page: #1f1f1f;
-  --hover: #282828;
-  --raised: #2e2e2e;
-  --lifted: #3a3a3a;
-  --other: #747474;
-  --faint: #8d8d8d;
-  --dim: #acacac;
-  --live: #e8e8e8;
+  --text: #f4f4f6;
+  --ink: #141416;
+  --page: #0c0c0d;
+  --raised: rgb(255 255 255 / 0.07);
+  --button: #2b2b2e;
+  --button-hover: #3a3a3e;
+  --line: rgb(255 255 255 / 0.35);
 
-  --text: #f3f3f6;
-  --ink: #161618;
-
-  /* Corners by role: pictures of the window and panels, buttons and fields, keys. */
-  --r-panel: 14px;
-  --r-ctrl: 10px;
+  --r-window: 14px;
+  --r-ctrl: 12px;
   --r-key: 6px;
 
   --font: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
   --mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
-  /* Pictures of the window are as wide as the page and 5/8 as high: this leaves room around them. */
-  --wide: clamp(960px, 120svh, 1120px);
+
+  /* narrower on short screens, so the first picture and the covers fit */
+  --wide: clamp(900px, 198svh - 424px, 1160px);
   --gutter: clamp(20px, 4vw, 60px);
-  --column-gap: clamp(2.5rem, 6vw, 5.5rem);
+  --header: 84px;
+
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --fade: 0.8s cubic-bezier(0.4, 0, 0.6, 1);
+  --slow: 0.9s cubic-bezier(0.4, 0, 0.4, 1);
 
   transition:
-    --a var(--fade),
-    --b var(--fade),
-    --k var(--fade);
+    --cover-1 var(--slow),
+    --cover-2 var(--slow),
+    --cover-3 var(--slow),
+    --dim var(--slow);
 }
 
-@supports (color: oklab(0 0 0)) {
+@supports (color: color-mix(in oklab, red, blue)) {
   :root {
-    --frame: oklab(0.2 calc(var(--a) * 0.03) calc(var(--b) * 0.03));
-    --page: oklab(0.24 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --hover: oklab(0.275 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
-    --raised: oklab(0.302 calc(var(--a) * 0.021) calc(var(--b) * 0.021));
-    --lifted: oklab(0.347 calc(var(--a) * 0.023) calc(var(--b) * 0.023));
-    --other: oklab(0.56 calc(var(--a) * 0.02) calc(var(--b) * 0.02));
-    --faint: oklab(0.645 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --dim: oklab(0.745 calc(var(--a) * 0.018) calc(var(--b) * 0.018));
-    --live: oklab(calc(0.93 - 0.13 * var(--k)) calc(var(--a) * 0.115) calc(var(--b) * 0.115));
+    --page: color-mix(in oklab, var(--cover-1) 7%, #0b0b0c);
+    --button: color-mix(in oklab, var(--cover-1) 24%, #252528);
+    --button-hover: color-mix(in oklab, var(--cover-1) 30%, #36363a);
+    /* stops for a gradient that ends in the page, without a visible edge */
+    --fade:
+      var(--page), color-mix(in oklab, var(--page) 88%, transparent) 20%,
+      color-mix(in oklab, var(--page) 50%, transparent) 50%, color-mix(in oklab, var(--page) 12%, transparent) 80%,
+      transparent;
+    /* the same for a round one */
+    --spot-1:
+      color-mix(in oklab, var(--cover-1) 96%, transparent), color-mix(in oklab, var(--cover-1) 45%, transparent) 45%,
+      color-mix(in oklab, var(--cover-1) 13%, transparent) 75%, transparent;
+    --spot-2:
+      color-mix(in oklab, var(--cover-2) 88%, transparent), color-mix(in oklab, var(--cover-2) 41%, transparent) 45%,
+      color-mix(in oklab, var(--cover-2) 12%, transparent) 75%, transparent;
+    --spot-3:
+      color-mix(in oklab, var(--cover-3) 40%, transparent), color-mix(in oklab, var(--cover-3) 19%, transparent) 45%,
+      color-mix(in oklab, var(--cover-3) 6%, transparent) 75%, transparent;
+  }
+}
+
+/* what src/ui/palette.rs takes from these covers, some of it lighter */
+:root[data-song='green'] {
+  --cover-1: #1c896c;
+  --cover-2: #396549;
+  --cover-3: #5f8a61;
+  --dim: #c1d6cd;
+}
+:root[data-song='gold'] {
+  --cover-1: #99630f;
+  --cover-2: #997a30;
+  --cover-3: #998140;
+  --dim: #dbceb5;
+}
+:root[data-song='red'] {
+  --cover-1: #761e1c;
+  --cover-2: #99382f;
+  --cover-3: #99685b;
+  --dim: #e0c8c4;
+}
+:root[data-song='blue'] {
+  --cover-1: #0f3a60;
+  --cover-2: #1d5a86;
+  --cover-3: #61655f;
+  --dim: #c2cdd6;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --header: 128px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --slow: 0s;
   }
 }

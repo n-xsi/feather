@@ -1,64 +1,52 @@
 <template>
-  <footer class="foot">
-    <div class="wrap foot-row">
-      <div class="small">
-        <p>
-          Feather is free and open source under the MIT license. It’s an independent project, not affiliated with or
-          endorsed by Spotify.
-        </p>
-        <p>Album covers, artist photos and lyrics belong to their owners.</p>
-      </div>
+  <footer class="light">
+    <div class="wrap row">
+      <p>Made by <a href="https://nxsi.dev">nxsi</a>. MIT license. Not affiliated with Spotify.</p>
       <ul>
         <li><a :href="REPO_URL">Source code</a></li>
         <li><a :href="`${REPO_URL}/releases`">All releases</a></li>
-        <li><NuxtLink to="/changelog">Changelog</NuxtLink></li>
         <li><a :href="`${REPO_URL}/issues`">Report a problem</a></li>
       </ul>
+      <p>Album covers and artist photos belong to their owners.</p>
     </div>
   </footer>
 </template>
 
 <style scoped>
-.foot {
-  margin-top: clamp(5rem, 4rem + 3vw, 7rem);
-  padding: 2.5rem 0 3rem;
-  background: var(--frame);
+footer {
+  padding: 5.5rem 0 2.25rem;
+  color: var(--dim);
+  font-size: 0.9375rem;
+  isolation: auto;
 }
 
-.foot-row {
+/* reaches up behind the end of the page */
+footer::before {
+  top: -26rem;
+  background:
+    radial-gradient(60vw 460px at 96% 104%, color-mix(in oklab, var(--cover-2) 62%, transparent), transparent),
+    radial-gradient(54vw 480px at 0% 96%, color-mix(in oklab, var(--cover-1) 54%, transparent), transparent),
+    color-mix(in oklab, var(--cover-1) 20%, var(--page));
+}
+
+footer::after {
+  inset: calc(-26rem - 1px) 0 auto;
+  height: 341px;
+  background: linear-gradient(var(--fade));
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2rem 4rem;
+  gap: 0.25rem 3rem;
 }
 
-.small {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 62ch;
-  color: var(--faint);
-  font-size: 0.94rem;
-}
-
-.foot ul {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-content: start;
-  gap: 0.5rem 3rem;
-}
-
-.foot ul a {
-  color: var(--dim);
-  text-decoration: none;
-}
-
-.foot ul a:hover {
-  color: var(--text);
-}
-
-@media (max-width: 640px) {
-  .foot ul {
-    column-gap: 2.5rem;
-  }
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0;
+  list-style: none;
 }
 </style>

@@ -8,13 +8,6 @@ const size = (n: number) => (n >= 1_048_576 ? megabytes(n) : `${Math.max(1, Math
 
 <template>
   <table>
-    <thead class="sr">
-      <tr>
-        <th>Name</th>
-        <th>Size</th>
-        <th>Updated</th>
-      </tr>
-    </thead>
     <tbody>
       <tr v-for="f in files" :key="f.name">
         <td>
@@ -23,7 +16,7 @@ const size = (n: number) => (n >= 1_048_576 ? megabytes(n) : `${Math.max(1, Math
           >
         </td>
         <td class="num">{{ size(f.size) }}</td>
-        <td class="num">{{ shortDate(f.updated) }}</td>
+        <td class="num date">{{ shortDate(f.updated) }}</td>
       </tr>
     </tbody>
   </table>
@@ -31,36 +24,25 @@ const size = (n: number) => (n >= 1_048_576 ? megabytes(n) : `${Math.max(1, Math
 
 <style scoped>
 table {
-  width: 100%;
   border-collapse: collapse;
 }
 
 td {
-  padding: 0 0 0.55rem;
+  padding: 0.15rem 2rem 0.15rem 0;
   vertical-align: top;
 }
 
-td a {
-  text-decoration: none;
-}
-
-td a:hover {
-  text-decoration: underline;
-}
-
-td code {
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
 td + td {
-  padding-left: 1.5rem;
+  color: var(--dim);
   text-align: right;
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
-  td:last-child {
+@media (max-width: 720px) {
+  td {
+    padding-right: 1rem;
+  }
+  .date {
     display: none;
   }
 }

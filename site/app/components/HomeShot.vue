@@ -1,82 +1,90 @@
 <script setup lang="ts">
-// The app's home page, and covers to play: each gives the window, and this page, its colours.
-const songs: { tint: Tint; title: string; artist: string }[] = [
-  { tint: 'grey', title: 'kiss me', artist: 'Ariana Grande' },
-  { tint: 'red', title: 'Illegal', artist: 'PinkPantheress' },
-  { tint: 'gold', title: 'Chicago', artist: 'Michael Jackson' },
-  { tint: 'green', title: 'Happiness', artist: 'Rex Orange County' },
-  { tint: 'blue', title: 'BIRDS OF A FEATHER', artist: 'Billie Eilish' },
-]
+const song = useSong()
+const picked = ref(song.value)
+const playing = computed(() => songs.find((s) => s.id === picked.value)!)
 
-const root = ref<HTMLElement | null>(null)
-const picked = ref<Tint>('grey')
-// The picture follows once it has loaded. The others start loading when someone reaches for the covers.
-const shown = ref<Tint>('grey')
-const all = ref(false)
-useTint(root, () => shown.value)
+// the second song comes on by itself, unless someone picks one first
+let next: ReturnType<typeof setTimeout> | undefined
+const moved = useState('moved', () => false)
 
-watch(picked, async (tint) => {
-  all.value = true
-  await nextTick()
-  await root.value?.querySelector<HTMLImageElement>(`[data-tint=${tint}]`)?.decode().catch(() => {})
-  if (picked.value === tint) shown.value = tint
-})
+function shown(s: Song) {
+  song.value = s
+  if (moved.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  clearTimeout(next)
+  next = setTimeout(() => (picked.value = 'green'), 2200)
+}
+
+function stay() {
+  moved.value = true
+  clearTimeout(next)
+}
+watch(picked, stay)
+onUnmounted(stay)
+
+// a cover can be clicked before this script has loaded
+const early = import.meta.client && document.querySelector<HTMLInputElement>('[name=song]:checked')?.value
+onMounted(() => early && (picked.value = early as Song))
 </script>
 
 <template>
-  <section ref="root" class="wrap">
-    <ShotStack class="window">
-      <template v-for="s in songs" :key="s.tint">
-        <AppShot
-          v-if="all || s.tint === 'grey'"
-          :name="`home-${s.tint}`"
-          :data-tint="s.tint"
-          :class="{ on: shown === s.tint }"
-          :first="s.tint === 'grey'"
-          :alt="`Feather’s home page while ${s.title} plays: the library on the left, songs on repeat and Spotify’s mixes in the middle, what plays next on the right and the player along the bottom.`"
-        />
-      </template>
-    </ShotStack>
-
+  <div class="wrap hero">
+    <SongShot
+      class="window"
+      :song="picked"
+      name="home"
+      :alt="`Feather’s home page while ${playing.title} by ${playing.artist} plays`"
+      :width="2160"
+      :height="1090"
+      :widths="[1160, 2160]"
+      sizes="(min-width: 1260px) 1160px, 92vw"
+      :phone="[860, 1000]"
+      first
+      @shown="shown"
+    />
     <div class="under">
       <div>
-        <h2>A small, native Spotify client for Windows, Mac and Linux</h2>
-        <p class="lede">Its window takes its colours from the cover that’s playing. Pick another one to see.</p>
+        <h2>A light Spotify client for Windows, Mac and Linux</h2>
+        <p>Its colours come from the cover. Try one:</p>
       </div>
-      <fieldset @pointerenter="all = true" @focusin="all = true">
-        <legend class="sr">The song playing in the picture</legend>
-        <label v-for="s in songs" :key="s.tint" :title="`${s.title}, ${s.artist}`">
-          <input v-model="picked" type="radio" name="cover" :value="s.tint" />
-          <img :src="`/shots/cover-${s.tint}.webp`" width="144" height="144" :alt="`${s.title} by ${s.artist}`" />
+      <fieldset @pointerover="stay" @focusin="stay">
+        <legend class="sr">Song playing in the pictures</legend>
+        <label v-for="s in songs" :key="s.id" :title="`${s.title}, ${s.artist}`">
+          <input v-model="picked" type="radio" name="song" :value="s.id" />
+          <img :src="`/shots/cover-${s.id}.webp`" width="144" height="144" :alt="`${s.title} by ${s.artist}`" />
         </label>
       </fieldset>
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-/* As long as the page's colours take to change. */
-.window {
-  --time: 0.8s;
-  --curve: cubic-bezier(0.4, 0, 0.6, 1);
+.hero {
+  container-type: inline-size;
 }
 
 .under {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem 3rem;
-  margin-top: 1.6rem;
+  gap: 1.5rem 2rem;
+  margin-top: 1.9rem;
 }
 
-.under .lede {
-  max-width: 72ch;
+/* fits in one line next to the covers */
+h2 {
+  font-size: min(2rem, 2.7cqi);
+}
+
+p {
+  margin-top: 0.35rem;
+  color: var(--dim);
+  font-size: 1.0625rem;
 }
 
 fieldset {
   display: flex;
   flex: none;
-  gap: 0.7rem;
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -89,16 +97,16 @@ label {
 
 input {
   position: absolute;
-  opacity: 0;
   inset: 0;
   margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
 label img {
-  width: 3.4rem;
-  height: 3.4rem;
-  border-radius: 8px;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 9px;
   outline: 2px solid transparent;
   outline-offset: 3px;
   transition:
@@ -107,7 +115,7 @@ label img {
 }
 
 label:hover img {
-  outline-color: var(--other);
+  outline-color: var(--line);
 }
 
 label:active img {
@@ -122,17 +130,29 @@ input:focus-visible + img {
   outline-width: 4px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   .under {
     flex-direction: column;
     align-items: flex-start;
   }
+  h2 {
+    font-size: 2rem;
+  }
 }
 
 @media (max-width: 640px) {
+  h2 {
+    font-size: 1.75rem;
+  }
+}
+
+@media (max-width: 400px) {
+  fieldset {
+    gap: 0.65rem;
+  }
   label img {
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 3.4rem;
+    height: 3.4rem;
   }
 }
 </style>

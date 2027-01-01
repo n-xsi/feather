@@ -1,4 +1,3 @@
-// CHANGELOG.md, split into releases and rendered to HTML when the site is built.
 import { marked } from 'marked'
 
 export interface Entry {

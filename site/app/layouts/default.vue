@@ -1,6 +1,6 @@
 <template>
   <div class="site">
-    <a class="btn skip" href="#main">Skip to the page</a>
+    <a class="btn btn-main skip" href="#main">Skip to the page</a>
     <SiteHeader />
     <main id="main" tabindex="-1">
       <slot />
@@ -10,11 +10,12 @@
 </template>
 
 <style scoped>
-/* On a short page the footer still ends the window. */
 .site {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  isolation: isolate;
+  overflow-x: clip;
 }
 
 main {
@@ -25,7 +26,7 @@ main {
   position: fixed;
   top: 12px;
   left: 12px;
-  z-index: 20;
+  z-index: 2;
   translate: 0 -200%;
 }
 

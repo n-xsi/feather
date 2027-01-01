@@ -1,5 +1,3 @@
-// The latest release, looked up once when the site is built.
-
 export interface Release {
   version: string
   date: string
@@ -19,7 +17,7 @@ export default defineEventHandler(async (): Promise<Release> => {
     const r = await release('latest')
     const asset = (end: string) => r.assets?.find((a: any) => a.name.endsWith(end))
     const setup = asset('-setup.exe')
-    // The second names are what releases before 0.6.0 have. Later ones have both: old copies update from those.
+    // the second names are from before 0.6.0
     const zip = asset('-windows.zip') ?? asset('-windows-x64.zip')
     const linux = asset('-linux.zip') ?? asset('-linux-x86_64.zip')
     const mac = asset('-macos.dmg')
@@ -36,7 +34,7 @@ export default defineEventHandler(async (): Promise<Release> => {
       linuxSize: linux?.size ?? 0,
     }
   } catch {
-    // Offline: fall back to the version in Cargo.toml and the releases page.
+    // offline, or over GitHub's limit
     const cargo = await repoFile('Cargo.toml').catch(() => '')
     const version = cargo.match(/^version = "(.+)"/m)?.[1] ?? ''
     return {

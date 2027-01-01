@@ -8,7 +8,7 @@ async function copy() {
   try {
     await navigator.clipboard.writeText(props.text)
   } catch {
-    // No access to the clipboard: select the text, ready for Ctrl+C.
+    // not allowed: select it instead
     getSelection()?.selectAllChildren(code.value!)
     return
   }
@@ -34,15 +34,14 @@ async function copy() {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   border-radius: var(--r-ctrl);
-  background: var(--frame);
+  background: var(--raised);
 }
 
-/* Long commands scroll inside. */
 pre {
   padding: 0.8rem 1rem;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--lifted) transparent;
+  scrollbar-color: var(--line) transparent;
   line-height: 1.65;
 }
 
@@ -70,7 +69,7 @@ button {
 }
 
 button:hover {
-  background: var(--raised);
+  background: var(--button);
   color: var(--text);
 }
 </style>

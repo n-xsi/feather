@@ -1,23 +1,21 @@
 import type { Release } from '~~/server/api/release.get'
 
-/** The latest release (fetched when the site is built). */
 export function useRelease() {
   return useFetch<Release>('/api/release', { key: 'release' })
 }
 
-/** The visitor's system: Windows, unless it's known to be another one Feather runs on. */
+/** The visitor's system. Windows until the browser says otherwise. */
 export function useSystem() {
   const system = useState<'windows' | 'mac' | 'linux'>('system', () => 'windows')
   onMounted(() => {
     const agent = navigator.userAgent
-    // An iPad says it's a Mac, but has a touchscreen.
+    // iPads claim to be Macs, but have a touchscreen
     if (/Macintosh/.test(agent) && navigator.maxTouchPoints < 2) system.value = 'mac'
     else if (/Linux/.test(agent) && !/Android/.test(agent)) system.value = 'linux'
   })
   return system
 }
 
-/** The download offered first: the one for the visitor's system. */
 export function useDownload(rel: Ref<Release | undefined>) {
   const system = useSystem()
   return computed(() => {

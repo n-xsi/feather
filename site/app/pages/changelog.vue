@@ -2,42 +2,27 @@
 import type { Entry } from '~~/server/api/changelog.get'
 
 const { data: entries } = await useFetch<Entry[]>('/api/changelog', { key: 'changelog' })
-useHead({ title: 'Changelog, Feather' })
+useSeoMeta({ title: 'Changelog, Feather', description: 'What changed in each version of Feather.' })
 </script>
 
 <template>
-  <div class="wrap page">
-    <h1>Changelog</h1>
-    <p class="lede">
-      What changed in each version. Feather tells you when a new one is out. Downloads for every version are on
-      <a :href="`${REPO_URL}/releases`">GitHub</a>.
-    </p>
-    <article v-for="e in entries" :id="`v${e.version}`" :key="e.version">
-      <h2>
-        <a :href="`#v${e.version}`">{{ e.version }}</a>
-      </h2>
-      <div class="notes" v-html="e.html" />
-    </article>
+  <div class="light page">
+    <div class="wrap">
+      <h1>Changelog</h1>
+      <p>
+        Every version can still be downloaded from <a :href="`${REPO_URL}/releases`">GitHub</a>.
+      </p>
+      <article v-for="e in entries" :id="`v${e.version}`" :key="e.version" class="entry">
+        <h2>
+          <a :href="`#v${e.version}`">{{ e.version }}</a>
+        </h2>
+        <div v-html="e.html" />
+      </article>
+    </div>
   </div>
 </template>
 
 <style scoped>
-/* The version stays beside its notes while they scroll by. */
-article {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  margin-top: 3rem;
-  scroll-margin-top: 1rem;
-}
-
-h2 {
-  position: sticky;
-  top: 5.5rem;
-  align-self: start;
-  font-size: 1.25rem;
-  line-height: 1.3;
-}
-
 h2 a {
   text-decoration: none;
 }
@@ -46,23 +31,7 @@ h2 a:hover {
   text-decoration: underline;
 }
 
-.notes {
-  max-width: 68ch;
-  color: var(--dim);
-}
-
-.notes :deep(li + li) {
-  margin-top: 0.6rem;
-}
-
-@media (max-width: 760px) {
-  article {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-    margin-top: 2.5rem;
-  }
-  h2 {
-    position: static;
-  }
+article :deep(li + li) {
+  margin-top: 0.4rem;
 }
 </style>
