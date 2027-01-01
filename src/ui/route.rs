@@ -16,6 +16,7 @@ pub enum Route {
     Local,
     Queue,
     History,
+    Profile,
 }
 
 impl Route {

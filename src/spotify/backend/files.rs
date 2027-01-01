@@ -77,7 +77,7 @@ impl Backend {
         }
         if let Some(e) = &error {
             let name = self.pb.track.as_ref().map(|t| t.name.as_str()).unwrap_or_default();
-            log::warn!("local file \"{name}\": {e}");
+            log::warn!("local file \"{}\": {e}", self.unless_private(name));
             self.toast(format!("Couldn't play \"{name}\""));
         }
         let again = self.pb.repeat == Repeat::One && error.is_none();

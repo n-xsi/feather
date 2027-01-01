@@ -79,10 +79,15 @@ impl Backend {
         }
     }
 
+    pub(super) fn load_home(&self) {
+        let private = self.settings.private.clone();
+        self.spawn(|a| async move { a.home(&private).await });
+    }
+
     fn open_home(&mut self) {
         if self.home_at.is_none_or(|t| t.elapsed() > HOME_EVERY) {
             self.home_at = Some(Instant::now());
-            self.spawn(|a| async move { a.home().await });
+            self.load_home();
             self.spawn_quiet(|a| async move { a.home_shelves().await });
         }
     }

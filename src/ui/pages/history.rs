@@ -8,6 +8,8 @@ use crate::{
 };
 use chrono::{DateTime, Datelike, Local, NaiveDate};
 
+const PRIVATE: &str = "Private mode is on, so new songs aren't added.";
+
 /// Newest first
 #[derive(Default)]
 pub struct History {
@@ -25,9 +27,14 @@ impl App {
         }
         ui.spacing_mut().item_spacing.y = 0.0;
         page_title(ui, "Recently played");
+        let private = self.settings.private.on();
         if self.history.plays.is_empty() {
             let how = concat!("Songs show up here after 30 seconds. The list is only saved on this ", computer!(), ".");
-            return empty(ui, "No songs yet", how);
+            return empty(ui, "No songs yet", if private { PRIVATE } else { how });
+        }
+        if private {
+            quiet(ui, PRIVATE);
+            ui.add_space(20.0);
         }
 
         // put back below

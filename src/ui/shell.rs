@@ -124,6 +124,7 @@ impl App {
             Route::Local => self.page_local(ui),
             Route::Queue => self.page_queue(ui),
             Route::History => self.page_history(ui),
+            Route::Profile => self.page_profile(ui),
             Route::Search => self.page_search(ui),
             Route::Artist(id) => self.page_artist(ui, &id),
             r @ (Route::Liked | Route::Playlist(_) | Route::Album(_)) => {

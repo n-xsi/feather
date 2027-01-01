@@ -1,4 +1,4 @@
-//! The picture behind the top of the artist page.
+//! The picture behind the top of artist and profile pages.
 
 use crate::{
     art::art_uri,
@@ -20,7 +20,14 @@ pub struct Wash {
 
 impl App {
     /// Without a banner it's the colours of their photo. `t` is where the name starts, 0..1.
-    pub(super) fn banner(&mut self, ui: &Ui, rect: Rect, t: f32, banner: Option<&str>, photo: Option<&str>) {
+    pub(in crate::ui::pages) fn banner(
+        &mut self,
+        ui: &Ui,
+        rect: Rect,
+        t: f32,
+        banner: Option<&str>,
+        photo: Option<&str>,
+    ) {
         match (banner, photo) {
             (Some(url), _) => self.sharp_banner(ui, rect, t, url),
             (None, Some(photo)) => self.photo_colours(ui, rect, photo),

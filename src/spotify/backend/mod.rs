@@ -99,7 +99,7 @@ impl Backend {
         let pb = Playback { volume: settings.volume.clamp(0.0, 1.0), shuffle: settings.shuffle, ..Default::default() };
         Self {
             files: FilePlayer::start(tell.clone(), pb.volume),
-            engine: soloist::Engine::new(engine_tx),
+            engine: soloist::Engine::new(engine_tx, settings.private.on()),
             history: Listening::load(),
             api,
             settings,
@@ -186,6 +186,11 @@ impl Backend {
             c.update(&self.pb);
         }
         self.emit(Ev::Playback(self.pb.clone()));
+    }
+
+    /// For names and ids in the log
+    fn unless_private<'a>(&self, what: &'a str) -> &'a str {
+        if self.settings.private.on() { "(private)" } else { what }
     }
 
     /// With all its details, if a list had it

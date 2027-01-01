@@ -42,8 +42,8 @@ $env:FEATHER_PREVIEW = "home"; cargo run
 ```
 
 Pages: `home`, `playlist`, `library`, `local`, `artist`, `album`, `search`, `settings`, `queue`,
-`queue-page`, `history`, `lyrics`, `lyrics-ar`, `full`, `full-queue`, `login`, `setup`, `welcome`,
-`welcome-back`
+`queue-page`, `history`, `profile`, `lyrics`, `lyrics-ar`, `full`, `full-queue`, `login`, `setup`,
+`welcome`, `welcome-back`
 
 Options, each starting with `FEATHER_PREVIEW_`:
 
@@ -52,6 +52,8 @@ Options, each starting with `FEATHER_PREVIEW_`:
 | `ART` | folder of images to use as covers |
 | `SONGS` | JSON like the cached home page (`recent`, `top_tracks`, `all_time`, `top_artists`, `albums`), for real songs |
 | `BANNER` | image for the artist banner |
+| `PICTURE` | image for the profile picture |
+| `PRIVATE` | `1` turns private mode on |
 | `SHELVES` | `1` adds shelves like Spotify's to Home |
 | `TAB` | settings or artist tab |
 | `THEME` | theme, by name |

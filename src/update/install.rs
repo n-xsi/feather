@@ -36,11 +36,16 @@ fn installed() -> Result<PathBuf> {
 
 /// The running program is moved here.
 fn old_exe(exe: &Path) -> PathBuf {
+    beside(exe, "old")
+}
+
+/// Like `feather.old.exe`
+fn beside(exe: &Path, tag: &str) -> PathBuf {
     let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or("feather");
     exe.with_file_name(match () {
-        _ if cfg!(windows) => format!("{stem}.old.exe"),
-        _ if cfg!(target_os = "macos") => format!("{stem}.old.app"),
-        _ => format!("{stem}.old"),
+        _ if cfg!(windows) => format!("{stem}.{tag}.exe"),
+        _ if cfg!(target_os = "macos") => format!("{stem}.{tag}.app"),
+        _ => format!("{stem}.{tag}"),
     })
 }
 
@@ -48,6 +53,7 @@ fn old_exe(exe: &Path) -> PathBuf {
 pub fn cleanup() {
     if let Ok(exe) = installed() {
         remove(&old_exe(&exe));
+        remove(&beside(&exe, "new"));
     }
     let _ = fs::remove_dir_all(work_dir());
 }
@@ -135,16 +141,34 @@ fn unpack(zip: Vec<u8>, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Copies first and then only renames. If the program is missing or half written when Windows looks
+/// for its icon, it remembers a blank one.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
-    let old = old_exe(exe);
+    let (old, ready) = (old_exe(exe), beside(exe, "new"));
     remove(&old);
-    fs::rename(exe, &old).context("couldn't replace the program file (is the folder read-only?)")?;
-    if let Err(e) = put(new, exe) {
-        remove(exe);
+    remove(&ready);
+    if let Err(e) = put(new, &ready) {
+        remove(&ready);
+        return Err(e).context("couldn't write the new version (is the folder read-only?)");
+    }
+    fs::rename(exe, &old).context("couldn't replace the program file")?;
+    if let Err(e) = rename_soon(&ready, exe) {
         let _ = fs::rename(&old, exe);
-        return Err(e).context("couldn't write the new version");
+        remove(&ready);
+        return Err(e).context("couldn't replace the program file");
     }
     Ok(())
+}
+
+/// A virus scanner can have a new file open for a moment.
+fn rename_soon(from: &Path, to: &Path) -> std::io::Result<()> {
+    for _ in 0..20 {
+        if fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    fs::rename(from, to)
 }
 
 #[cfg(target_os = "macos")]
@@ -214,6 +238,26 @@ mod tests {
 
         assert!(swap(&dir.join("missing.app"), &running).is_err());
         assert_eq!(says(&running), "new", "it's back after a failure");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn replaces_program() {
+        let dir = std::env::temp_dir().join(format!("feather-swap-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (exe, new) = (dir.join(BIN_NAME), dir.join("download"));
+        fs::write(&exe, "old").unwrap();
+        fs::write(&new, "new").unwrap();
+        fs::write(beside(&exe, "new"), "left from a failed update").unwrap();
+
+        swap(&new, &exe).unwrap();
+        assert_eq!(fs::read(&exe).unwrap(), b"new");
+        assert_eq!(fs::read(old_exe(&exe)).unwrap(), b"old");
+
+        assert!(swap(&dir.join("missing"), &exe).is_err());
+        assert_eq!(fs::read(&exe).unwrap(), b"new", "still there after a failure");
+        assert!(!beside(&exe, "new").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

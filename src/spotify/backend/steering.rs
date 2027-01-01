@@ -64,7 +64,7 @@ impl Backend {
         let target = self.handoff_target();
         if self.steering.handoff.is_none() && left <= HANDOFF_MS + 500 {
             if let Some(uri) = target {
-                log::info!("handing {uri} to Spotify's queue");
+                log::info!("handing {} to Spotify's queue", self.unless_private(&uri));
                 self.engine.add_to_queue(&uri);
                 self.steering.handoff = Some(uri);
                 return;
@@ -118,7 +118,7 @@ impl Backend {
     pub(super) async fn switch_over(&mut self) {
         match self.lineup.advance() {
             Some(t) => {
-                log::info!("continuing with \"{}\"", t.name);
+                log::info!("continuing with \"{}\"", self.unless_private(&t.name));
                 self.start_track(t).await;
             }
             // similar songs are on their way and start when they're here

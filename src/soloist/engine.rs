@@ -5,7 +5,10 @@ use serde_json::Value;
 use std::{
     collections::VecDeque,
     process::Stdio,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering::Relaxed},
+    },
     time::Duration,
 };
 use tokio::{
@@ -42,11 +45,18 @@ pub struct Engine {
     kill: Option<oneshot::Sender<()>>,
     ws: Option<UnboundedSender<String>>,
     tail: Tail,
+    /// Leaves songs out of soloist.log
+    private: Arc<AtomicBool>,
 }
 
 impl Engine {
-    pub fn new(events: UnboundedSender<EngineEvent>) -> Self {
-        Self { events, generation: 0, kill: None, ws: None, tail: Tail::default() }
+    pub fn new(events: UnboundedSender<EngineEvent>, private: bool) -> Self {
+        let private = Arc::new(AtomicBool::new(private));
+        Self { events, generation: 0, kill: None, ws: None, tail: Tail::default(), private }
+    }
+
+    pub fn keep_private(&self, on: bool) {
+        self.private.store(on, Relaxed);
     }
 
     pub fn generation(&self) -> u64 {
@@ -93,10 +103,13 @@ impl Engine {
         let stdout = child.stdout.take().map(|p| Box::new(p) as Box<dyn AsyncRead + Unpin + Send>);
         let stderr = child.stderr.take().map(|p| Box::new(p) as Box<dyn AsyncRead + Unpin + Send>);
         for pipe in [stdout, stderr].into_iter().flatten() {
-            let (tail, log) = (self.tail.clone(), log.clone());
+            let (tail, log, private) = (self.tail.clone(), log.clone(), self.private.clone());
             tokio::spawn(async move {
                 let mut lines = BufReader::new(pipe).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
+                    if private.load(Relaxed) && line.contains("spotify:") {
+                        continue;
+                    }
                     if let Some(f) = log.lock().await.as_mut() {
                         let _ = f.write_all(format!("{line}\n").as_bytes()).await;
                     }

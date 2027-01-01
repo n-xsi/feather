@@ -35,9 +35,10 @@ impl App {
     /// Returns the left end.
     fn top_right(&mut self, ui: &mut Ui, row: Rect, over: bool) -> f32 {
         let (mut right, cy) = (row.right(), row.center().y);
-        self.account(ui, pos2(right - 17.0, cy));
+        let gear = row.width() > 400.0;
+        self.account(ui, pos2(right - 17.0, cy), !gear);
         right -= 34.0 + 8.0;
-        if row.width() > 400.0 {
+        if gear {
             let c = pos2(right - 18.0, cy);
             let on = over || self.nav.route == Route::Settings;
             if icon_btn(ui, c, 38.0, (ic::SETTINGS, 16.0), on, "Settings", Id::unique("top-settings")).clicked() {
@@ -84,37 +85,6 @@ impl App {
         let go = field.changed() || (field.gained_focus() && !self.search.text.trim().is_empty());
         if go && self.nav.route != Route::Search {
             self.open(Route::Search);
-        }
-    }
-
-    /// The first letter if there's no picture
-    fn account(&mut self, ui: &mut Ui, c: Pos2) {
-        let me = self.me.clone().unwrap_or_default();
-        let name = if me.display_name.is_empty() { "Account" } else { &me.display_name };
-        let r = Rect::from_center_size(c, vec2(34.0, 34.0));
-        let resp = ui.interact(r, Id::unique("account"), Sense::click());
-        let t = hover_t(ui, resp.id, resp.hovered());
-        ui.painter().circle_filled(c, 17.0, lerp_color(tone().raised, tone().lifted, t));
-        let initial = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
-        ui.painter().text(c, Align2::CENTER_CENTER, initial, semi(14.0), TEXT);
-        if let Some(u) = model::pick_image(&me.images, 64) {
-            art_image(ui, r, &u, 17);
-            ui.painter().circle_filled(c, 17.0, Color32::from_white_alpha((26.0 * t) as u8));
-        }
-        describe(&resp, name);
-        egui::Popup::menu(&resp).align(egui::RectAlign::BOTTOM_END).show(|ui| self.account_menu(ui, name, &me.plan()));
-        let _ = resp.on_hover_cursor(CursorIcon::PointingHand);
-    }
-
-    fn account_menu(&mut self, ui: &mut Ui, name: &str, plan: &str) {
-        let w = menu_row_width(ui, text_width(ui, name, semi(14.0)).min(240.0) + 20.0).max(170.0);
-        let (r, _) = ui.allocate_exact_size(vec2(w, if plan.is_empty() { 34.0 } else { 50.0 }), Sense::hover());
-        text_pair(ui, pos2(r.left() + 10.0, r.center().y - 1.0), w - 20.0, name, plan, false);
-        if menu_pick(ui, ic::SETTINGS, "Settings") {
-            self.open(Route::Settings);
-        }
-        if menu_pick(ui, ic::SIGN_OUT, "Log out") {
-            self.cmd(Cmd::Logout);
         }
     }
 }

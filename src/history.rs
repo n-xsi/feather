@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::Track;
+use crate::{config::Private, model::Track};
 
 const MAX: usize = 3000;
 
@@ -56,6 +56,17 @@ pub fn merge(list: &mut Vec<Played>, more: Vec<Played>) -> bool {
     added
 }
 
+/// From Spotify's recent plays. Returns whether there were any.
+pub fn leave_out_private(v: &mut serde_json::Value, private: &Private) -> bool {
+    let Some(items) = v.get_mut("items").and_then(|i| i.as_array_mut()) else { return false };
+    let all = items.len();
+    items.retain(|e| {
+        let at = e["played_at"].as_str().and_then(parse_time);
+        at.is_none_or(|at| !private.covers_play(at, e["track"]["duration_ms"].as_u64().unwrap_or(0)))
+    });
+    items.len() < all
+}
+
 pub fn from_spotify(v: &serde_json::Value) -> Vec<Played> {
     let Some(items) = v.get("items").and_then(|i| i.as_array()) else { return Vec::new() };
     items
@@ -106,6 +117,26 @@ mod tests {
         let ats: Vec<u64> = l.iter().map(|p| p.at).collect();
         assert_eq!(ats, vec![10_000, 1000, 900]);
         assert_eq!(parse_time("1970-01-01T00:01:40.500Z"), Some(100));
+    }
+
+    #[test]
+    fn leaves_out_private_plays() {
+        let play = |id: &str, at: &str| {
+            let track = serde_json::json!({ "id": id, "uri": id, "duration_ms": 180_000 });
+            serde_json::json!({ "track": track, "played_at": at })
+        };
+        let mut private = Private::default();
+        private.set(true, 1000);
+        private.set(false, 2000);
+        let mut v = serde_json::json!({ "items": [
+            play("after", "1970-01-01T00:40:00Z"),
+            play("private", "1970-01-01T00:20:00Z"),
+            play("before", "1970-01-01T00:10:00Z"),
+        ] });
+        assert!(leave_out_private(&mut v, &private));
+        let left: Vec<String> = from_spotify(&v).into_iter().map(|p| p.track.id).collect();
+        assert_eq!(left, ["after", "before"]);
+        assert!(!leave_out_private(&mut v, &private), "nothing more to leave out");
     }
 
     #[test]

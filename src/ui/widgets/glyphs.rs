@@ -65,6 +65,23 @@ pub fn playing_bars(ui: &Ui, c: Pos2, playing: bool) {
     }
 }
 
+/// A lock over the edge of the profile picture, for private mode
+pub fn private_dot(p: &Painter, c: Pos2, shown: f32) {
+    if shown == 0.0 {
+        return;
+    }
+    let ink = INK.gamma_multiply(shown);
+    p.circle_filled(c, 9.0, tone().page.gamma_multiply(shown));
+    p.circle_filled(c, 7.5, TEXT.gamma_multiply(shown));
+    p.rect_filled(Rect::from_center_size(c + vec2(0.0, 1.5), vec2(7.0, 5.0)), 1.0, ink);
+    let arc = (0..=12).map(|i| {
+        let a = std::f32::consts::PI * (1.0 + i as f32 / 12.0);
+        vec2(a.cos() * 2.1, a.sin() * 2.1 - 1.6)
+    });
+    let shackle = std::iter::once(vec2(-2.1, -0.5)).chain(arc).chain([vec2(2.1, -0.5)]).map(|v| c + v);
+    p.add(egui::Shape::line(shackle.collect(), Stroke::new(1.2, ink)));
+}
+
 /// Drag handle
 pub fn drag_dots(p: &Painter, c: Pos2, col: Color32) {
     for dx in [-2.5, 2.5] {

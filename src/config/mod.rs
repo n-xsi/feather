@@ -1,11 +1,13 @@
 mod files;
 mod json;
+mod private;
 mod settings;
 
 pub use files::{
     cache_root, clear_dir, data_dir, dir_size, had_old_name, hash_name, image_dir, json_dir, trim_dir, write_private,
 };
 pub use json::{json_age, load_json, remove_json, save_json, update_json};
+pub use private::Private;
 pub use settings::{Settings, UpdateMode, valid_client_id};
 
 /// What people call the computer Feather runs on.

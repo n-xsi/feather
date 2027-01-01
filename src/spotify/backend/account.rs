@@ -37,7 +37,7 @@ impl Backend {
         self.spawn(|a| async move { a.me().await });
         self.spawn(|a| async move { a.library().await });
         self.home_at = Some(Instant::now());
-        self.spawn(|a| async move { a.home().await });
+        self.load_home();
         self.emit_playback();
         self.start_engine(false).await;
     }
@@ -115,8 +115,11 @@ impl Backend {
     }
 
     pub(super) async fn apply_settings(&mut self, new: Settings) {
-        let old = std::mem::replace(&mut self.settings, new);
+        // these change here, so the UI's copy can be old
+        let Settings { volume, shuffle, .. } = self.settings;
+        let old = std::mem::replace(&mut self.settings, Settings { volume, shuffle, ..new });
         self.save_settings();
+        self.engine.keep_private(self.settings.private.on());
         if self.settings.client_id != old.client_id {
             self.api.set_client_id(&self.settings.client_id).await;
             self.engine.stop().await;

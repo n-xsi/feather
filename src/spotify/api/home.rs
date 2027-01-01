@@ -1,6 +1,8 @@
 use super::{Api, by_spotify, context_key};
 use crate::{
-    clock, config,
+    clock,
+    config::{self, Private},
+    history::leave_out_private,
     model::{self, Album, Artist, Playlist, Track},
     spotify::{Ev, Home, Shortcut},
 };
@@ -10,20 +12,26 @@ use std::collections::HashSet;
 
 /// Tops and saved albums don't change much.
 const SLOW_SECS: u64 = 6 * 3600;
+const RECENT_MAX: usize = 50;
 const JUMP_MAX: usize = 8;
 
 impl Api {
     /// What can't be loaded stays as it was.
-    pub async fn home(&self) -> Result<()> {
+    pub async fn home(&self, private: &Private) -> Result<()> {
         let mut home: Home = config::load_json("home").unwrap_or_default();
         let old = clock::now_secs().saturating_sub(home.slow_at) > SLOW_SECS;
         let recent = self.get("/me/player/recently-played?limit=50");
         let recent = if old { tokio::join!(recent, self.refresh_tops(&mut home)).0 } else { recent.await };
-        if let Ok(v) = recent {
-            let mut seen = HashSet::new();
-            home.recent = model::page::<Track>(&v, Some("track")).items;
-            home.recent.retain(|t| seen.insert(t.id.clone()));
-            home.jump = self.jump_back_in(&v, &home.jump).await;
+        if let Ok(mut v) = recent {
+            let gaps = leave_out_private(&mut v, private);
+            let mut recent = model::page::<Track>(&v, Some("track")).items;
+            let mut jump = self.jump_back_in(&v, &home.jump).await;
+            if gaps {
+                // fill up with what was there before
+                recent.append(&mut home.recent);
+                jump.append(&mut home.jump);
+            }
+            (home.recent, home.jump) = (first(recent, RECENT_MAX, |t| &t.id), first(jump, JUMP_MAX, |s| &s.key));
         }
         config::save_json("home", &home);
         self.emit(Ev::Home(home));
@@ -119,4 +127,12 @@ impl Api {
             }
         }
     }
+}
+
+/// The first `n`, without repeats
+fn first<T>(mut list: Vec<T>, n: usize, key: impl Fn(&T) -> &String) -> Vec<T> {
+    let mut seen = HashSet::new();
+    list.retain(|x| seen.insert(key(x).clone()));
+    list.truncate(n);
+    list
 }

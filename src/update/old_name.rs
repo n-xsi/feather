@@ -1,7 +1,7 @@
 //! For updates from before 0.6.0, when it was called Resona. The folder and the exe keep their
 //! names so pinned shortcuts still work, this renames what people see.
 
-use super::{install::list_app, program::exe};
+use super::{install::list_app, program::exe, shortcuts::start_menu};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -15,8 +15,7 @@ pub fn replace() {
         return;
     }
     list_app("DisplayName", "Feather");
-    let start_menu = dirs::config_dir().map(|d| d.join(r"Microsoft\Windows\Start Menu\Programs"));
-    if rename_shortcuts([start_menu, dirs::desktop_dir()]) {
+    if rename_shortcuts([start_menu(), dirs::desktop_dir()]) {
         // SAFETY: there's no data in this message. Without it Windows keeps showing the old icon
         unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED as i32, SHCNF_IDLIST, null(), null()) };
     }

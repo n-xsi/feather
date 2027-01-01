@@ -23,6 +23,7 @@ pub const NOTE: &str = "\u{EC4F}";
 pub const PERSON: &str = "\u{E77B}";
 pub const CLOCK: &str = "\u{E823}";
 pub const SIGN_OUT: &str = "\u{F3B1}";
+pub const LOCK: &str = "\u{E72E}";
 pub const CLOSE: &str = "\u{E711}";
 pub const ALBUM: &str = "\u{E93C}";
 pub const LIST: &str = "\u{E8A4}";

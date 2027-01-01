@@ -2,8 +2,8 @@
 //!
 //! Downloads the zip of a newer release, checks it against its `.sha256` and takes the program out.
 //! The running one is renamed to `feather.old.exe` or `feather-player.old` (Windows and Linux allow
-//! that) and the new one takes its place. The old file is deleted on the next start. On macOS it's
-//! the whole `Feather.app`.
+//! that) and the new one takes its place. The old file is deleted on the next start, and on Windows
+//! the shortcuts are refreshed. On macOS it's the whole `Feather.app`.
 //!
 //! Runs on its own thread, the UI looks at `Updater::state`.
 
@@ -12,6 +12,8 @@ mod install;
 mod old_name;
 mod program;
 mod release;
+#[cfg(windows)]
+mod shortcuts;
 
 #[cfg(target_os = "macos")]
 pub use program::in_app_bundle;
@@ -65,7 +67,10 @@ impl Updater {
             None => {
                 install::cleanup();
                 #[cfg(windows)]
-                old_name::replace();
+                {
+                    old_name::replace();
+                    thread::spawn(shortcuts::refresh);
+                }
                 State::Idle
             }
         };

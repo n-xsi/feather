@@ -1,4 +1,4 @@
-use super::data_dir;
+use super::{Private, data_dir};
 use serde::{Deserialize, Serialize};
 use std::fs;
 
@@ -24,6 +24,7 @@ pub struct Settings {
     pub offer_connect: bool,
     /// see `ui::onboarding`
     pub news_read: String,
+    pub private: Private,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +60,7 @@ impl Default for Settings {
             autoplay: true,
             offer_connect: true,
             news_read: String::new(),
+            private: Private::default(),
         }
     }
 }

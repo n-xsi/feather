@@ -55,7 +55,7 @@ const song = useSong()
         />
         <figcaption>
           <h3>What you played, and when</h3>
-          <p class="text">It’s only saved on your computer.</p>
+          <p class="text">It’s only saved on your computer. In private mode it isn’t saved at all.</p>
         </figcaption>
       </figure>
     </section>

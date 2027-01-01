@@ -1,6 +1,7 @@
 //! `App` has all the state and is drawn every frame. Pages and parts of the window have their own
 //! modules, which add methods to it.
 
+mod account_menu;
 mod acts;
 mod appearance;
 mod bidi;

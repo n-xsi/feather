@@ -184,6 +184,10 @@ pub struct Me {
 }
 
 impl Me {
+    pub fn name(&self) -> &str {
+        if self.display_name.is_empty() { "Account" } else { &self.display_name }
+    }
+
     pub fn plan(&self) -> String {
         if self.product.is_empty() { String::new() } else { format!("Spotify {}", capitalize(&self.product)) }
     }

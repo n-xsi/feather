@@ -1,9 +1,11 @@
 mod artist;
 mod collection;
+mod hero;
 mod history;
 mod home;
 mod library;
 mod local;
+mod profile;
 mod queue;
 mod search;
 

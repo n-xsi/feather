@@ -33,7 +33,8 @@ impl Backend {
         self.lineup.start(&key, &tracks, &first, shuffle, single);
         self.similar.cancel();
         let kind = if single { "single" } else { "list" };
-        log::info!("play {key}: \"{}\" (shuffle {shuffle}, {kind}, {} tracks)", first.name, tracks.len());
+        let (from, name) = (self.unless_private(&key), self.unless_private(&first.name));
+        log::info!("play {from}: \"{name}\" (shuffle {shuffle}, {kind}, {} tracks)", tracks.len());
         self.pb.context = Some(key);
         self.start_track(first).await;
         self.add_similar();

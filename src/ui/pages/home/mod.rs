@@ -1,9 +1,15 @@
 mod featured;
 
-use crate::ui::{prelude::*, settings::CONNECT_INFO};
+use crate::{
+    clock,
+    ui::{prelude::*, settings::CONNECT_INFO},
+};
 use featured::{GUTTER, featured_size};
 
-const SECTION: f32 = 38.0;
+pub const SECTION: f32 = 38.0;
+
+/// From Spotify, with what was played in private mode. Ours don't have that.
+const RECENT: [&str; 2] = ["Recently played", "Jump back in"];
 
 impl App {
     pub fn page_home(&mut self, ui: &mut Ui) {
@@ -11,7 +17,11 @@ impl App {
             return bones(ui);
         };
         let shelves = std::mem::take(&mut self.shelves);
-        let has = |title: &str| shelves.iter().any(|s| s.title.eq_ignore_ascii_case(title));
+        let is = |s: &Shelf, title: &str| s.title.eq_ignore_ascii_case(title);
+        let private = self.settings.private.lately(clock::now_secs());
+        let theirs: Vec<&Shelf> =
+            shelves.iter().filter(|s| !(private && RECENT.iter().any(|title| is(s, title)))).collect();
+        let has = |title: &str| theirs.iter().any(|s| is(s, title));
 
         // top songs, or recent ones for new accounts
         let (title, key, songs) = if home.top_tracks.is_empty() {
@@ -32,7 +42,7 @@ impl App {
         }
 
         // Spotify's shelves first, then ours for what those don't have
-        for shelf in &shelves {
+        for shelf in &theirs {
             self.home_section(ui, &shelf.title, |s, ui| s.spotify_cards(ui, &shelf.title, &shelf.cards));
         }
         if shelves.is_empty() {
@@ -55,7 +65,7 @@ impl App {
         self.home = Some(home);
     }
 
-    fn home_section(&mut self, ui: &mut Ui, title: &str, add: impl FnOnce(&mut Self, &mut Ui)) {
+    pub(super) fn home_section(&mut self, ui: &mut Ui, title: &str, add: impl FnOnce(&mut Self, &mut Ui)) {
         self.rail_head(ui, title, "");
         add(self, ui);
         ui.add_space(SECTION);

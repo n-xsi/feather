@@ -33,7 +33,7 @@ It was called Resona before 0.6.0. It's not affiliated with Spotify.
 - Full-screen player with the lyrics or the queue
 - Your own MP3, FLAC, M4A, AAC, OGG and WAV files, in the same queue as everything else
 - Similar songs play when your music ends
-- Everything you've played and when. It's only saved on your PC.
+- Everything you've played and when. It's only saved on your PC, and not at all in private mode.
 - Lossless audio, up to 24-bit/44.1 kHz. Spotify decides the quality, so there's no setting for it.
 - Updates from this repository when you click, or on its own if you want that
 

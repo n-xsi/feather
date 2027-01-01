@@ -6,10 +6,12 @@ Usage: python mkicons.py <Phosphor.ttf> <Phosphor-Fill.ttf> <codepoints.rs>
 All three are in the egui-phosphor crate, in res/ and src/variants/. Needs fontTools.
 """
 
+import math
 import re
 import sys
 from pathlib import Path
 
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
 # Segoe code point -> (variant, Phosphor name)
@@ -64,6 +66,52 @@ ICONS = {
     0xE80A: ("regular", "SQUARES_FOUR"),
 }
 
+LOCK = 0xE72E
+
+
+def lock():
+    """Not from Phosphor, but with the same line width"""
+    pen = TTGlyphPen(None)
+
+    def arc(x, y, r, start, end):
+        n = max(1, round(abs(end - start) / 45))
+        step = math.radians(end - start) / n
+        for i in range(n):
+            a = math.radians(start) + i * step
+            k = r / math.cos(step / 2)
+            mid = (round(x + k * math.cos(a + step / 2)), round(y + k * math.sin(a + step / 2)))
+            pen.qCurveTo(mid, (round(x + r * math.cos(a + step)), round(y + r * math.sin(a + step))))
+
+    # body, with its corners
+    pen.moveTo((160, 576))
+    arc(224, 576, 64, 180, 90)
+    pen.lineTo((800, 640))
+    arc(800, 576, 64, 90, 0)
+    pen.lineTo((864, 160))
+    arc(800, 160, 64, 0, -90)
+    pen.lineTo((224, 96))
+    arc(224, 160, 64, 270, 180)
+    pen.closePath()
+    pen.moveTo((224, 576))
+    for p in [(224, 160), (800, 160), (800, 576)]:
+        pen.lineTo(p)
+    pen.closePath()
+    # shackle
+    pen.moveTo((320, 608))
+    pen.lineTo((320, 736))
+    arc(512, 736, 192, 180, 0)
+    pen.lineTo((704, 608))
+    pen.lineTo((640, 608))
+    pen.lineTo((640, 736))
+    arc(512, 736, 128, 0, 180)
+    pen.lineTo((384, 608))
+    pen.closePath()
+    # keyhole
+    pen.moveTo((464, 368))
+    arc(512, 368, 48, 180, -180)
+    pen.closePath()
+    return pen.glyph()
+
 
 def main(regular_path, fill_path, codepoints_path):
     names = {
@@ -86,6 +134,8 @@ def main(regular_path, fill_path, codepoints_path):
             glyf[new_name], hmtx[new_name] = g, src["hmtx"][src_name]
             glyph_order.append(new_name)
         cmap[segoe] = new_name
+    glyph_order.append("lock")
+    glyf["lock"], hmtx["lock"], cmap[LOCK] = lock(), (1024, 160), "lock"
 
     out.setGlyphOrder(glyph_order)
     out["glyf"].glyphs, out["glyf"].glyphOrder = glyf, glyph_order

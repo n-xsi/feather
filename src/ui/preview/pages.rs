@@ -54,6 +54,7 @@ impl App {
             "playlist" => Route::Playlist("p1".into()),
             "library" => Route::Library(None),
             "local" => Route::Local,
+            "profile" => Route::Profile,
             "settings" => Route::Settings,
             "welcome" | "welcome-back" => {
                 self.welcome = Welcome { open: true, back: page == "welcome-back" };

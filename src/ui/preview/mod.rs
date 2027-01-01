@@ -7,11 +7,13 @@ mod pages;
 mod sample;
 
 use crate::{
+    clock,
+    model::Image,
     spotify::Device,
     ui::{appearance::Pick, prelude::*, settings::SettingsTab, sidebar::LibShow},
     update,
 };
-use sample::Sample;
+use sample::{Sample, picture};
 
 /// `FEATHER_PREVIEW_<name>`
 fn var(name: &str) -> Option<String> {
@@ -48,10 +50,12 @@ impl App {
     pub fn preview(&mut self) {
         let s = Sample::new();
         self.phase = Phase::Ready;
+        self.settings.private.set(var("PRIVATE").is_some(), clock::now_secs());
         self.me = Some(Me {
             id: "you".into(),
             display_name: "Preview".into(),
             product: "premium".into(),
+            images: var("PICTURE").map(|file| Image { url: picture(&file), width: 640 }).into_iter().collect(),
             ..Default::default()
         });
         self.preview_library(&s);

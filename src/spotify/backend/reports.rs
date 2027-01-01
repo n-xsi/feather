@@ -145,7 +145,7 @@ impl Backend {
             if !is_list(&key) {
                 return;
             }
-            log::info!("playback taken over elsewhere ({key})");
+            log::info!("playback taken over elsewhere ({})", self.unless_private(&key));
             self.lineup.release();
             self.steering.fix_at = None;
         }
@@ -217,7 +217,7 @@ impl Backend {
         self.steering.foreign = foreign;
         if foreign && !self.pb.elsewhere && self.lineup.managed && self.lineup.next_song().is_some() {
             // probably an old queue entry. Go back, unless another app takes over meanwhile
-            log::info!("unexpected track {uri}, returning to the lineup");
+            log::info!("unexpected track {}, returning to the lineup", self.unless_private(uri));
             self.steering.fix_at = Some(Instant::now() + Duration::from_millis(700));
             self.steering.fix_asked = false;
         }

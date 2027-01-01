@@ -23,6 +23,8 @@ pub struct Library {
     pub filtering: bool,
     pub focus: bool,
     pub page_filter: String,
+    /// What was playing in the last frame
+    context: Option<String>,
 }
 
 impl App {
@@ -83,9 +85,13 @@ impl App {
         }
     }
 
-    /// For "Last played"
+    /// For "Last played", not in private mode
     fn remember_context(&mut self) {
-        let Some(key) = self.pb.context.clone() else { return };
+        if self.library.context == self.pb.context {
+            return;
+        }
+        self.library.context = self.pb.context.clone();
+        let Some(key) = self.pb.context.clone().filter(|_| !self.settings.private.on()) else { return };
         if self.side.recent.first() != Some(&key) {
             self.side.recent.retain(|k| *k != key);
             self.side.recent.insert(0, key);

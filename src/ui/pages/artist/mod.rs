@@ -4,7 +4,7 @@ mod header;
 mod overview;
 mod songs;
 
-use crate::ui::prelude::*;
+use crate::ui::{pages::hero::portrait_size, prelude::*};
 use banner::Wash;
 use songs::SongSort;
 
@@ -96,12 +96,6 @@ impl App {
             view.group = None;
         }
     }
-}
-
-/// (size, gap beside it)
-fn portrait_size(w: f32) -> (f32, f32) {
-    let d = (w * 0.22).clamp(96.0, 188.0).floor();
-    (d, if w >= 700.0 { 30.0 } else { 20.0 })
 }
 
 /// Placeholder while it loads
