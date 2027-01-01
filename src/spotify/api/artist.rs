@@ -1,12 +1,10 @@
-//! Artist pages: who they are, their popular songs, their releases and every song on those.
-
 use super::{Api, urlencode};
 use crate::{
     config,
     model::{self, Album, Artist, Track},
     spotify::{ArtistExtra, ArtistPage, Ev},
 };
-use anyhow::{Result, anyhow};
+use anyhow::{Error, Result, anyhow};
 use futures_util::future::join_all;
 use serde_json::Value;
 use std::{
@@ -15,7 +13,6 @@ use std::{
 };
 
 const HOUR: Duration = Duration::from_secs(3600);
-/// Releases listed at most.
 const RELEASES_MAX: u64 = 200;
 
 fn younger(key: &str, age: Duration) -> bool {
@@ -38,17 +35,17 @@ impl Api {
         let artist: Artist = serde_json::from_value(artist?).unwrap_or_default();
         let mut top = top.map(|v| model::list::<Track>(v.get("tracks"))).unwrap_or_default();
         if top.is_empty() && !artist.name.is_empty() {
-            // GET /artists/{id}/top-tracks was removed in 2026; search by artist instead.
+            // GET /artists/{id}/top-tracks was removed in 2026
             top = self.songs_by(&artist).await;
         }
         model::dedupe_by_name(&mut top);
-        // What couldn't be loaded this time is kept from before.
+        // if it failed, keep what we had
         let extra = if extra == ArtistExtra::default() { known.extra } else { extra };
         if !complete && albums.len() < known.albums.len() {
             albums = known.albums;
         }
         let page = ArtistPage { artist, top, albums, extra };
-        // Without all of its releases, the next visit asks again.
+        // if some are missing, the next visit tries again
         if complete {
             config::save_json(&key, &page);
         }
@@ -56,16 +53,16 @@ impl Api {
         Ok(())
     }
 
-    /// Show the page as it was the last time. True if that's recent enough to leave it at that.
+    /// True if it's recent enough to not load it again.
     async fn show_saved_artist(&self, id: &str, key: &str, mut page: ArtistPage) -> bool {
         model::dedupe_by_name(&mut page.top);
         self.emit(Ev::Artist(page.clone()));
-        // Pages saved before releases were grouped are refreshed straight away.
+        // saved before releases had groups
         let grouped = page.albums.iter().all(|al| !al.album_group.is_empty());
         if !grouped || !younger(key, 12 * HOUR) {
             return false;
         }
-        // Saved before the extra sign-in was there: only what that adds is missing.
+        // saved before the second sign-in, only that part is missing
         if page.extra == ArtistExtra::default() {
             page.extra = self.artist_extra(id).await;
             if page.extra != ArtistExtra::default() {
@@ -86,12 +83,11 @@ impl Api {
         songs
     }
 
-    /// An artist's banner and listener numbers, if the extra sign-in is there.
     async fn artist_extra(&self, id: &str) -> ArtistExtra {
         if !self.desktop.connected().await {
             return ArtistExtra::default();
         }
-        // The page waits for this, so not for long.
+        // the page waits for this
         let extra = tokio::time::timeout(Duration::from_secs(6), self.desktop.artist(id)).await;
         self.check_desktop().await;
         extra.unwrap_or_else(|_| Err(anyhow!("no answer"))).unwrap_or_else(|e| {
@@ -100,8 +96,8 @@ impl Api {
         })
     }
 
-    /// An artist's releases (albums, singles, compilations, appearances), newest first within each
-    /// group, and whether that's all of them. Pages of 10, fetched together once the total is known.
+    /// Newest first in each group, and whether that's all of them. Pages of 10, loaded at once when
+    /// the total is known.
     async fn discography(&self, id: &str) -> (Vec<Album>, bool) {
         let url = |offset: u64| {
             format!("/artists/{id}/albums?include_groups=album,single,compilation,appears_on&limit=10&offset={offset}")
@@ -120,12 +116,14 @@ impl Api {
         (out, complete)
     }
 
-    /// Every song the artist is credited on, from all their releases: newest release first,
-    /// each song once.
+    /// Newest release first, each song once.
     pub async fn artist_songs(&self, id: &str) -> Result<()> {
         let key = format!("artist-songs:{id}");
-        if let Some(songs) = config::load_json::<Vec<Track>>(&key) {
-            self.emit(Ev::ArtistSongs(id.to_owned(), songs));
+        let known = config::load_json::<Vec<Track>>(&key).unwrap_or_default();
+        let had = known.len();
+        // up to 0.7.2 a failed load was saved as an empty list
+        if had > 0 {
+            self.emit(Ev::ArtistSongs(id.to_owned(), known));
             if younger(&key, 24 * HOUR) {
                 return Ok(());
             }
@@ -135,13 +133,13 @@ impl Api {
             _ => self.discography(id).await,
         };
         releases.sort_by(|a, b| b.release_date.cmp(&a.release_date));
-        let full = self.full_albums(&releases).await;
+        let (full, failed) = self.full_albums(&releases).await;
         let mut seen = HashSet::new();
         let mut songs = Vec::new();
         for rel in &releases {
             let Some(album) = full.get(&rel.id) else { continue };
             for mut t in model::page::<Track>(&album["tracks"], None).items {
-                // One copy of each song: the newest release's (deluxe and single versions repeat).
+                // deluxe and single versions repeat songs
                 if t.artists.iter().any(|a| a.id == id) && seen.insert(t.name.to_lowercase()) {
                     t.album = Some(rel.clone());
                     songs.push(t);
@@ -149,28 +147,38 @@ impl Api {
             }
         }
         log::info!("artist songs: {} from {} releases", songs.len(), releases.len());
-        if complete {
-            config::save_json(&key, &songs);
+        let failed = failed.or_else(|| (!complete).then(|| anyhow!("Some releases didn't load.")));
+        if let Some(e) = failed {
+            if songs.len() > had {
+                self.emit(Ev::ArtistSongs(id.to_owned(), songs));
+            }
+            return Err(e);
         }
+        config::save_json(&key, &songs);
         self.emit(Ev::ArtistSongs(id.to_owned(), songs));
         Ok(())
     }
 
-    /// These albums with their songs, by id.
-    async fn full_albums(&self, albums: &[Album]) -> HashMap<String, Value> {
+    /// By id, and the error if some didn't load.
+    async fn full_albums(&self, albums: &[Album]) -> (HashMap<String, Value>, Option<Error>) {
         let ids: Vec<&str> = albums.iter().map(|a| a.id.as_str()).collect();
         let asked = ids.chunks(20).map(|some| {
             let url = format!("/albums?ids={}", some.join(","));
             async move { self.get(&url).await }
         });
-        let mut out = HashMap::new();
-        for v in join_all(asked).await.into_iter().flatten() {
-            for al in v["albums"].as_array().into_iter().flatten() {
-                if let Some(id) = al["id"].as_str() {
-                    out.insert(id.to_owned(), al.clone());
+        let (mut out, mut failed) = (HashMap::new(), None);
+        for v in join_all(asked).await {
+            match v {
+                Ok(v) => {
+                    for al in v["albums"].as_array().into_iter().flatten() {
+                        if let Some(id) = al["id"].as_str() {
+                            out.insert(id.to_owned(), al.clone());
+                        }
+                    }
                 }
+                Err(e) => failed = Some(e),
             }
         }
-        out
+        (out, failed)
     }
 }

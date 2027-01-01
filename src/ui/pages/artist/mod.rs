@@ -1,6 +1,3 @@
-//! The artist page: their banner, photo and numbers, then tabs for an overview, every song they're
-//! on, and everything they've released.
-
 mod banner;
 mod discography;
 mod header;
@@ -10,7 +7,6 @@ mod songs;
 use crate::ui::prelude::*;
 use banner::Wash;
 use songs::SongSort;
-use std::collections::HashSet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ArtistTab {
@@ -23,42 +19,40 @@ pub enum ArtistTab {
 const TABS: [(ArtistTab, &str); 3] =
     [(ArtistTab::Overview, "Overview"), (ArtistTab::Songs, "All songs"), (ArtistTab::Discography, "Discography")];
 
-/// The artists that were opened, and what their page is showing.
 #[derive(Default)]
 pub struct Artists {
-    /// By key ("artist:ID").
+    /// By key, "artist:ID"
     pub pages: HashMap<String, ArtistPage>,
     pub view: ArtistView,
-    /// Every song of an artist (by id), and for whom those were asked for.
+    /// By artist id
     pub songs: HashMap<String, Vec<Track>>,
-    songs_asked: HashSet<String>,
-    /// Blurred copies of the last artists' pictures, by address.
+    /// (URL, blurred picture)
     washes: Vec<(String, Wash)>,
 }
 
-/// What the artist page is showing. It starts over when another artist is opened.
+/// Reset when another artist is opened.
 #[derive(Default)]
 pub struct ArtistView {
     id: String,
     tab: ArtistTab,
-    /// Which group of releases the discography shows, if not all.
+    /// `None` shows all
     group: Option<&'static str>,
+    /// Pass in which the songs were last drawn
+    songs_drawn: Option<u64>,
     filter: String,
     sort: SongSort,
-    /// Show 10 popular songs instead of 5.
+    /// 10 popular songs instead of 5
     more: bool,
-    /// Bring the tabs to the top of the view on the next frame.
     scroll_to_tabs: bool,
     stay: Stay,
 }
 
 impl ArtistView {
-    /// Artist `id`, on a tab.
     pub fn on_tab(id: &str, tab: ArtistTab) -> Self {
         ArtistView { id: id.to_owned(), tab, ..Default::default() }
     }
 
-    /// Switch to a tab from elsewhere on the page, and scroll to where it starts.
+    /// From elsewhere on the page, so it also scrolls there.
     fn go_to(&mut self, tab: ArtistTab, group: Option<&'static str>) {
         (self.tab, self.group, self.scroll_to_tabs) = (tab, group, true);
     }
@@ -92,7 +86,7 @@ impl App {
     fn artist_tabs(&mut self, ui: &mut Ui) {
         let view = &mut self.artists.view;
         if std::mem::take(&mut view.scroll_to_tabs) {
-            // To just below the page's top row.
+            // just below the top row
             let r = Rect::from_min_size(ui.cursor().min - vec2(0.0, TOP_H + 4.0), vec2(1.0, 36.0));
             ui.scroll_to_rect(r, Some(egui::Align::Min));
         }
@@ -104,13 +98,13 @@ impl App {
     }
 }
 
-/// How large the portrait is on a page `w` wide, and the space beside it.
+/// (size, gap beside it)
 fn portrait_size(w: f32) -> (f32, f32) {
     let d = (w * 0.22).clamp(96.0, 188.0).floor();
     (d, if w >= 700.0 { 30.0 } else { 20.0 })
 }
 
-/// The page's shapes while it loads.
+/// Placeholder while it loads
 fn bones(ui: &mut Ui) {
     let w = ui.available_width();
     let o = ui.cursor().min + vec2(0.0, 14.0);

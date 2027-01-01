@@ -1,5 +1,3 @@
-//! Every song an artist is on.
-
 use super::ArtistView;
 use crate::{
     model::ArtistRef,
@@ -27,14 +25,20 @@ impl SongSort {
 }
 
 impl ArtistView {
-    /// The songs the filter leaves, in the chosen order. (They come newest first.)
+    /// False if they were already there in the last pass.
+    fn songs_opened(&mut self, ctx: &egui::Context) -> bool {
+        let pass = ctx.cumulative_pass_nr();
+        self.songs_drawn.replace(pass).is_none_or(|last| last + 1 < pass)
+    }
+
+    /// Filtered and sorted. `songs` is newest first.
     fn choose(&self, songs: &[Track]) -> Vec<Track> {
         let filter = Filter::of(&self.filter);
         let mut list: Vec<Track> =
             songs.iter().filter(|t| filter.takes([t.name.as_str(), t.album_name()])).cloned().collect();
         match self.sort {
             SongSort::Newest => {}
-            // Stable, so each release keeps its own track order.
+            // stable, so releases keep their track order
             SongSort::Oldest => list.sort_by_cached_key(|t| t.album.as_ref().map(|a| a.release_date.clone())),
             SongSort::Title => list.sort_by_cached_key(|t| t.name.to_lowercase()),
         }
@@ -45,11 +49,12 @@ impl ArtistView {
 impl App {
     pub(super) fn artist_all_songs(&mut self, ui: &mut Ui, a: &ArtistPage) {
         let id = &a.artist.id;
+        // every time, in case it failed before
+        if self.artists.view.songs_opened(ui.ctx()) {
+            self.be.send(Cmd::ArtistSongs(id.clone()));
+        }
         let Some(songs) = self.artists.songs.remove(id) else {
-            if self.artists.songs_asked.insert(id.clone()) {
-                self.be.send(Cmd::ArtistSongs(id.clone()));
-            }
-            quiet(ui, &format!("Gathering the songs of {}", plural(a.albums.len(), "release")));
+            quiet(ui, &format!("Loading songs from {}", plural(a.albums.len(), "release")));
             ui.add_space(12.0);
             return bone_rows(ui, 6);
         };
@@ -66,7 +71,7 @@ impl App {
         self.artists.songs.insert(id.clone(), songs);
     }
 
-    /// Play what's shown, and choose what that is. `all` is how many songs there are in total.
+    /// `all` is the number of songs without the filter.
     fn artist_song_tools(&mut self, ui: &mut Ui, key: &str, shown: &[Track], all: usize) {
         ui.horizontal(|ui| {
             ui.set_min_height(36.0);
@@ -88,5 +93,23 @@ impl App {
                 search_field(ui, &mut view.filter, "artist-songs", "Filter songs or albums", w, 36.0, false);
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asks_on_every_visit() {
+        let (ctx, mut view) = (egui::Context::default(), ArtistView::default());
+        // opened, still open, gone, back
+        let asked = [true, true, false, true].map(|shown| {
+            let mut asked = false;
+            let drawn = ctx.run_ui(Default::default(), |ui| asked = shown && view.songs_opened(ui.ctx()));
+            drawn.drop_without_applying_deltas();
+            asked
+        });
+        assert_eq!(asked, [true, false, false, true]);
     }
 }
