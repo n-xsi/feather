@@ -9,206 +9,135 @@
 
 ## 0.7.1
 
-- **Media controls on the Mac.** The media keys, Control Center and AirPods now play, pause and skip.
-  Taking an AirPod out pauses, and so do wireless headphones that disconnect.
-- **Local files play through AirPods.** On a Mac, they couldn't be played on them before.
+- Mac: the media keys, Control Center and AirPods play, pause and skip. Music pauses when you take an AirPod
+  out or your headphones disconnect.
+- Mac: local files play through AirPods.
 
 ## 0.7.0
 
-- **Feather on the Mac.** For Macs with Apple silicon and macOS 13 or newer. It comes as a disk image:
-  open it and drag Feather to your Applications folder. The app isn't notarized by Apple, so the
-  first time, allow it under **System Settings → Privacy & Security → Open Anyway**.
-- **Shortcuts use ⌘ on a Mac**, with ⌘[ and ⌘] for back and forward and ⇧⌘F for full screen.
-- **Tooltips know your shortcuts.** The sidebar's and full screen's show the keys you picked, not the
-  default ones.
+- Mac version, for Apple silicon and macOS 13 or newer. It isn't notarized, so the first time you have to
+  allow it in System Settings > Privacy & Security.
+- On the Mac, shortcuts use ⌘. Back and forward are ⌘[ and ⌘], full screen is ⇧⌘F.
+- Tooltips show the shortcuts you've set. They always showed the defaults.
 
 ## 0.6.0
 
-- **Resona is now Feather.** The same app with a new name and logo. Your settings, sign-in and
-  listening history stay, and updates keep coming as before. On Windows, your shortcuts get the new
-  name by themselves.
-- **A new look.** The window takes its colours from the cover that's playing. The player moved to
-  the bottom, and what plays next has the right side to itself, above the places you were just
-  listening.
-- **Themes.** In **Settings → Customization**, the colours can stay with a theme instead: Graphite,
-  Midnight, Forest, Ember, or one you make yourself. Panels can be solid or frosted glass.
-- **The queue in full screen.** See what plays next beside the cover. The lyrics are still one click
-  away, and the buttons there take their colour from the cover too.
-- **A heart on every song.** Like songs right where they're listed: in playlists, albums, search and
-  your history.
-- **Smooth progress.** The progress bar glides along with the song. It used to move in small steps,
-  and jumped when Spotify's player corrected the time.
-- **One used-up limit no longer stops the rest.** Spotify limits how often an app may ask for each
-  kind of thing. When one of those limits was used up, everything else waited with it. Now the rest
-  goes on.
-- **What's new, in the app.** The first start after this update shows what changed. You can open it
-  again under **Settings → About**.
-- **New names on Linux.** The command is `feather-player`, because `feather` is already Feather
-  Wallet's. If you added Resona to your app menu by hand, copy the new files there once for the new
-  name and icon (the README has the commands). On Arch Linux, pacman swaps `resona-bin` for
-  `feather-player-bin` with the next `pacman -Syu`, and the lines you added to `pacman.conf` can
-  stay.
+- Resona is called Feather now and has a new logo. Your settings, sign-in and history carry over.
+- New layout. The player is at the bottom and up next has the right side.
+- The window takes its colours from the cover. If you'd rather keep one theme, pick or make one in
+  Settings > Customization.
+- Frosted glass panels, also in Settings > Customization.
+- The queue in full screen, next to the cover.
+- You can like songs right in the list.
+- The progress bar moves smoothly. It went in small steps and jumped when Spotify's player corrected the time.
+- When one of Spotify's request limits is used up, only the things that need it wait. Everything used to stop.
+- The first start after this update shows what's new. It's also in Settings > About.
+- Linux: the command is `feather-player`, since `feather` is already Feather Wallet. If you added Resona to
+  your app menu by hand, copy the new files over (the README has the commands). On Arch, `pacman -Syu`
+  replaces `resona-bin`, and you don't have to touch `pacman.conf`.
 
 ## 0.5.6
 
-- **Media keys on Linux.** Play, pause and skip with your keyboard's media keys, `playerctl` or
-  your bar's player widget (MPRIS), also while Feather is on another workspace.
-- **Fits narrow tiles.** In tiling window managers, a narrow Feather showed only the sidebar and
-  the player, with no page between them. Now the sidebar folds up when there's no room for it,
-  and in the narrowest windows the player is a bar along the bottom.
-- **"Restart now" after an update starts the new version** on Linux. It started the old one again.
-- **One Feather at a time** on Linux. Starting it twice made the two stop each other's player; now
-  the second start points to the one that's running.
-- **Your Spotify sign-in is readable only by you** on Linux. Other accounts on the same computer
-  could read the file.
-- **Arch packages** name everything Spotify's player needs, and building from source no longer
-  installs an empty debug package.
+- Linux: media keys, `playerctl` and the player widgets in bars work.
+- In narrow windows there was only the sidebar and the player, with no page in between. The sidebar folds up
+  now, and in the narrowest ones the player moves to the bottom.
+- Linux: "Restart now" after an update started the old version again.
+- Linux: only one Feather runs at a time. Two of them kept stopping each other's player.
+- Linux: other accounts on the same computer could read the file with your Spotify sign-in.
+- Arch: the package lists everything Spotify's player needs. Building it doesn't install an empty debug
+  package anymore.
 
 ## 0.5.5
 
-- **Sharp covers.** The playing song's cover was sometimes blurry, in the Now Playing panel and
-  in full screen. Spotify's player lists each cover in several sizes without saying how big they
-  are, and Feather took the smallest. Now it picks one big enough for where it's drawn, also on
-  screens scaled above 100%.
+- Fixed blurry covers in Now Playing and in full screen. Spotify's player lists every cover in a few sizes
+  without saying which is which, and Feather took the smallest.
 
 ## 0.5.4
 
-- **Music started on your phone stays there.** With Feather open, playing a song on another
-  device could move it straight back to Feather. Now Feather starts nothing by itself while
-  another device is playing, and the sidebar says "Playing on another device".
-- **See which device is playing, and bring the music here.** While another device has the music,
-  the card at the bottom of the sidebar shows which one, with **Play on this PC** to move it to
-  Feather where it left off. The full-screen player shows it at the top, and so does the device
-  button of the folded sidebar. The name comes from Spotify; when Spotify doesn't say, it's
-  "Another device".
+- Fixed music jumping back to Feather when you started it on another device.
+- The sidebar shows which device is playing and has a button to move the music to this PC. Full screen has
+  both too.
 
 ## 0.5.3
 
-- **New full-screen lyrics.** Large bold lines that fill in as they're sung, while the others
-  dim and blur with distance. A second singer is on the other side, backing vocals sit
-  under their line, and dots count down long pauses. Scroll to look around, click a line to jump
-  to it. The Lyrics page has them too.
-- **Word-by-word lyrics from more places.** Feather asks LRCLIB and Unison at once (and Spotify, if
-  you connect its home page), keeps the most detailed lyrics and says where they're from.
-- **Full-screen controls get out of the way.** A second after the mouse rests or leaves the
-  window, they fade out and the cover grows into their place. Move the mouse to bring them back.
-- **Volume in the full-screen player.** Point at the speaker button next to repeat and a slider
-  rises above it. Scroll to change the volume, click to mute. Changing it with the keyboard
-  shows the new level.
-- **Artist banners.** Artist pages open with the artist's banner across the top, melting into the
-  page, with their monthly listeners and followers. Without a banner, their photo's colours are
-  used.
-- **Spotify's own shelves on Home.** Daily Mix, Discover Weekly, Release Radar and the rest, in
-  Spotify's order, and their playlists open and play in Feather. Shelves on Home scroll sideways.
-- **Connecting Spotify's home page** is what brings its shelves, banners and lyrics, and is up to
-  you: Home offers it, and it's under **Settings → Account**. It's a second sign-in, made the way
-  Spotify's desktop app does. Spotify doesn't support that for other apps, so it can stop
-  working, and Spotify could act against accounts that use it. Everything else works without it.
-- **Edit your playlists.** Right-click a song in a playlist of yours (or a collaborative one) to
-  move it or remove it, or drag songs to reorder them.
-- **Add to playlist**, and **Copy link**, when you right-click a song in any playlist, album,
-  artist page or search result.
-- **Bold Arabic, Chinese, Japanese and Korean** in titles and lyrics on Windows, which used to
-  show them in regular weight.
+- New lyrics in full screen and on the Lyrics page. They fill in as they're sung, a second singer is on the
+  other side and backing vocals are under their line. Click a line to jump to it.
+- Lyrics come from LRCLIB and Unison, whichever has more detail.
+- The controls in full screen hide a second after the mouse stops.
+- Volume in full screen, next to repeat.
+- Artist banners, monthly listeners and followers.
+- Spotify's own shelves on Home: Daily Mix, Discover Weekly, Release Radar and so on. They need a second
+  sign-in, on Home or in Settings > Account, that Spotify doesn't support for other apps. It could stop
+  working, and Spotify could act against your account. Everything else works without it.
+- Drag songs in your playlists to reorder them, or right-click to move or remove them.
+- "Add to playlist" and "Copy link" when you right-click a song.
+- Windows: bold Arabic, Chinese, Japanese and Korean.
 
 ## 0.5.2
 
-- **Play buttons on cards always play.** On touchpads (seen on Hyprland) the button could flicker
-  and a click on it opened the playlist instead of playing it.
-- **Settings no longer crash in narrow windows**, as tiling window managers can make them.
-- **Playlists opened from Home are the same playlist as in your library**, not a second copy.
+- Play buttons on cards flickered on some touchpads (seen on Hyprland), and clicking one opened the playlist
+  instead of playing it.
+- Settings crashed in narrow windows.
+- Playlists opened from Home were a second copy of the one in your library.
 
 ## 0.5.1
 
-- **Updates wait for you.** Feather tells you when a new version is out and installs it only
-  when you click. If you had updates installing on their own (the old default), you're moved to
-  being asked first; you can switch back in **Settings → Updates**.
-- **No install script on Linux.** The Linux download is just the program, its launcher and its
-  icon: run `./feather-player` from wherever you unzip it, or copy the three files into place (the
-  README has the commands).
-- **A pacman repository for Arch Linux.** Add Feather's signed repository and install
-  `feather-player-bin` with pacman; updates come with `pacman -Syu`. The README has the three
-  steps. Or build from source: `packaging/arch/PKGBUILD` builds and installs Feather through pacman
-  (`makepkg -si`). Installed system-wide by a package manager, Feather leaves updating to it.
+- Updates only install when you click. If yours used to install on their own, you can turn that back on in
+  Settings > Updates.
+- Linux: no install script anymore. Run `./feather-player` from anywhere, or copy three files to have it in
+  your app menu (see the README).
+- Arch: a signed pacman repository, and a PKGBUILD to build it yourself.
 
 ## 0.5.0
 
-- **Linux.** Feather now runs on 64-bit Linux (X11 or Wayland). Download the Linux zip, unzip it
-  and run `./install.sh`: it installs for your user account, adds Feather to your app menu, and
-  Feather keeps itself up to date from there. Playback uses Spotify Soloist's Linux build, which
-  Feather downloads from Spotify like on Windows.
+- Linux version, for 64-bit with X11 or Wayland. Unzip it and run `./install.sh`.
 
 ## 0.4.2
 
-- **Half the memory.** Feather now uses about 115 MB instead of about 220 MB. Fonts are read from
-  Windows only as far as they're drawn, one graphics driver is loaded instead of three, and
-  cover art that has scrolled away is let go.
-- **Almost nothing while minimized.** A few seconds after you minimize Feather, it gives its
-  memory back to Windows. The music keeps playing, and the window comes back instantly.
+- Uses about 115 MB of memory, down from 220. Most of it was fonts, graphics drivers it didn't use and covers
+  that had scrolled away.
+- Gives nearly all of its memory back to Windows a few seconds after you minimize it.
 
 ## 0.4.1
 
-- **A full queue page.** Open it from Up next (or with Ctrl+Shift+J) to see everything that
-  plays next: what's playing, your queue, the rest of the list and autoplay picks. Drag queued
-  songs to reorder them (in Up next too), move songs from the list into your queue, play, skip or
-  remove any of them.
-- **Recently played.** A new page in the sidebar (Ctrl+H) lists the songs you've played, by day,
-  with the time, where you played them from, a filter, and Play all. A song counts once it has
-  played for 30 seconds; your last 50 plays on Spotify are added too. The history stays on this
-  PC, and you can remove songs from it or clear it.
+- Queue page, from Up next or with Ctrl+Shift+J. Drag songs to reorder them, play, skip or remove them, or
+  move songs from the list into your queue.
+- Recently played (Ctrl+H) has the songs you've played by day, with a filter. A song counts after 30 seconds.
+  It starts with your last 50 plays on Spotify and is only saved on your PC.
 
 ## 0.4.0
 
-- **Installer.** A proper Windows installer replaces the PowerShell install script. It installs
-  for your user account without admin rights, adds a Start menu shortcut (and a desktop one if
-  you like), and registers an uninstaller in Settings → Apps, which can also remove your settings
-  and caches. Updates Feather installs itself show their version there too. The zip is still
-  published for running Feather without installing it.
-- **Artist pages, redesigned.** A header with the artist's photo on a panel tinted with its
-  colour, their genres, and their numbers (albums, singles & EPs, songs you've liked) in a column
-  of their own; then tabs for an overview (popular songs beside the latest release, songs from
-  your Liked Songs, a shelf per kind of release), **all songs** (every song on their releases,
-  with a filter and sorting) and the full discography. "Show all" jumps straight to it.
-- **Album pages, redesigned** to match: a tinted header with the release type, the artists (with
-  a photo) as links, and the year, song count and length; the release date and label under the
-  tracklist; and more releases by the same artist.
-- **A calmer home page**: a greeting, one grid of shortcuts, then plain shelves. The rotating
-  banner and the boxed panels are gone, and songs you have on repeat get their own shelf.
-- Fixed a split second of a different song playing when a song ended. When what's coming up has
-  changed (songs added to the queue, radio picks), Feather now hands the next song to Spotify's
-  player shortly before the end, instead of switching over at the last moment.
-- The settings button and account menu line up with the player column below them.
+- Windows installer instead of the PowerShell script. It doesn't need admin rights. There's still a zip.
+- New artist pages, with every song an artist is on in one list you can filter and sort.
+- New album pages, with the release date, the label and more by the same artist.
+- Simpler home page, without the rotating banner. Songs you have on repeat get a shelf.
+- Fixed a split second of the wrong song between two songs.
+- The settings button and account menu line up with the player below them.
 
 ## 0.3.0
 
-- Fixed playback stopping after a song played on its own (from Home or Search). Feather no longer
-  relies on Spotify's autoplay, which is off or never starts for some accounts: it lines up its
-  own radio of similar songs (the artist, their genres and your favourites), using Spotify's
-  autoplay picks when there are any. It can be turned off in Settings → Playback.
-- Redesigned Settings: tabs (Account, Playback, Shortcuts, Updates, Storage, About) with grouped
-  cards.
-- Custom keyboard shortcuts, with new actions: skip 10 seconds, volume, mute, shuffle, repeat,
-  like, up next, lyrics, full-screen player and settings. Holding Space no longer toggles
-  play/pause over and over.
-- Settings → About links to the source code and to reporting a problem, and opens the log folder.
+- Fixed playback stopping after a single song. Spotify's autoplay is off or never starts for some accounts,
+  so Feather picks similar songs itself when it has to. You can turn that off in Settings > Playback.
+- New settings with tabs.
+- You can change the keyboard shortcuts. There are new ones for skipping 10 seconds, volume, mute, shuffle,
+  repeat, like, up next, lyrics, full screen and settings.
+- Holding Space kept toggling play and pause.
+- Settings > About links to the source code and to reporting a problem, and opens the log folder.
 
 ## 0.2.0
 
-- Feather now updates itself from GitHub Releases: it checks at start and every few hours,
-  verifies the download's SHA-256 and installs it in the background, ready on the next restart.
-  Choose between installing automatically, being asked first, or checking by hand in
-  Settings → Updates. Updating from 0.1.0 needs one manual download, since 0.1.0 can't update itself.
-- Fixed the home banner's text, buttons and cover overlapping in narrow windows and with long
-  titles; the banner now grows to fit and drops the cover when there isn't room.
-- Fixed the album name in the player card running into the progress bar in short windows.
+- Feather updates itself from GitHub Releases. It can install on its own, ask first, or only check when you
+  tell it to (Settings > Updates). 0.1.0 can't do that yet, so you have to download this one yourself.
+- Fixed the text, buttons and cover on the home banner overlapping in narrow windows.
+- Fixed the album name running into the progress bar in short windows.
 
 ## 0.1.0
 
-First public release.
+First release.
 
-- Browse your Spotify library, home, search, playlists, albums and artists.
-- Playback through Spotify Soloist, downloaded and kept up to date automatically.
-- Synced lyrics from LRCLIB, with a full-screen player and right-to-left text support.
-- Local file playback (MP3, FLAC, M4A/AAC, OGG, WAV) in the same queue as Spotify tracks.
-- Sidebar with filters, sorting, pins and a collapsible rail.
-- Queue with play next, shuffle and repeat.
+- Library, home, search, playlists, albums and artists
+- Plays through Spotify Soloist, which it downloads and keeps up to date
+- Lyrics from LRCLIB, also in full screen and right to left
+- Local MP3, FLAC, M4A, AAC, OGG and WAV files in the same queue
+- Sidebar you can filter, sort, pin to and collapse
+- Queue, shuffle and repeat
