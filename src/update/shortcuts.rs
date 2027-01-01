@@ -49,8 +49,8 @@ pub fn refresh() {
 
 /// Returns whether it was out of date. Leaves shortcuts to other programs alone.
 fn update(shortcut: &Path, exe: &Path) -> Result<bool> {
-    let (file, target) = (HSTRING::from(shortcut), HSTRING::from(exe));
-    // SAFETY: COM is running on this thread, and the strings and buffers outlive the calls
+    let file = HSTRING::from(shortcut);
+    // SAFETY: COM is running on this thread, and the string and buffers outlive the calls
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         let stored: IPersistFile = link.cast()?;
@@ -59,16 +59,21 @@ fn update(shortcut: &Path, exe: &Path) -> Result<bool> {
         let (mut path, mut known) = ([0; 1024], WIN32_FIND_DATAW::default());
         link.GetPath(&mut path, &mut known, SLGP_RAWPATH.0 as u32)?;
         let path = String::from_utf16_lossy(path.split(|c| *c == 0).next().unwrap_or_default());
-        if !path.eq_ignore_ascii_case(&exe.to_string_lossy()) || is_current(&known, exe) {
+        if !same_file(Path::new(&path), exe) || is_current(&known, exe) {
             return Ok(false);
         }
         // the same path again changes nothing, so it needs another one first
         link.SetPath(&HSTRING::from(std::env::temp_dir().as_path()))?;
-        link.SetPath(&target)?;
+        link.SetPath(&HSTRING::from(path))?;
         stored.Save(&file, true)?;
         SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, Some(file.as_ptr().cast()), None);
     }
     Ok(true)
+}
+
+/// One of them can have short names in it, like `RUNNER~1`.
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || fs::canonicalize(a).is_ok_and(|a| fs::canonicalize(b).is_ok_and(|b| a == b))
 }
 
 fn is_current(known: &WIN32_FIND_DATAW, exe: &Path) -> bool {
@@ -121,8 +126,8 @@ mod tests {
             link.GetPath(&mut path, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32).unwrap();
             link.GetWorkingDirectory(&mut folder).unwrap();
         }
-        let text = |s: &[u16]| String::from_utf16_lossy(s.split(|c| *c == 0).next().unwrap());
-        assert_eq!((text(&path), text(&folder)), (exe.display().to_string(), dir.display().to_string()));
+        let text = |s: &[u16]| PathBuf::from(String::from_utf16_lossy(s.split(|c| *c == 0).next().unwrap()));
+        assert!(same_file(&text(&path), &exe) && same_file(&text(&folder), &dir), "the rest stays");
         let _ = fs::remove_dir_all(&dir);
     }
 }
