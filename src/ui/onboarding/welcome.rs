@@ -8,7 +8,7 @@ use crate::{
         keybinds::Action,
         open::open_link,
         prelude::*,
-        settings::{LABEL_H, music_card, new_card, segments, theme_card},
+        settings::{LABEL_H, music_card, new_card, theme_card},
         window::{POINTER_ONLY, drag_zone, window_buttons},
     },
     update::CHANGES_URL,

@@ -11,7 +11,7 @@ mod theme_card;
 mod theme_editor;
 
 pub use account::CONNECT_INFO;
-pub use parts::{segments, setting_row};
+pub use parts::setting_row;
 pub use theme_card::{LABEL_H, music_card, new_card, theme_card};
 
 use crate::ui::{keybinds::Action, prelude::*};

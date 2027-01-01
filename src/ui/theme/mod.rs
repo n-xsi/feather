@@ -102,4 +102,8 @@ pub const PLAYER_H: f32 = 84.0;
 /// The most a page's content spreads out, however wide the window.
 pub const PAGE_MAX: f32 = 1720.0;
 /// The page's top row, which stays while the page scrolls under it.
-pub const TOP_H: f32 = 72.0;
+pub const TOP_H: f32 = 52.0;
+/// Vertical center of the top row. The logo and the window buttons line up with it.
+pub const TOP_LINE: f32 = GAP + TOP_H / 2.0;
+/// Bottom padding of a page.
+pub const PAGE_END: f32 = 38.0;

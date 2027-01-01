@@ -17,7 +17,7 @@ impl App {
         self.column_head(ui, inner);
         let jump_h = self.column_jumps(ui, inner);
         let list = Rect::from_min_max(
-            pos2(inner.left() - 8.0, inner.top() + TOP_H - 6.0),
+            pos2(inner.left() - 8.0, inner.top() + TOP_H + 2.0),
             pos2(inner.right(), inner.bottom() - jump_h),
         );
         self.up_next(ui, list);

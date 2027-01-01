@@ -50,7 +50,7 @@ impl App {
             // This takes a moment at most: just the mark.
             _ => mark(ui.painter(), full.center(), 10.0),
         });
-        window_buttons(ui, full.right() - 12.0, full.top() + 32.0, tone().dim, tone().raised);
+        window_buttons(ui, full.right() - 12.0, full.top() + TOP_LINE, tone().dim, tone().raised);
     }
 
     fn login_screen(&mut self, ui: &mut Ui) {

@@ -2,7 +2,7 @@
 
 use super::{
     SettingsTab,
-    parts::{section, segments, setting_row, toggle},
+    parts::{section, setting_row, toggle},
     theme_card::{LABEL_H, new_card, theme_card},
 };
 use crate::ui::{

@@ -45,7 +45,8 @@ impl App {
         self.side_head(ui, rect, folded);
         let notice_h = if folded { self.rail_notice(ui, rect) } else { self.side_notice(ui, rect) };
 
-        let top = pos2(rect.left(), rect.top() + GAP + TOP_H - 4.0);
+        // lines up with the first song in the queue on the right
+        let top = pos2(rect.left(), rect.top() + GAP + TOP_H + 1.0);
         let inner = Rect::from_min_max(top, pos2(rect.right(), rect.bottom() - notice_h));
         ui.scope_builder(egui::UiBuilder::new().max_rect(inner).id_salt("sidebar"), |ui| {
             ui.set_clip_rect(inner.intersect(ui.clip_rect()));
@@ -74,7 +75,7 @@ impl App {
 
     /// The logo, and a button that folds all this to the rail.
     fn side_head(&mut self, ui: &mut Ui, rect: Rect, folded: bool) {
-        let cy = rect.top() + GAP + TOP_H / 2.0;
+        let cy = rect.top() + TOP_LINE;
         if folded {
             return mark(ui.painter(), pos2(rect.center().x, cy), 4.0);
         }

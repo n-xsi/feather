@@ -11,9 +11,9 @@ use crate::ui::{
 impl App {
     pub(super) fn stage_corners(&mut self, ui: &mut Ui, full: Rect, cover: Rect) {
         self.playing_from(ui, full, cover);
-        let cy = full.top() + 40.0;
-        let mut x = full.right() - 40.0;
+        let (mut x, mut cy) = (full.right() - 40.0, full.top() + 40.0);
         if !self.stage.fullscreen {
+            cy = full.top() + TOP_LINE;
             window_buttons(ui, full.right() - 14.0, cy, tone().dim, Color32::from_white_alpha(36));
             x = full.right() - 14.0 - BUTTONS_W - 34.0;
         }

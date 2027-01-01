@@ -50,7 +50,7 @@ impl App {
         // At the end of the column's heading, or of the page's top row if there's no column.
         let right = at.column.map_or(at.page.right(), |r| r.right()) - 12.0;
         let rest = if over && at.column.is_none() { TEXT } else { tone().dim };
-        let right = pos2(right, at.page.top() + TOP_H / 2.0);
+        let right = pos2(right, full.top() + TOP_LINE);
         if !self.welcome(&ctx, right) {
             window_buttons(ui, right.x, right.y, rest, tone().raised);
         }
@@ -107,7 +107,7 @@ impl App {
                 self.page_content(ui);
             });
             if self.nav.route != Route::Lyrics {
-                ui.add_space(32.0);
+                ui.add_space(PAGE_END - ui.spacing().item_spacing.y);
             }
         });
         let scrolled = out.state.clamped_offset().y;

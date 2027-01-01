@@ -80,8 +80,8 @@ impl App {
             _ => "",
         };
         let focus = std::mem::take(&mut self.search.focus);
-        let r = Rect::from_min_size(left - vec2(0.0, 20.0), vec2(w, 40.0));
-        let field = inside(ui, r, |ui| search_field(ui, &mut self.search.text, "top-search", hint, w, 40.0, focus));
+        let r = Rect::from_min_size(left - vec2(0.0, 19.0), vec2(w, 38.0));
+        let field = inside(ui, r, |ui| search_field(ui, &mut self.search.text, "top-search", hint, w, 38.0, focus));
         if field.changed() {
             self.search.edited = Some(Instant::now());
         }

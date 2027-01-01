@@ -49,6 +49,7 @@ pub struct ArtistView {
     more: bool,
     /// Bring the tabs to the top of the view on the next frame.
     scroll_to_tabs: bool,
+    stay: Stay,
 }
 
 impl ArtistView {
@@ -72,15 +73,19 @@ impl App {
         if self.artists.view.id != id {
             self.artists.view = ArtistView::on_tab(id, ArtistTab::Overview);
         }
+        let before = (self.artists.view.tab, self.artists.view.group);
         self.artist_header(ui, &a, &key);
         ui.add_space(26.0);
         self.artist_tabs(ui);
-        ui.add_space(24.0);
+        // songs and discography start with a row of controls, keep it close to the tabs
+        ui.add_space(if self.artists.view.tab == ArtistTab::Overview { 24.0 } else { 8.0 });
         match self.artists.view.tab {
             ArtistTab::Overview => self.artist_overview(ui, &a, &key),
             ArtistTab::Songs => self.artist_all_songs(ui, &a),
             ArtistTab::Discography => self.artist_discography(ui, &a),
         }
+        let view = &mut self.artists.view;
+        view.stay.keep(ui, (view.tab, view.group) != before);
         self.artists.pages.insert(key, a);
     }
 
