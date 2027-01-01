@@ -140,10 +140,15 @@ impl App {
         install_style(ctx);
         egui_extras::install_image_loaders(ctx);
         ArtLoader::install(ctx);
-        #[cfg(windows)]
-        crate::trim::watch(cc);
-        // Previews never start the backend: it would take over the player that's running.
         let preview = config::is_preview();
+        #[cfg(windows)]
+        {
+            crate::trim::watch(cc);
+            if !preview {
+                crate::instance::mark(cc);
+            }
+        }
+        // Previews never start the backend: it would take over the player that's running.
         let (be, rx) = if preview { spotify::dummy() } else { spotify::start(ctx.clone()) };
         let mut app = App {
             be,

@@ -4,6 +4,8 @@ mod art;
 mod clock;
 mod config;
 mod history;
+#[cfg(windows)]
+mod instance;
 mod lineup;
 mod local;
 mod model;
@@ -19,6 +21,10 @@ mod ui;
 mod update;
 
 use eframe::{NativeOptions, egui, egui_wgpu, wgpu};
+#[cfg(windows)]
+use instance::claim_single_instance;
+#[cfg(target_os = "linux")]
+use mpris::claim_single_instance;
 use std::{fs, sync::Arc};
 
 fn main() -> eframe::Result {
@@ -26,8 +32,8 @@ fn main() -> eframe::Result {
     // After an update restart, let the previous instance close first.
     update::wait_for_previous(&std::env::args().collect::<Vec<_>>());
     // Before anything is written: the log and Soloist's folder belong to the running one.
-    #[cfg(target_os = "linux")]
-    if !config::is_preview() && !mpris::claim_single_instance() {
+    #[cfg(any(windows, target_os = "linux"))]
+    if !config::is_preview() && !claim_single_instance() {
         return Ok(());
     }
     start_log();

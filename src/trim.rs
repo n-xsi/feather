@@ -5,6 +5,7 @@
 //! Windows (the way Firefox does on minimize). Nothing is lost: Windows keeps them on its
 //! standby list and they come back the moment the window is drawn again.
 
+use crate::instance::hwnd;
 use std::time::Duration;
 use windows_sys::Win32::{
     Foundation::HWND,
@@ -17,9 +18,7 @@ const AFTER: Duration = Duration::from_secs(5);
 
 /// Watch `window` and release memory each time it has stayed minimized for `AFTER`.
 pub fn watch(window: &impl raw_window_handle::HasWindowHandle) {
-    let Ok(handle) = window.window_handle() else { return };
-    let raw_window_handle::RawWindowHandle::Win32(h) = handle.as_raw() else { return };
-    let hwnd = h.hwnd.get();
+    let Some(hwnd) = hwnd(window).map(|h| h as isize) else { return };
     let _ = std::thread::Builder::new().name("feather-trim".into()).spawn(move || {
         let mut minimized_for = Duration::ZERO;
         let mut released = false;
