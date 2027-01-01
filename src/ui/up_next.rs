@@ -6,27 +6,24 @@ impl App {
     /// `k` is the scale, 1 in the column.
     pub fn after_now(&mut self, ui: &mut Ui, k: f32) {
         let next = self.ahead();
-        if next.queue.is_empty() && next.list.is_empty() && next.similar.is_empty() {
+        if next.queue.is_empty() && next.rest.is_empty() && !next.looking {
             group(ui, "Nothing after this. Songs you add to the queue show up here.", None, k);
             return;
         }
         if !next.queue.is_empty() {
-            if group(ui, "In your queue", Some("Clear"), k) {
+            if group(ui, "Your queue", (!self.pb.locked).then_some("Clear"), k) {
                 self.clear_queue();
             }
             self.queued_rows(ui, &next.queue, "up-next", |app, ui, t, slot| app.next_row(ui, t, slot, k));
         }
-        if !next.list.is_empty() {
+        if next.looking || !next.rest.is_empty() {
             group(ui, &next.heading, None, k);
-            for (i, t) in next.list.iter().enumerate() {
-                self.next_row(ui, t, Slot::Next(i), k);
-            }
         }
-        if !next.similar.is_empty() {
-            group(ui, "Similar songs", None, k);
-            for (i, t) in next.similar.iter().enumerate() {
-                self.next_row(ui, t, Slot::Similar(i), k);
-            }
+        for (i, t) in next.rest.iter().enumerate() {
+            self.next_row(ui, t, Slot::Next(i), k);
+        }
+        if next.looking {
+            bone_lines(ui, k);
         }
         ui.add_space(10.0);
     }
@@ -34,8 +31,7 @@ impl App {
     fn next_row(&mut self, ui: &mut Ui, t: &Track, slot: Slot, k: f32) -> Response {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), row_h(k)), Sense::hover());
         let id = Id::unique(("up-next", format!("{slot:?}")));
-        let queued = matches!(slot, Slot::Queued(_));
-        let resp = ui.interact(rect, id, if queued { Sense::click_and_drag() } else { Sense::click() });
+        let resp = ui.interact(rect, id, self.slot_sense(slot));
         if !ui.is_rect_visible(rect) {
             return resp;
         }
@@ -43,9 +39,9 @@ impl App {
         hover_fill(ui, rect, id, lit, R_CARD, tone().card);
 
         // room for the buttons on hover
-        let cross = slot.cross().filter(|_| lit);
+        let cross = self.slot_cross(slot).filter(|_| lit);
         let up = match slot {
-            Slot::Queued(i @ 1..) if lit => Some(i),
+            Slot::Queued(i @ 1..) if cross.is_some() => Some(i),
             _ => None,
         };
         let taken = match (up, cross) {
@@ -66,7 +62,7 @@ impl App {
             self.move_queued(i, 0);
         }
         if resp.double_clicked() {
-            self.play_slot(slot, t);
+            self.play_slot(slot);
         }
         resp.context_menu(|ui| self.slot_menu(ui, t, slot, false));
         resp
@@ -93,11 +89,27 @@ fn group(ui: &mut Ui, label: &str, act: Option<&str>, k: f32) -> bool {
     resp.clicked()
 }
 
+fn cover_in(r: Rect, k: f32) -> Rect {
+    let size = (38.0 * k).round();
+    Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - size / 2.0), Vec2::splat(size))
+}
+
+/// Where similar songs will be
+fn bone_lines(ui: &mut Ui, k: f32) {
+    for share in [0.52, 0.38, 0.6, 0.44] {
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), row_h(k)), Sense::hover());
+        let a = cover_in(r, k);
+        bone(ui, a, R_ART);
+        let (x, w) = (a.right() + 11.0 * k, r.width() * share);
+        bone(ui, Rect::from_min_size(pos2(x, r.center().y - 13.0 * k), vec2(w, 10.0 * k)), 5);
+        bone(ui, Rect::from_min_size(pos2(x, r.center().y + 5.0 * k), vec2(w * 0.6, 8.0 * k)), 4);
+    }
+}
+
 /// Leaves `end` free on the right.
 pub fn song_line(ui: &Ui, r: Rect, t: &Track, now: bool, end: f32, k: f32) {
-    let size = (38.0 * k).round();
-    let a = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - size / 2.0), Vec2::splat(size));
-    art(ui, a, t.image((size * ui.ctx().pixels_per_point()) as u32).as_deref(), R_ART, ic::NOTE);
+    let a = cover_in(r, k);
+    art(ui, a, t.image((a.width() * ui.ctx().pixels_per_point()) as u32).as_deref(), R_ART, ic::NOTE);
     let x = a.right() + 11.0 * k;
     let w = r.right() - 10.0 - end - x;
     text_pair_in(ui, pos2(x, r.center().y), w, [13.5 * k, 12.0 * k], &t.name, &t.artist_line(), now);

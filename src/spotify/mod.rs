@@ -12,7 +12,7 @@ mod lyrics;
 mod messages;
 mod playback;
 mod proto;
-mod radio;
+mod similar;
 mod types;
 
 pub use api::CHECK_MAX;

@@ -1,81 +1,137 @@
 //! Feather's own queue. Spotify's can't be edited through the API and survives new plays, so it
 //! isn't used. Spotify gets a plain list of URIs: current song, queue, rest of the list. If ours
-//! changes, the new list is sent when the song ends, so it doesn't interrupt anything.
+//! changes, its next song goes into Spotify's queue before the current one ends, so it doesn't
+//! interrupt anything.
 
 mod edit;
 mod shuffle;
+mod similar;
 mod sync;
 #[cfg(test)]
 mod tests;
 
 pub use shuffle::shuffle_in_place;
-pub use sync::Change;
+pub use similar::Seed;
 
 use crate::model::Track;
-use std::{collections::HashSet, iter::once};
+use std::iter::once;
 
 #[derive(Default)]
 pub struct Lineup {
     /// "playlist:ID", "liked", ...
-    pub key: String,
-    /// For turning shuffle off
+    key: String,
+    /// The list in its own order, for turning shuffle off
     orig: Vec<Track>,
-    /// Play order
+    /// Play order: the list, then similar songs
     seq: Vec<Track>,
+    /// How many in `seq` are from the list
+    listed: usize,
     /// The last one played from `seq`
     pos: usize,
     pub queue: Vec<Track>,
     /// The current song is from `queue`, `seq[pos]` is the one before it.
     in_queue: bool,
-    /// Started from a single song
-    pub radio: bool,
+    /// Started from a single song, so the list is only that one
+    single: bool,
+    /// The list starts over at its end
+    repeat: bool,
     /// False while another Spotify app decides what plays
     pub managed: bool,
     /// What Spotify has, and where it is in that
     sent: Vec<String>,
     sent_pos: usize,
+    /// From Spotify's autoplay, not in `seq` yet
+    suggested: Vec<Track>,
+    /// Similar songs that were taken out, so they don't come back
+    taken_out: Vec<Track>,
 }
 
 impl Lineup {
-    pub fn start(&mut self, key: &str, tracks: &[Track], target: &Track, shuffle: bool, radio: bool) {
-        let playable: Vec<Track> = tracks.iter().filter(|t| t.playable()).cloned().collect();
+    /// The queue stays.
+    pub fn start(&mut self, key: &str, tracks: &[Track], target: &Track, shuffle: bool, single: bool) {
+        self.reset(key);
+        self.single = single;
+        self.orig =
+            if single { vec![target.clone()] } else { tracks.iter().filter(|t| t.playable()).cloned().collect() };
+        self.arrange(target, shuffle);
+    }
+
+    /// Goes on with what another app started. `rest` are similar songs if `similar`.
+    pub fn take_over(&mut self, key: &str, now: Track, queue: &[Track], rest: &[Track], similar: bool) {
+        self.reset(key);
+        self.single = false;
+        // theirs goes first, and ours can still be in it
+        self.queue.retain(|t| !queue.iter().any(|q| q.uri == t.uri));
+        self.queue.splice(0..0, queue.iter().cloned());
+        self.seq = once(now).chain(rest.iter().cloned()).collect();
+        self.listed = if similar { 1 } else { self.seq.len() };
+        self.orig = self.seq[..self.listed].to_vec();
+        self.pos = 0;
+    }
+
+    fn reset(&mut self, key: &str) {
         self.key = key.to_owned();
-        self.radio = radio;
         self.managed = true;
         self.in_queue = false;
-        if radio {
-            self.orig = vec![target.clone()];
-            self.seq = self.orig.clone();
-            self.pos = 0;
-            return;
-        }
-        self.orig = playable;
+        self.suggested.clear();
+        self.taken_out.clear();
+    }
+
+    /// Puts the list in play order. `cur` is the current song.
+    fn arrange(&mut self, cur: &Track, shuffle: bool) {
         if shuffle {
-            let mut rest: Vec<Track> = self.orig.iter().filter(|t| t.uri != target.uri).cloned().collect();
+            let mut rest: Vec<Track> = self.orig.iter().filter(|t| t.uri != cur.uri).cloned().collect();
             shuffle_in_place(&mut rest);
-            self.seq = once(target.clone()).chain(rest).collect();
+            self.seq = once(cur.clone()).chain(rest).collect();
             self.pos = 0;
         } else {
             self.seq = self.orig.clone();
-            self.pos = self.seq.iter().position(|t| t.uri == target.uri).unwrap_or(0);
+            self.pos = self.seq.iter().position(|t| t.uri == cur.uri).unwrap_or(0);
+        }
+        self.listed = self.seq.len();
+    }
+
+    /// The song it started from, if it was only one
+    pub fn started_from(&self) -> Option<&Track> {
+        self.orig.first().filter(|_| self.single)
+    }
+
+    /// What's after the queue: the rest of the list, or similar songs once that's over.
+    pub fn rest(&self) -> impl Iterator<Item = &Track> {
+        let end = if self.on_similar() { self.seq.len() } else { self.listed };
+        self.seq[..end].iter().skip(self.pos + 1).chain(&self.seq[..self.again()])
+    }
+
+    /// How many come again after the end of a repeated list, up to the current one
+    fn again(&self) -> usize {
+        if self.repeat && self.seq.len() == self.listed { self.pos } else { 0 }
+    }
+
+    /// Where the `j`th song of `rest` is in `seq`
+    fn rest_at(&self, j: usize) -> Option<usize> {
+        let k = self.pos + 1 + j;
+        match k.checked_sub(self.seq.len()) {
+            None => Some(k),
+            Some(over) => (over < self.again()).then_some(over),
         }
     }
 
-    pub fn upcoming(&self) -> impl Iterator<Item = &Track> {
-        self.queue.iter().chain(self.seq.iter().skip(self.pos + 1))
+    /// Where `seq` goes on
+    fn after(&self) -> Option<usize> {
+        if self.pos + 1 < self.seq.len() {
+            return Some(self.pos + 1);
+        }
+        (self.repeat && !self.seq.is_empty()).then_some(0)
     }
 
-    /// Without the queue
-    pub fn rest(&self) -> &[Track] {
-        self.seq.get(self.pos + 1..).unwrap_or(&[])
+    pub fn next_song(&self) -> Option<&Track> {
+        self.queue.first().or_else(|| self.seq.get(self.after()?))
     }
 
-    pub fn left(&self) -> usize {
-        self.queue.len() + self.seq.len().saturating_sub(self.pos + 1)
-    }
-
-    pub fn all_uris(&self) -> HashSet<String> {
-        self.seq.iter().chain(&self.queue).map(|t| t.uri.clone()).collect()
+    /// Is the next song the same as the current one, but from another place?
+    pub fn same_again(&self, current: &str) -> bool {
+        let listed = || self.after().filter(|k| *k != self.pos).map(|k| &self.seq[k]);
+        self.queue.first().or_else(listed).is_some_and(|t| t.uri == current)
     }
 
     pub fn advance(&mut self) -> Option<Track> {
@@ -83,24 +139,21 @@ impl Lineup {
             self.in_queue = true;
             return Some(self.queue.remove(0));
         }
-        if self.pos + 1 < self.seq.len() {
-            self.pos += 1;
-            self.in_queue = false;
-            return self.seq.get(self.pos).cloned();
-        }
-        None
+        self.go_to(self.after()?)
     }
 
     pub fn back(&mut self) -> Option<Track> {
         if self.in_queue {
-            self.in_queue = false;
-            return self.seq.get(self.pos).cloned();
+            return self.go_to(self.pos);
         }
-        if self.pos > 0 {
-            self.pos -= 1;
-            return self.seq.get(self.pos).cloned();
-        }
-        None
+        self.go_to(self.pos.checked_sub(1)?)
+    }
+
+    fn go_to(&mut self, k: usize) -> Option<Track> {
+        let t = self.seq.get(k)?.clone();
+        self.pos = k;
+        self.in_queue = false;
+        Some(t)
     }
 
     /// The ones before it stay queued.
@@ -114,37 +167,25 @@ impl Lineup {
 
     /// Skips the ones before it.
     pub fn jump_rest(&mut self, j: usize) -> Option<Track> {
-        let k = self.pos + 1 + j;
-        if k >= self.seq.len() {
-            return None;
-        }
-        self.pos = k;
-        self.in_queue = false;
-        self.seq.get(k).cloned()
-    }
-
-    pub fn extend(&mut self, tracks: Vec<Track>) {
-        for t in tracks {
-            if t.playable() && !self.seq.iter().any(|s| s.uri == t.uri) {
-                self.orig.push(t.clone());
-                self.seq.push(t);
-            }
-        }
+        self.go_to(self.rest_at(j)?)
     }
 
     pub fn set_shuffle(&mut self, on: bool) {
-        if self.radio || self.seq.is_empty() {
+        // too late once the list is over
+        if self.pos >= self.listed {
             return;
         }
+        let similar = self.seq.split_off(self.listed);
         let cur = self.seq[self.pos].clone();
-        if on {
-            let mut rest: Vec<Track> = self.orig.iter().filter(|t| t.uri != cur.uri).cloned().collect();
-            shuffle_in_place(&mut rest);
-            self.seq = once(cur).chain(rest).collect();
-            self.pos = 0;
-        } else {
-            self.seq = self.orig.clone();
-            self.pos = self.seq.iter().position(|t| t.uri == cur.uri).unwrap_or(0);
+        self.arrange(&cur, on);
+        self.seq.extend(similar);
+    }
+
+    pub fn set_repeat(&mut self, on: bool) {
+        self.repeat = on;
+        // it starts over instead
+        if on && !self.single && self.pos < self.listed {
+            self.seq.truncate(self.listed);
         }
     }
 

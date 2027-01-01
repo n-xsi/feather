@@ -1,6 +1,6 @@
 use super::{ANY_INDEX, Backend, reports::is_list};
 use crate::{lineup, local, model::Track, spotify::EngineState};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 impl Backend {
     /// Tells the user why, if not.
@@ -29,15 +29,14 @@ impl Backend {
         for t in tracks.iter().filter(|t| !t.uri.is_empty()) {
             self.remember(t);
         }
-        // one song from search or home is followed by radio, like on Spotify
-        let radio = key != "local" && !is_list(&key);
-        self.lineup.start(&key, &tracks, &first, shuffle, radio);
-        self.radio.new_batch();
-        let kind = if radio { "radio" } else { "list" };
+        let single = !is_list(&key);
+        self.lineup.start(&key, &tracks, &first, shuffle, single);
+        self.similar.cancel();
+        let kind = if single { "single" } else { "list" };
         log::info!("play {key}: \"{}\" (shuffle {shuffle}, {kind}, {} tracks)", first.name, tracks.len());
         self.pb.context = Some(key);
         self.start_track(first).await;
-        self.top_up_radio();
+        self.add_similar();
     }
 
     pub(super) async fn start_track(&mut self, t: Track) {
@@ -54,6 +53,7 @@ impl Backend {
             return self.emit_playback();
         }
         self.steering.handoff = None;
+        let another = self.pb.track.as_ref().is_none_or(|c| c.uri != t.uri);
         let restore = self.flush_stale_queue().await;
         // up to the next local file, Spotify can't play that
         let uris: Vec<String> = self.lineup.uris_from(&t).into_iter().take_while(|u| !local::is_local(u)).collect();
@@ -72,8 +72,11 @@ impl Backend {
                 // only this song, the rest is sent when it ends
                 log::warn!("Web API play failed, using Soloist directly: {e:#}");
                 self.engine.play_song(&t.uri);
-                self.lineup.sent(vec![t.uri]);
+                self.lineup.sent(vec![t.uri.clone()]);
             }
+        }
+        if another || restore.is_some() {
+            self.steering.starting = Some((t.uri, Instant::now()));
         }
         if let Some(volume) = restore {
             tokio::time::sleep(Duration::from_millis(400)).await;
@@ -82,8 +85,10 @@ impl Backend {
     }
 
     pub(super) fn show_started(&mut self, t: &Track) {
+        self.steering.starting = None;
         self.steering.fix_at = None;
         self.steering.foreign = false;
+        self.idle = false;
         self.pb.track = Some(self.full(t));
         self.pb.playing = true;
         self.pb.loading = false;

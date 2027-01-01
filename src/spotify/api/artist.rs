@@ -1,7 +1,7 @@
 use super::{Api, urlencode};
 use crate::{
     config,
-    model::{self, Album, Artist, Track},
+    model::{self, Album, Artist, ArtistRef, Track},
     spotify::{ArtistExtra, ArtistPage, Ev},
 };
 use anyhow::{Error, Result, anyhow};
@@ -36,7 +36,7 @@ impl Api {
         let mut top = top.map(|v| model::list::<Track>(v.get("tracks"))).unwrap_or_default();
         if top.is_empty() && !artist.name.is_empty() {
             // GET /artists/{id}/top-tracks was removed in 2026
-            top = self.songs_by(&artist).await;
+            top = self.songs_by(&ArtistRef::from(&artist)).await;
         }
         model::dedupe_by_name(&mut top);
         // if it failed, keep what we had
@@ -73,7 +73,7 @@ impl Api {
         true
     }
 
-    async fn songs_by(&self, artist: &Artist) -> Vec<Track> {
+    pub async fn songs_by(&self, artist: &ArtistRef) -> Vec<Track> {
         let q = format!("artist:\"{}\"", artist.name);
         let Ok(v) = self.get(&format!("/search?type=track&limit=10&q={}", urlencode(&q))).await else {
             return Vec::new();

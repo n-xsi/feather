@@ -1,4 +1,4 @@
-use super::{Api, context_key};
+use super::{Api, by_spotify, context_key};
 use crate::{
     clock, config,
     model::{self, Album, Artist, Playlist, Track},
@@ -86,15 +86,23 @@ impl Api {
                 (al.name, by, al.images)
             }
             "playlist" => {
-                // fails for Spotify's own playlists, so those are skipped
-                let url = format!("/playlists/{id}?fields=name,images,owner(display_name)");
-                let pl: Playlist = serde_json::from_value(self.get(&url).await.ok()?).unwrap_or_default();
+                let pl = self.playlist_info(id).await?;
                 (pl.name, format!("Playlist by {}", pl.owner.display_name), pl.images)
             }
             "artist" => (String::new(), "Artist".into(), Vec::new()),
             _ => return None,
         };
         Some(Shortcut { key: key.to_owned(), title, subtitle, image: model::pick_image(&images, 120) })
+    }
+
+    /// Only the name, owner and pictures
+    async fn playlist_info(&self, id: &str) -> Option<Playlist> {
+        if by_spotify(id) {
+            let id = [id.to_owned()];
+            return self.ask_services("playlist", 8, self.desktop.playlists(&id)).await?.pop();
+        }
+        let url = format!("/playlists/{id}?fields=name,images,owner(display_name)");
+        serde_json::from_value(self.get(&url).await.ok()?).ok()
     }
 
     async fn name_artists(&self, places: &mut [Shortcut]) {

@@ -1,4 +1,4 @@
-use super::Api;
+use super::{Api, by_spotify};
 use crate::{
     config,
     model::{self, Album, Playlist, Track},
@@ -98,8 +98,7 @@ impl Api {
     pub async fn load_playlist(&self, id: &str) -> Result<Collection> {
         let key = format!("playlist:{id}");
         let cached: Option<Collection> = config::load_json(&key);
-        // Spotify's own playlists, the Web API doesn't show those
-        let theirs = id.starts_with("37i9dQZ");
+        let theirs = by_spotify(id);
         let connected = self.desktop.connected().await;
         if theirs && connected {
             return self.load_from_services(id, cached).await;

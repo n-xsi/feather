@@ -36,11 +36,8 @@ impl Backend {
             return;
         }
         // Spotify would go to the wrong one
-        if self.lineup.managed
-            && self.lineup.needs_sync()
-            && let Some(t) = self.lineup.advance()
-        {
-            return self.start_track(t).await;
+        if self.out_of_sync() {
+            return self.switch_over().await;
         }
         self.engine.skip_next();
     }
@@ -102,10 +99,17 @@ impl Backend {
     pub(super) fn set_repeat(&mut self, r: Repeat) {
         if self.ready() {
             self.engine.set_repeat(r != Repeat::Off, r == Repeat::One);
+            self.engine.get_queue();
         } else if !self.files.on {
             return;
         }
-        self.pb.repeat = r;
+        self.note_repeat(r);
+        self.add_similar();
         self.emit_playback();
+    }
+
+    pub(super) fn note_repeat(&mut self, r: Repeat) {
+        self.pb.repeat = r;
+        self.lineup.set_repeat(r == Repeat::All);
     }
 }

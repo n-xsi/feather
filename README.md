@@ -32,7 +32,7 @@ It was called Resona before 0.6.0. It's not affiliated with Spotify.
   if they have it. Arabic and Hebrew run right to left.
 - Full-screen player with the lyrics or the queue
 - Your own MP3, FLAC, M4A, AAC, OGG and WAV files, in the same queue as everything else
-- Play a single song and similar ones follow
+- Similar songs play when your music ends
 - Everything you've played and when. It's only saved on your PC.
 - Lossless audio, up to 24-bit/44.1 kHz. Spotify decides the quality, so there's no setting for it.
 - Updates from this repository when you click, or on its own if you want that
@@ -121,8 +121,10 @@ needs Premium for it and can only have one app. If you already made one, use tha
 
 ### Spotify's home page
 
-Daily Mix, Discover Weekly, artist banners and Spotify's lyrics aren't open to other apps. To get them,
-click **Connect** on Home. That's a second sign-in, with the ID of Spotify's desktop app.
+Spotify's own playlists (Daily Mix, Discover Weekly, New Music Friday), artist banners and lyrics aren't
+open to other apps, and neither are the songs it plays when your music ends. To get them, click
+**Connect** on Home. That's a second sign-in, with the ID of Spotify's desktop app. Without it, similar
+songs are picked from public playlists with the same artists.
 
 Spotify doesn't support this. It can stop working at any time, and Spotify could act against your
 account. It's off until you connect it, and **Disconnect** in **Settings > Account** deletes the sign-in.

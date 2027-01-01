@@ -2,9 +2,9 @@ use super::parts::{section, setting_row};
 use crate::ui::{open::open_link, prelude::*};
 
 /// For Home and Settings
-pub const CONNECT_INFO: &str = "Adds Spotify's own home page with Daily Mix, Discover Weekly and so on, artist \
-    banners and Spotify's lyrics. It's a second sign-in, with the ID of Spotify's desktop app. Spotify doesn't \
-    support this. It can stop working at any time, and Spotify could act against your account.";
+pub const CONNECT_INFO: &str = "Adds Spotify's home page, its own playlists (Daily Mix, Discover Weekly, New Music \
+    Friday), artist banners, lyrics and similar songs. It's a second sign-in, with the ID of Spotify's desktop app. \
+    Spotify doesn't support this. It can stop working at any time, and Spotify could act against your account.";
 
 impl App {
     pub(super) fn account_settings(&mut self, ui: &mut Ui) {
@@ -17,7 +17,9 @@ impl App {
                 }
             });
             let desc = match self.desktop {
-                DesktopState::On => "Connected. You have Spotify's shelves, artist banners and lyrics.",
+                DesktopState::On => {
+                    "Connected. You have Spotify's shelves and playlists, artist banners, lyrics and similar songs."
+                }
                 DesktopState::Waiting => "Waiting for your browser.",
                 DesktopState::Off => CONNECT_INFO,
             };

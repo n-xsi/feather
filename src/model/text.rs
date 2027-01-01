@@ -39,3 +39,30 @@ pub fn clean_html(s: &str) -> String {
         .replace("&gt;", ">")
         .replace("&#x2F;", "/")
 }
+
+/// "Song - Remastered 2011" and "Song (feat. X)" to "Song"
+pub fn plain_title(name: &str) -> &str {
+    let mut n = name;
+    for cut in [" - ", " (feat", " (with", " [feat", " (Feat"] {
+        if let Some(i) = n.find(cut) {
+            n = &n[..i];
+        }
+    }
+    n.trim()
+}
+
+/// Lowercase letters and digits only, for comparing
+pub fn fold(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plain_titles() {
+        assert_eq!(plain_title("Song - Remastered 2011"), "Song");
+        assert_eq!(plain_title("Song (feat. X)"), "Song");
+    }
+}

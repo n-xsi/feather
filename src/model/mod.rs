@@ -2,11 +2,13 @@
 
 mod images;
 mod pages;
+mod seen;
 mod text;
 
 pub use images::{Image, pick_image};
 pub use pages::{entry, list, page};
-pub use text::{capitalize, clean_html, fmt_ms, fmt_total};
+pub use seen::{Seen, SongKey, song_key};
+pub use text::{capitalize, clean_html, fmt_ms, fmt_total, fold, plain_title};
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;

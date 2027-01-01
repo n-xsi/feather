@@ -74,15 +74,15 @@ const song = useSong()
         <h2>What else it does</h2>
         <p class="text">
           It plays lossless, up to 24-bit/44.1 kHz. Your own MP3, FLAC, M4A, OGG and WAV files go in the same queue as
-          everything else, and when you play a single song, similar ones follow.
+          everything else, and similar songs play when your music ends.
         </p>
         <p class="text">
           If something’s playing on your phone or a speaker, you’ll see it in Feather and can move it to the PC. Playlists
           can be reordered by dragging. Media keys work on Mac and Linux, and so do the controls on AirPods.
         </p>
         <p class="text">
-          It can also show Daily Mix, Discover Weekly and the rest of Spotify’s home page. That takes a second sign-in,
-          which Spotify doesn’t support for other apps, so it’s off until you turn it on.
+          It can also show Spotify’s home page and its own playlists, like Daily Mix and New Music Friday. That takes a
+          second sign-in, which Spotify doesn’t support for other apps, so it’s off until you turn it on.
         </p>
       </div>
       <div>

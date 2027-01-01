@@ -3,7 +3,7 @@ pub mod lrclib;
 pub mod spotify;
 pub mod unison;
 
-use crate::model::Track;
+use crate::model::{Track, fold, plain_title};
 use anyhow::Result;
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
@@ -45,25 +45,9 @@ async fn ask(url: &str, query: &[(&str, &str)]) -> Result<Option<Value>> {
     Ok(Some(r.error_for_status()?.json().await?))
 }
 
-/// "Song - Remastered 2011" and "Song (feat. X)" to "Song"
-fn plain_title(name: &str) -> String {
-    let mut n = name;
-    for cut in [" - ", " (feat", " (with", " [feat", " (Feat"] {
-        if let Some(i) = n.find(cut) {
-            n = &n[..i];
-        }
-    }
-    n.trim().to_owned()
-}
-
-/// Lowercase letters and digits only, for comparing
-fn fold(s: &str) -> String {
-    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
 /// Same title and at least one artist
 fn same_song(t: &Track, title: &str, artist: &str) -> bool {
-    let (a, b) = (fold(&plain_title(&t.name)), fold(&plain_title(title)));
+    let (a, b) = (fold(plain_title(&t.name)), fold(plain_title(title)));
     let titles = if a.is_empty() || b.is_empty() { t.name.trim() == title.trim() } else { a == b };
     let by = fold(artist);
     let shared = |x: String| by == x || (!x.is_empty() && !by.is_empty() && (by.contains(&x) || x.contains(&by)));
@@ -98,11 +82,5 @@ mod tests {
             artists: vec![ArtistRef { id: String::new(), name: artist.into() }],
             ..Default::default()
         }
-    }
-
-    #[test]
-    fn plain_titles() {
-        assert_eq!(plain_title("Song - Remastered 2011"), "Song");
-        assert_eq!(plain_title("Song (feat. X)"), "Song");
     }
 }

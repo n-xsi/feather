@@ -1,12 +1,11 @@
 //! Playlists and the sections of a page are both lists of URIs.
 
 use super::{
-    metadata::{TRACK, read_track},
     pictures::{hex, image_address, pick_picture, picture_url},
     services::Desktop,
 };
 use crate::{
-    model::Track,
+    model::Owner,
     spotify::{
         Collection, Kind,
         proto::{Msg, Out},
@@ -69,16 +68,8 @@ impl Desktop {
         if let Some(k) = known.filter(|k| k.complete && !list.revision.is_empty() && k.snapshot == list.revision) {
             return Ok(k);
         }
-        let songs: Vec<(u32, String)> =
-            list.items.iter().filter(|u| u.starts_with("spotify:track:")).map(|u| (TRACK, u.clone())).collect();
-        let mut seen = HashSet::new();
-        let wanted: Vec<_> = songs.iter().filter(|s| seen.insert(s.1.clone())).cloned().collect();
-        let details = self.metadata(&wanted).await?;
-        let tracks: Vec<Track> = songs
-            .iter()
-            .filter_map(|s| Some(read_track(&s.1, Msg(details.get(s)?))))
-            .filter(|t| !t.name.is_empty())
-            .collect();
+        let songs: Vec<String> = list.items.into_iter().filter(|u| u.starts_with("spotify:track:")).collect();
+        let tracks = self.songs(&songs).await?;
         if tracks.is_empty() && !songs.is_empty() {
             return Err(anyhow!("Spotify sent no songs for this playlist"));
         }
@@ -89,7 +80,7 @@ impl Desktop {
             uri,
             snapshot: list.revision,
             title: list.name,
-            owner: if list.owner == "spotify" { "Spotify".into() } else { list.owner },
+            owner: owner(list.owner).display_name,
             image: pick_picture(&list.pictures, &["large", "xlarge", "default", "small"]),
             total: tracks.len() as u32,
             tracks,
@@ -97,6 +88,11 @@ impl Desktop {
             ..Default::default()
         })
     }
+}
+
+/// Lists only have ids, and Spotify is the only one we know by name.
+pub(super) fn owner(id: String) -> Owner {
+    Owner { display_name: if id == "spotify" { "Spotify".into() } else { id.clone() }, id }
 }
 
 fn list_request(uri: &str, items: Option<u32>) -> Out {

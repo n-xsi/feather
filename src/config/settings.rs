@@ -17,8 +17,9 @@ pub struct Settings {
     /// Updates used to install on their own. Settings from before 0.5.1 are moved to asking, once.
     #[serde(default)]
     pub updates_ask_first: bool,
-    /// Similar songs after a single one
-    pub radio: bool,
+    /// Similar songs when the music ends. Up to 0.7.3 only after single songs, as "radio".
+    #[serde(alias = "radio")]
+    pub autoplay: bool,
     /// until "Not now"
     pub offer_connect: bool,
     /// see `ui::onboarding`
@@ -55,7 +56,7 @@ impl Default for Settings {
             shuffle: false,
             updates: UpdateMode::Notify,
             updates_ask_first: true,
-            radio: true,
+            autoplay: true,
             offer_connect: true,
             news_read: String::new(),
         }
@@ -98,5 +99,13 @@ mod tests {
         let old: Settings = serde_json::from_str(r#"{"client_id":"x","updates":"Auto"}"#).unwrap();
         assert!(!old.updates_ask_first, "older files must go through the one-time move");
         assert_eq!(Settings::default().updates, UpdateMode::Notify);
+    }
+
+    #[test]
+    fn radio_is_autoplay_now() {
+        let old: Settings = serde_json::from_str(r#"{"client_id":"x","radio":false}"#).unwrap();
+        assert!(!old.autoplay && old.client_id == "x");
+        let new = serde_json::to_string(&old).unwrap();
+        assert!(!new.contains("radio") && !serde_json::from_str::<Settings>(&new).unwrap().autoplay);
     }
 }

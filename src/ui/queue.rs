@@ -5,42 +5,42 @@ pub enum Slot {
     Now,
     /// In the queue
     Queued(usize),
-    /// Later in the list that's playing
+    /// After the queue
     Next(usize),
-    /// One of the similar songs after that
-    Similar(usize),
-}
-
-impl Slot {
-    /// Tooltip of the cross on its row
-    pub fn cross(self) -> Option<&'static str> {
-        match self {
-            Slot::Queued(_) => Some("Remove from queue"),
-            Slot::Next(_) => Some("Skip this one"),
-            Slot::Now | Slot::Similar(_) => None,
-        }
-    }
 }
 
 pub struct Ahead {
     pub queue: Vec<Track>,
-    /// From the list that's playing
-    pub list: Vec<Track>,
+    /// After the queue: the rest of the list, or similar songs
+    pub rest: Vec<Track>,
     pub heading: String,
-    pub similar: Vec<Track>,
+    /// Similar songs aren't here yet.
+    pub looking: bool,
 }
 
 impl App {
     /// A copy, since drawing it can change it
     pub fn ahead(&self) -> Ahead {
-        let from = self.pb.context.as_deref().map(|k| self.context_title(k)).unwrap_or_default();
-        let similar = self.pb.radio || self.pb.upcoming.is_empty();
         Ahead {
             queue: self.pb.queue.clone(),
-            list: self.pb.upcoming.clone(),
-            heading: if from.is_empty() { "After that".into() } else { format!("From {from}") },
-            similar: if similar { self.pb.autoplay.clone() } else { Vec::new() },
+            rest: self.pb.upcoming.clone(),
+            heading: self.rest_heading(),
+            looking: self.pb.similar && self.pb.upcoming.is_empty(),
         }
+    }
+
+    /// Says where the songs after the queue come from.
+    fn rest_heading(&self) -> String {
+        let key = self.pb.context.as_deref().unwrap_or_default();
+        let title = self.pb.started_from.clone().unwrap_or_else(|| self.context_title(key));
+        let from = match key.split(':').next() {
+            _ if !title.is_empty() => &title,
+            Some("playlist") => "this playlist",
+            Some("album") => "this album",
+            Some("artist") => "this artist",
+            _ => return if self.pb.similar { "Similar songs".into() } else { "Next songs".into() },
+        };
+        if self.pb.similar { format!("Similar to {from}") } else { format!("Next from {from}") }
     }
 
     /// Can be reordered by dragging.
@@ -65,22 +65,35 @@ impl App {
         }
     }
 
-    pub fn play_slot(&mut self, slot: Slot, t: &Track) {
-        self.acts.push(match slot {
-            Slot::Now => Act::Cmd(Cmd::TogglePause),
-            Slot::Queued(i) => Act::Cmd(Cmd::JumpQueue(i)),
-            Slot::Next(i) => Act::Cmd(Cmd::JumpNext(i)),
-            // a single song, so radio follows
-            Slot::Similar(_) => Act::play("radio", std::slice::from_ref(t), 0),
+    pub fn slot_sense(&self, slot: Slot) -> Sense {
+        if matches!(slot, Slot::Queued(_)) && !self.pb.locked { Sense::click_and_drag() } else { Sense::click() }
+    }
+
+    /// Tooltip of the cross on its row
+    pub fn slot_cross(&self, slot: Slot) -> Option<&'static str> {
+        match slot {
+            _ if self.pb.locked => None,
+            Slot::Now => None,
+            Slot::Queued(_) => Some("Remove from queue"),
+            Slot::Next(_) => Some("Skip this one"),
+        }
+    }
+
+    pub fn play_slot(&mut self, slot: Slot) {
+        self.cmd(match slot {
+            Slot::Now => Cmd::TogglePause,
+            Slot::Queued(i) => Cmd::JumpQueue(i),
+            Slot::Next(i) => Cmd::JumpNext(i),
         });
     }
 
     /// The queue page has a few more entries than the column.
     pub fn slot_menu(&mut self, ui: &mut Ui, t: &Track, slot: Slot, page: bool) {
         if slot != Slot::Now && menu_pick(ui, ic::PLAY, "Play now") {
-            self.play_slot(slot, t);
+            self.play_slot(slot);
         }
         match slot {
+            _ if self.pb.locked => {}
             Slot::Now => {}
             Slot::Queued(i) => {
                 let last = self.pb.queue.len().saturating_sub(1);
@@ -97,22 +110,12 @@ impl App {
                 }
             }
             Slot::Next(i) => {
-                let (label, cmd) = if page {
-                    ("Move to your queue", Cmd::NextToQueue(i))
-                } else {
-                    ("Play next", Cmd::PlayNext(t.clone()))
-                };
-                if menu_pick(ui, ic::QUEUE, label) {
-                    self.cmd(cmd);
-                }
-            }
-            Slot::Similar(_) => {
-                if menu_pick(ui, ic::ADD, "Add to queue") {
-                    self.cmd(Cmd::Enqueue(t.clone()));
+                if menu_pick(ui, ic::QUEUE, "Play next") {
+                    self.cmd(Cmd::NextToQueue(i));
                 }
             }
         }
-        if let Some(label) = slot.cross()
+        if let Some(label) = self.slot_cross(slot)
             && menu_pick(ui, ic::CLOSE, label)
         {
             self.drop_slot(slot);

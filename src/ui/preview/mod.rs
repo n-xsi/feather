@@ -102,6 +102,14 @@ impl App {
         self.pb.position_ms = 61_000;
         self.pb.queue = s.tracks.iter().skip(14).take(2).cloned().collect();
         self.pb.upcoming = s.tracks.iter().skip(3).take(10).cloned().collect();
+        // as after a single song
+        if let Some(next) = var("NEXT") {
+            self.pb.started_from = self.pb.track.as_ref().map(|t| t.name.clone());
+            self.pb.similar = true;
+            if next == "looking" {
+                self.pb.upcoming.clear();
+            }
+        }
         self.engine = EngineInfo { state: EngineState::Ready, version: "2.0.0.24".into() };
         // "name|kind", like "Kitchen|speaker"
         if let Some(v) = var("REMOTE") {

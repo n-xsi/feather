@@ -26,7 +26,7 @@ pub async fn find(t: &Track) -> Result<Lyrics> {
     // looser, just title and artist. Songs are often there several times and only some have word
     // times
     let title = plain_title(&t.name);
-    let results = match ask("https://lrclib.net/api/search", &[("track_name", &title), ("artist_name", by)]).await {
+    let results = match ask("https://lrclib.net/api/search", &[("track_name", title), ("artist_name", by)]).await {
         Ok(v) => v.unwrap_or_default(),
         Err(e) if exact.found => {
             log::debug!("LRCLIB search: {e}");

@@ -10,7 +10,7 @@ mod uri;
 pub use library::CHECK_MAX;
 pub use requests::{retry_after, short_err};
 pub use soloist_items::track_of;
-pub use uri::{context_key, uri_id, urlencode};
+pub use uri::{by_spotify, context_key, uri_id, urlencode};
 
 use super::{
     Ev,

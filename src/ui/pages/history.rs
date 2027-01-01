@@ -111,12 +111,14 @@ impl App {
             ..Default::default()
         };
         let hits = self.song_row(ui, rect, resp.id, t, look);
+        // only this one, similar songs follow
+        let song = std::slice::from_ref(t);
         if hits.play || resp.double_clicked() {
-            self.play_or_pause(now.is_some() && hits.play, Act::play("history", &songs_of(shown), i));
+            self.play_or_pause(now.is_some() && hits.play, Act::play("radio", song, 0));
         }
         let mut forget = false;
         row_menu(&resp, &hits.more, |ui| {
-            self.play_items(ui, "history", &songs_of(shown), i);
+            self.play_items(ui, "radio", song, 0);
             self.go_items(ui, t);
             self.like_item(ui, t, "");
             forget |= menu_pick(ui, ic::CLOSE, "Remove from history");

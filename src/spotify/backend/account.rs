@@ -85,7 +85,11 @@ impl Backend {
             match api.desktop.sign_in().await {
                 Ok(()) => {
                     api.emit(Ev::Desktop(DesktopState::On));
-                    if let Err(e) = api.home_shelves().await {
+                    let (home, library) = tokio::join!(api.home_shelves(), api.my_playlists());
+                    if let Err(e) = library {
+                        log::warn!("{e:#}");
+                    }
+                    if let Err(e) = home {
                         log::warn!("{e:#}");
                         api.toast("Connected, but Spotify's home page didn't load.");
                     }

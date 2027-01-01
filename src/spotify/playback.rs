@@ -38,12 +38,16 @@ pub struct Playback {
     pub volume: f32,
     pub context: Option<String>,
     pub queue: Vec<Track>,
+    /// After the queue
     pub upcoming: Vec<Track>,
-    /// Spotify's suggestions, after a single song or at the end of a list
-    pub autoplay: Vec<Track>,
-    pub radio: bool,
     /// `upcoming` only has the first of them.
     pub rest_total: usize,
+    /// `upcoming` isn't from the list anymore but similar to it. Empty while we're looking.
+    pub similar: bool,
+    /// Title of the song it started from, if it was only one
+    pub started_from: Option<String>,
+    /// Another app decides what's next, so it can't be changed here.
+    pub locked: bool,
     /// Another device is playing.
     pub elsewhere: bool,
     pub remote: Option<Device>,
@@ -63,9 +67,10 @@ impl Default for Playback {
             context: None,
             queue: Vec::new(),
             upcoming: Vec::new(),
-            autoplay: Vec::new(),
-            radio: false,
             rest_total: 0,
+            similar: false,
+            started_from: None,
+            locked: false,
             elsewhere: false,
             remote: None,
         }

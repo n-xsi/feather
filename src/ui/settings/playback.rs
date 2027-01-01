@@ -5,9 +5,8 @@ impl App {
     pub(super) fn playback_settings(&mut self, ui: &mut Ui, s: &mut Settings) {
         section(ui, "", |ui| self.player_settings(ui));
         section(ui, "Listening", |ui| {
-            let desc = "Play similar songs after one you started from Home or Search.";
-            setting_row(ui, "Radio", desc, |ui| {
-                toggle(ui, &mut s.radio, "Radio");
+            setting_row(ui, "Autoplay", "Play similar songs when your music ends.", |ui| {
+                toggle(ui, &mut s.autoplay, "Autoplay");
             });
             let desc = "Lossless, up to 24-bit/44.1 kHz. Spotify decides, so there's no setting for it. \
                         Your own files play as they are.";

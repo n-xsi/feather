@@ -1,13 +1,14 @@
-use super::{
-    Card,
+//! Made-up answers in the format of Spotify's services
+
+use super::super::{
     lists::{LISTS, attr},
-    metadata::{ALBUM, ARTIST, METADATA, REPUTATION, TRACK, VISUAL_IDENTITY, base62},
-    pictures::picture_url,
-    services::{Desktop, api_hosts},
-    shelves::{MADE_FOR_YOU, heading},
+    metadata::{ALBUM, ARTIST, METADATA, REPUTATION, TRACK, VISUAL_IDENTITY},
+    search::SEARCH,
+    services::Desktop,
+    shelves::{MADE_FOR_YOU, NEW_RELEASES},
+    similar::{AUTOPLAY, MIX},
 };
 use crate::spotify::{
-    Collection,
     auth::Login,
     proto::{Msg, Out},
 };
@@ -49,9 +50,58 @@ fn answer(path: &str, body: &[u8]) -> Option<Out> {
             .msg(1, shelf("New for you", &["spotify:track:tr1", "spotify:playlist:gone"]));
         return Some(Out::default().msg(1, page));
     }
+    if path == AUTOPLAY {
+        let (from, recent) = (Msg(body).text(1), Msg(body).all_bytes(2).count());
+        let uris: &[&str] = match from.as_str() {
+            "spotify:album:al1" if recent == 2 => &["spotify:track:tr1", "spotify:delimiter", "spotify:track:tr3"],
+            "spotify:track:tr2" => &["spotify:track:tr4"],
+            "spotify:artist:ar1" => &[],
+            // no content
+            _ => return Some(Out::default()),
+        };
+        let tracks: Vec<_> = uris.iter().map(|u| json!({ "uri": u, "uid": "", "metadata": {} })).collect();
+        let station = json!({ "uri": "spotify:station:x", "pages": [{ "tracks": tracks }, {}], "loading": false });
+        return Some(Out(station.to_string().into_bytes()));
+    }
+    if let Some(song) = path.strip_prefix(MIX) {
+        let list = if song.starts_with("/spotify:track:tr5?") { r#"{"uri":"spotify:playlist:mix1"}"# } else { "" };
+        return Some(Out(format!(r#"{{"total":1,"mediaItems":[{list}]}}"#).into_bytes()));
+    }
+    if let Some(query) = path.strip_prefix(SEARCH) {
+        let hit = |uri: &str, name: &str, image: &str, about: Out| {
+            Out::default().msg(1, Out::default().text(1, uri).text(2, name).text(3, image).msg(7, about))
+        };
+        if !query.starts_with("?query=new%20music%20%26%20friday&entity_types=playlist&") {
+            return Some(Out::default());
+        }
+        let mosaic = format!("spotify:mosaic{}", format!(":{}", "c".repeat(40)).repeat(4));
+        let hits = [
+            hit("spotify:playlist:nmf", "New Music Friday", "https://example.org/n.jpg", Out::default().int(2, 1)),
+            hit("spotify:album:al1", "New Music Friday", "", Out::default()),
+            hit("spotify:playlist:copy", "new music friday", &mosaic, Out::default().int(3, 90).text(5, "Nova")),
+        ];
+        return Some(Out(hits.into_iter().flat_map(|h| h.0).collect()));
+    }
     if path == LISTS {
         let one = |uri: &str| match uri {
             MADE_FOR_YOU => list("Made For You", "spotify", &["spotify:section:a", "spotify:section:b"]),
+            NEW_RELEASES => list("New Releases", "spotify", &["spotify:section:c", "spotify:section:d"]),
+            "spotify:section:c" => list("", "spotify", &["spotify:playlist:nmf", "spotify:playlist:mix2"]),
+            "spotify:section:d" => list("Hand-picked", "spotify", &["spotify:album:al2"]),
+            "spotify:playlist:nmf" => list("New Music Friday", "spotify", &["spotify:track:tr1"]),
+            "spotify:user:me%201:rootlist" => list(
+                "",
+                "",
+                &[
+                    "spotify:playlist:a",
+                    "spotify:start-group:1:Folder",
+                    "spotify:playlist:nmf",
+                    "spotify:playlist:gone",
+                    "spotify:end-group:1",
+                    "spotify:playlist:b",
+                    "spotify:playlist:mix2",
+                ],
+            ),
             "spotify:section:a" => list("Your mixes", "spotify", &["spotify:playlist:mix1", "spotify:playlist:mix2"]),
             "spotify:section:b" => list("jump back in", "spotify", &["spotify:playlist:mix1"]),
             "spotify:playlist:mix1" => {
@@ -96,7 +146,7 @@ fn answer(path: &str, body: &[u8]) -> Option<Out> {
 }
 
 /// Fake services. `fail` answers everything with an error.
-async fn serve(fail: bool) -> String {
+pub async fn serve(fail: bool) -> String {
     let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let at = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move {
@@ -138,82 +188,6 @@ async fn serve(fail: bool) -> String {
     at
 }
 
-fn connected_to(hosts: Vec<String>) -> Desktop {
+pub fn connected_to(hosts: Vec<String>) -> Desktop {
     Desktop::with(Login::for_test("test"), hosts)
-}
-
-#[tokio::test]
-async fn home_shelves() {
-    // the first one is down
-    let d = connected_to(vec![serve(true).await, serve(false).await]);
-    let shelves = d.shelves().await.unwrap();
-    let titles: Vec<&str> = shelves.iter().map(|s| s.title.as_str()).collect();
-    // no untitled one, and only one "Jump back in"
-    assert_eq!(titles, ["Jump back in", "New for you", "Your mixes"]);
-    let keys = |i: usize| shelves[i].cards.iter().map(|c: &Card| c.key.as_str()).collect::<Vec<_>>();
-    assert_eq!(keys(0), ["album:al1", "artist:ar1"]);
-    assert_eq!(keys(1), ["track:tr1"]);
-    assert_eq!(keys(2), ["playlist:mix1", "playlist:mix2"]);
-    let al = &shelves[0].cards[0];
-    assert_eq!((al.title.as_str(), al.subtitle.as_str()), ("First Light", "Single by Nova Lane"));
-    assert_eq!(al.image.as_deref(), Some(format!("https://i.scdn.co/image/{}", "03".repeat(20)).as_str()));
-    assert_eq!(shelves[2].cards[0].subtitle, "Playlist by Spotify");
-    assert_eq!(shelves[2].cards[1].subtitle, "Playlist");
-    let t = shelves[1].cards[0].track.as_ref().unwrap();
-    assert_eq!((t.uri.as_str(), t.duration_ms), ("spotify:track:tr1", 181_000));
-    assert_eq!(t.album.as_ref().unwrap().release_date, "2024-03");
-}
-
-#[tokio::test]
-async fn playlist_and_artist() {
-    let d = connected_to(vec![serve(false).await]);
-    let c = d.playlist("mix1", None).await.unwrap();
-    assert_eq!((c.title.as_str(), c.owner.as_str(), c.snapshot.as_str()), ("Daily Mix 1", "Spotify", "0102"));
-    // a song that's in it twice stays twice
-    let songs: Vec<&str> = c.tracks.iter().map(|t| t.id.as_str()).collect();
-    assert_eq!(songs, ["tr1", "tr2", "tr1"]);
-    assert!(c.complete && c.image.is_some());
-    // unchanged, so it's the old copy
-    let known = Collection { title: "from before".into(), ..c };
-    assert_eq!(d.playlist("mix1", Some(known)).await.unwrap().title, "from before");
-    let gone = d.playlist("gone", None).await.err().unwrap();
-    assert!(gone.to_string().starts_with("404"));
-
-    let a = d.artist("ar1").await.unwrap();
-    assert_eq!(a.banner, Some(format!("https://i.scdn.co/image/{}", "b".repeat(40))));
-    assert_eq!((a.followers, a.monthly_listeners), (1200, 34_000));
-    assert!(d.call("/color-lyrics/v3/track/tr1", None).await.unwrap().is_none());
-}
-
-#[test]
-fn ids() {
-    let gid: Vec<u8> = (0..16)
-        .map(|i| u8::from_str_radix(&"b39fe8081e1f4c54be38e8d6f9f12bb9"[i * 2..i * 2 + 2], 16).unwrap())
-        .collect();
-    assert_eq!(base62(&gid), "5sWHDYs0csV6RS48xBl0tH");
-    assert_eq!(base62(&[0; 16]), "0".repeat(22));
-    assert_eq!(base62(&[1, 2]), "");
-}
-
-#[test]
-fn only_spotify_hosts() {
-    let v = json!({"spclient": {"regional": ["gew4-spclient.spotify.com:443", "evil.example:443"],
-        "global": ["spclient.wg.spotify.com:443", "x.spotify.com:80", "a/b.spotify.com:443", "evilspotify.com:443"]}});
-    assert_eq!(api_hosts(&v), ["https://gew4-spclient.spotify.com", "https://spclient.wg.spotify.com"]);
-    assert_eq!(api_hosts(&json!({"spclient": ["a.spotify.com:443"]})), ["https://a.spotify.com"]);
-}
-
-#[test]
-fn pictures_and_titles() {
-    let id = "0a".repeat(20);
-    assert_eq!(picture_url(&format!("spotify:image:{id}")), Some(format!("https://i.scdn.co/image/{id}")));
-    let m = format!("spotify:mosaic:{id}:{id}:{id}:{id}");
-    assert_eq!(picture_url(&m), Some(format!("https://mosaic.scdn.co/640/{}", id.repeat(4))));
-    for bad in ["spotify:image:../x", "http://example.org/a.jpg", "spotify:mosaic:1:2", ""] {
-        assert_eq!(picture_url(bad), None, "{bad}");
-    }
-    let with = Out::default().text(1, "More like {0}").msg(2, Out::default().text(1, "Nova Lane"));
-    assert_eq!(heading(Msg(&Out::default().msg(3, with).0)), "More like Nova Lane");
-    assert_eq!(heading(Msg(&Out::default().msg(5, Out::default().text(1, "Today")).0)), "Today");
-    assert_eq!(heading(Msg(&[])), "");
 }

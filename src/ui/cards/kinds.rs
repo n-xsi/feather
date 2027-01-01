@@ -93,7 +93,7 @@ pub fn release_line(al: &Album) -> String {
     [kind.as_str(), al.year()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
 }
 
-/// Songs play from their row, then radio.
+/// Songs play from their row.
 fn play_card(title: &str, cards: &[Card], i: usize) -> Act {
     if cards[i].track.is_none() {
         return Act::PlayKey(cards[i].key.clone());

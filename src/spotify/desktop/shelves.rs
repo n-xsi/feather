@@ -11,6 +11,8 @@ use anyhow::{Context as _, Result};
 use std::collections::{HashMap, HashSet};
 
 pub(super) const MADE_FOR_YOU: &str = "spotify:genre:0JQ5DAt0tbjZptfcdMSKl3";
+/// Has New Music Friday and the like.
+pub(super) const NEW_RELEASES: &str = "spotify:genre:0JQ5DAqbMKFz6FAsUtgAab";
 
 const CARDS_PER_SHELF: usize = 20;
 
@@ -49,16 +51,15 @@ impl Api {
 }
 
 impl Desktop {
-    /// In Spotify's order, then the rest of "Made For You"
+    /// In Spotify's order, with the new releases near the top and the rest of "Made For You" below
     pub(super) async fn shelves(&self) -> Result<Vec<Shelf>> {
         let zone = iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into());
         let path = format!("/casita/v1/home/default?timezone={}", urlencode(&zone));
-        let (home, made) = tokio::join!(self.call(&path, None), self.page(MADE_FOR_YOU));
+        let (home, new, made) = tokio::join!(self.call(&path, None), self.page(NEW_RELEASES), self.page(MADE_FOR_YOU));
         let mut rows = read_home(&home?.unwrap_or_default());
-        match made {
-            Ok(more) => rows.extend(more),
-            Err(e) => log::warn!("Made For You: {e:#}"),
-        }
+        let at = rows.len().min(2);
+        rows.splice(at..at, rows_of("New Releases", new).into_iter().map(name_new));
+        rows.extend(rows_of("Made For You", made));
         let uris: Vec<String> =
             rows.iter().flat_map(|(_, uris)| uris.iter().take(CARDS_PER_SHELF * 2).cloned()).collect();
         let cards = self.cards(&uris).await?;
@@ -66,9 +67,23 @@ impl Desktop {
     }
 }
 
+fn rows_of(page: &str, rows: Result<Vec<Row>>) -> Vec<Row> {
+    rows.inspect_err(|e| log::warn!("{page}: {e:#}")).unwrap_or_default()
+}
+
+/// Its sections can come without a title.
+fn name_new((title, uris): Row) -> Row {
+    if !title.trim().is_empty() {
+        return (title, uris);
+    }
+    let playlists = uris.iter().any(|u| u.starts_with("spotify:playlist:"));
+    (if playlists { "New music" } else { "New releases" }.into(), uris)
+}
+
 fn read_home(bytes: &[u8]) -> Vec<Row> {
     let Some(page) = Msg(bytes).msg(1) else { return Vec::new() };
     let mut out = Vec::new();
+    let mut others = Vec::new();
     for section in page.msgs(1) {
         if let Some(shelf) = section.msg(3) {
             let items = shelf.msg(2).and_then(|p| p.msg(1)).map(|i| i.msgs(1).map(|x| x.text(1)).collect());
@@ -76,7 +91,12 @@ fn read_home(bytes: &[u8]) -> Vec<Row> {
         } else if let Some(one) = section.msg(12) {
             let items = one.msgs(2).map(|x| x.text(1)).collect();
             out.push((one.msg(1).map(heading).unwrap_or_default(), items));
+        } else {
+            others.extend(section.fields().map(|(kind, _)| kind).filter(|kind| *kind != 1));
         }
+    }
+    if !others.is_empty() {
+        log::info!("home: sections of other kinds: {others:?}");
     }
     out
 }

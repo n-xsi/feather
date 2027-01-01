@@ -16,13 +16,6 @@ impl Lineup {
         }
     }
 
-    pub fn remove_rest(&mut self, j: usize) {
-        let k = self.pos + 1 + j;
-        if k < self.seq.len() {
-            self.seq.remove(k);
-        }
-    }
-
     /// Both are positions in the queue as it is now.
     pub fn move_to(&mut self, from: usize, to: usize) {
         if from < self.queue.len() && from != to {
@@ -31,15 +24,36 @@ impl Lineup {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.queue.clear();
+    }
+
+    pub fn remove_rest(&mut self, j: usize) {
+        self.take_rest(j);
+    }
+
+    /// To the front of the queue
     pub fn rest_to_queue(&mut self, j: usize) {
-        let k = self.pos + 1 + j;
-        if k < self.seq.len() {
-            let t = self.seq.remove(k);
-            self.queue.insert(0, t);
+        if let Some(t) = self.take_rest(j) {
+            self.play_next(t);
         }
     }
 
-    pub fn clear(&mut self) {
-        self.queue.clear();
+    fn take_rest(&mut self, j: usize) -> Option<Track> {
+        let k = self.rest_at(j)?;
+        let t = self.seq.remove(k);
+        if k < self.listed {
+            self.listed -= 1;
+            // or shuffle would bring it back
+            if let Some(i) = self.orig.iter().position(|o| o.uri == t.uri) {
+                self.orig.remove(i);
+            }
+        } else {
+            self.taken_out.push(t.clone());
+        }
+        if k < self.pos {
+            self.pos -= 1;
+        }
+        Some(t)
     }
 }

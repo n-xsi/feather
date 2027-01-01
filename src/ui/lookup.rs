@@ -41,6 +41,12 @@ impl App {
         if let Some(p) = key.strip_prefix("playlist:").and_then(|id| self.playlist(id)) {
             return p.name.clone();
         }
-        self.artists.pages.get(key).map(|a| a.artist.name.clone()).unwrap_or_default()
+        if let Some(a) = self.artists.pages.get(key) {
+            return a.artist.name.clone();
+        }
+        // maybe it's on the home page
+        let jump = self.home.iter().flat_map(|h| &h.jump).find(|s| s.key == key).map(|s| &s.title);
+        let card = || self.shelves.iter().flat_map(|s| &s.cards).find(|c| c.key == key).map(|c| &c.title);
+        jump.or_else(card).cloned().unwrap_or_default()
     }
 }

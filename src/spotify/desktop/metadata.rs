@@ -11,7 +11,7 @@ use crate::{
     },
 };
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub(super) const METADATA: &str = "/extended-metadata/v0/extended-metadata";
 
@@ -41,6 +41,15 @@ impl Desktop {
             }
         }
         Ok(out)
+    }
+
+    /// In this order, without the ones Spotify doesn't know
+    pub(super) async fn songs(&self, uris: &[String]) -> Result<Vec<Track>> {
+        let mut seen = HashSet::new();
+        let wanted: Vec<_> = uris.iter().filter(|u| seen.insert(*u)).map(|u| (TRACK, u.clone())).collect();
+        let details = self.metadata(&wanted).await?;
+        let read = |u: &String| Some(read_track(u, Msg(details.get(&(TRACK, u.clone()))?)));
+        Ok(uris.iter().filter_map(read).filter(|t| !t.name.is_empty()).collect())
     }
 
     pub async fn artist(&self, id: &str) -> Result<ArtistExtra> {

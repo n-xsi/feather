@@ -4,6 +4,7 @@ use crate::{lineup::Lineup, local, model::Track};
 impl Backend {
     pub(super) fn edit_lineup(&mut self, change: impl FnOnce(&mut Lineup)) {
         change(&mut self.lineup);
+        self.add_similar();
         self.emit_playback();
     }
 
@@ -30,10 +31,26 @@ impl Backend {
     }
 
     pub(super) async fn jump(&mut self, to: impl FnOnce(&mut Lineup) -> Option<Track>) {
-        if (self.ready() || self.files.on)
-            && let Some(t) = to(&mut self.lineup)
-        {
+        if !self.files.on && !self.ready() {
+            return;
+        }
+        if !self.lineup.managed {
+            self.take_over();
+        }
+        if let Some(t) = to(&mut self.lineup) {
             self.start_track(t).await;
+        }
+    }
+
+    /// What another app started becomes our list, so a song in it can be picked.
+    fn take_over(&mut self) {
+        let Some(now) = self.pb.track.clone() else { return };
+        let key = self.pb.context.clone().unwrap_or_default();
+        self.similar.cancel();
+        self.lineup.take_over(&key, now, &self.pb.queue, &self.pb.upcoming, self.pb.similar);
+        // it's in our queue now, and skipping it would skip on the other device
+        if !self.pb.elsewhere {
+            self.steering.stale = self.pb.queue.len();
         }
     }
 }

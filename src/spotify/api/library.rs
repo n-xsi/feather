@@ -1,8 +1,8 @@
-use super::{Api, urlencode};
+use super::{Api, by_spotify, urlencode};
 use crate::{
     config,
     model::{self, Artist, Me, Playlist, Track},
-    spotify::{Ev, LibraryMore, SearchResults},
+    spotify::{Ev, LibraryMore, SearchResults, desktop},
 };
 use anyhow::{Result, ensure};
 use reqwest::Method;
@@ -25,11 +25,7 @@ impl Api {
     }
 
     pub async fn library(&self) -> Result<()> {
-        let mut all = Vec::new();
-        self.pages::<Playlist>("/me/playlists?limit=50".into(), None, 5000, |items, _| all.extend(items)).await?;
-        config::save_json("library", &all);
-        self.emit(Ev::Library(all));
-
+        self.my_playlists().await?;
         // keep the cached part if one fails
         let mut more: LibraryMore = config::load_json("library-more").unwrap_or_default();
         let mut albums = Vec::new();
@@ -43,6 +39,42 @@ impl Api {
         config::save_json("library-more", &more);
         self.emit(Ev::LibraryMore(more));
         Ok(())
+    }
+
+    pub async fn my_playlists(&self) -> Result<()> {
+        let mut all = Vec::new();
+        self.pages::<Playlist>("/me/playlists?limit=50".into(), None, 5000, |items, _| all.extend(items)).await?;
+        if self.desktop.connected().await {
+            all = self.add_spotifys(all).await;
+        }
+        config::save_json("library", &all);
+        self.emit(Ev::Library(all));
+        Ok(())
+    }
+
+    /// The playlists by Spotify are missing from `listed`.
+    async fn add_spotifys(&self, listed: Vec<Playlist>) -> Vec<Playlist> {
+        let whole = async { self.desktop.library(&self.user().await?, listed.clone()).await };
+        if let Some(all) = self.ask_services("library", 8, whole).await {
+            log::info!(
+                "library: {} playlists, {} of them from Spotify's services",
+                all.len(),
+                all.len() - listed.len()
+            );
+            return all;
+        }
+        // the ones from last time
+        let last: Vec<Playlist> = config::load_json("library").unwrap_or_default();
+        let order: Vec<String> = last.iter().map(|p| p.id.clone()).collect();
+        desktop::merge(listed, last.into_iter().filter(|p| by_spotify(&p.id)).collect(), &order)
+    }
+
+    async fn user(&self) -> Result<String> {
+        let known = self.me_id.lock().unwrap().clone();
+        if !known.is_empty() {
+            return Ok(known);
+        }
+        Ok(serde_json::from_value::<Me>(self.get("/me").await?)?.id)
     }
 
     async fn followed_artists(&self) -> Result<Vec<Artist>> {
@@ -61,14 +93,18 @@ impl Api {
     }
 
     pub async fn search(&self, q: &str) -> Result<()> {
-        let v = self.get(&format!("/search?type=track,artist,album,playlist&limit=10&q={}", urlencode(q))).await?;
+        let url = format!("/search?type=track,artist,album,playlist&limit=10&q={}", urlencode(q));
+        let playlists = self.ask_services("search", 3, self.desktop.find_playlists(q));
+        let (v, playlists) = tokio::join!(self.get(&url), playlists);
+        let v = v?;
         let sec = |k: &str| v.get(k).cloned().unwrap_or(Value::Null);
+        let playlists = playlists.filter(|p| !p.is_empty());
         self.emit(Ev::Search(SearchResults {
             query: q.to_owned(),
             tracks: model::page(&sec("tracks"), None).items,
             artists: model::page(&sec("artists"), None).items,
             albums: model::page(&sec("albums"), None).items,
-            playlists: model::page(&sec("playlists"), None).items,
+            playlists: playlists.unwrap_or_else(|| model::page(&sec("playlists"), None).items),
         }));
         Ok(())
     }

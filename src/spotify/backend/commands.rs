@@ -16,7 +16,10 @@ impl Backend {
             Cmd::Logout => self.logout().await,
             Cmd::DesktopLogin => self.desktop_login(),
             Cmd::DesktopCancel => self.desktop_cancel(),
-            Cmd::DesktopLogout => self.desktop_logout().await,
+            Cmd::DesktopLogout => {
+                self.desktop_logout().await;
+                self.spawn_quiet(|a| async move { a.my_playlists().await });
+            }
             Cmd::SaveClientId(id) => self.apply_settings(Settings { client_id: id, ..self.settings.clone() }).await,
             Cmd::SaveSoloistKey(key) => self.save_soloist_key(&key).await,
             Cmd::ApplySettings(s) => self.apply_settings(s).await,

@@ -43,7 +43,7 @@ impl NowPlaying {
 
     pub fn update(&self, pb: &Playback) {
         // not shown, and can be long
-        let pb = Playback { queue: Vec::new(), upcoming: Vec::new(), autoplay: Vec::new(), ..pb.clone() };
+        let pb = Playback { queue: Vec::new(), upcoming: Vec::new(), ..pb.clone() };
         let _ = self.tx.send(News::Playback(Box::new(pb)));
     }
 }

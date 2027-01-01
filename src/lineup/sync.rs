@@ -2,21 +2,13 @@ use super::Lineup;
 use crate::model::Track;
 use std::iter::once;
 
-/// Spotify gets this many, then more as they run out.
+/// Spotify gets this many.
 pub(super) const WINDOW: usize = 500;
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Change {
-    /// The next one in our list, or further along
-    Followed,
-    Back,
-    /// Autoplay, a leftover in Spotify's queue, or another app
-    Foreign,
-}
 
 impl Lineup {
     pub fn uris_from(&self, current: &Track) -> Vec<String> {
-        once(current.uri.clone()).chain(self.upcoming().map(|t| t.uri.clone())).take(WINDOW).collect()
+        let later = self.seq.iter().skip(self.pos + 1).chain(&self.seq[..self.again()]);
+        once(current).chain(&self.queue).chain(later).map(|t| t.uri.clone()).take(WINDOW).collect()
     }
 
     pub fn sent(&mut self, uris: Vec<String>) {
@@ -24,58 +16,51 @@ impl Lineup {
         self.sent_pos = 0;
     }
 
-    /// Spotify would play something else than we show.
+    /// Spotify would play something else than our next song.
     pub fn needs_sync(&self) -> bool {
         if !self.managed || self.sent.is_empty() {
             return false;
         }
-        let ahead = self.sent.get(self.sent_pos + 1..).unwrap_or(&[]);
-        let up: Vec<&str> = self.upcoming().take(64).map(|t| t.uri.as_str()).collect();
-        let n = ahead.len().min(up.len());
-        if ahead.iter().zip(&up).take(n).any(|(a, b)| a != b) {
-            return true;
+        // on repeat it starts over with what we sent
+        let again = self.sent.first().filter(|_| self.repeat);
+        let its_next = self.sent.get(self.sent_pos + 1).or(again);
+        match self.next_song() {
+            Some(t) => Some(&t.uri) != its_next,
+            None => its_next.is_some() || !self.suggested.is_empty(),
         }
-        if up.len() < 64 && ahead.len() != up.len() {
-            return true; // added or removed at the end
-        }
-        // it's about to run out and we have more
-        ahead.len() < 3 && up.len() > ahead.len()
     }
 
-    pub fn on_track(&mut self, uri: &str) -> Change {
+    /// False if it isn't one of ours: autoplay, a leftover in Spotify's queue, or another app.
+    /// `handed` if it was in Spotify's queue, which doesn't change where Spotify is in `sent`.
+    pub fn on_track(&mut self, uri: &str, handed: bool) -> bool {
         if !self.managed {
-            return Change::Foreign;
+            return false;
         }
-        if let Some(i) = self.sent.iter().skip(self.sent_pos + 1).position(|u| u == uri) {
-            self.sent_pos += 1 + i;
-        } else if let Some(i) = self.sent.iter().take(self.sent_pos).rposition(|u| u == uri) {
-            self.sent_pos = i;
+        if !handed {
+            self.find_sent(uri);
         }
         if self.queue.first().is_some_and(|t| t.uri == uri) {
             self.queue.remove(0);
             self.in_queue = true;
-            return Change::Followed;
+            return true;
         }
-        if self.seq.get(self.pos + 1).is_some_and(|t| t.uri == uri) {
-            self.pos += 1;
-            self.in_queue = false;
-            return Change::Followed;
+        let is = |k: &usize| self.seq.get(*k).is_some_and(|t| t.uri == uri);
+        // a song can be in there twice, so the nearest first
+        let near = [self.after(), Some(self.pos), self.pos.checked_sub(1)].into_iter().flatten().find(is);
+        let Some(k) = near.or_else(|| self.seq.iter().position(|t| t.uri == uri)) else {
+            // maybe autoplay got to it first
+            self.suggested.retain(|t| t.uri != uri);
+            return false;
+        };
+        self.go_to(k).is_some()
+    }
+
+    fn find_sent(&mut self, uri: &str) {
+        let (before, after) = self.sent.split_at(self.sent.len().min(self.sent_pos + 1));
+        if let Some(i) = after.iter().position(|u| u == uri) {
+            self.sent_pos += 1 + i;
+        } else if let Some(i) = before.iter().rposition(|u| u == uri) {
+            self.sent_pos = i;
         }
-        if self.seq.get(self.pos).is_some_and(|t| t.uri == uri) {
-            self.in_queue = false;
-            return Change::Back;
-        }
-        if self.pos > 0 && self.seq[self.pos - 1].uri == uri {
-            self.pos -= 1;
-            self.in_queue = false;
-            return Change::Back;
-        }
-        if let Some(j) = self.seq.iter().position(|t| t.uri == uri) {
-            let back = j < self.pos;
-            self.pos = j;
-            self.in_queue = false;
-            return if back { Change::Back } else { Change::Followed };
-        }
-        Change::Foreign
     }
 }

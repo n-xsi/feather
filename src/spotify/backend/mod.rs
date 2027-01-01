@@ -9,8 +9,8 @@ mod files;
 mod listening;
 mod playback;
 mod queue;
-mod radio;
 mod reports;
+mod similar;
 mod steering;
 mod storage;
 
@@ -25,7 +25,7 @@ use devices::Away;
 use eframe::egui;
 use files::FilePlayer;
 use listening::Listening;
-use radio::Radio;
+use similar::Similar;
 use std::{
     collections::HashMap,
     sync::mpsc::Sender,
@@ -49,8 +49,8 @@ enum News {
     /// Which play, and the error if there was one
     FileEnded(u64, Option<String>),
     Paired(Result<()>),
-    /// For the lineup with this number
-    Radio(u64, Vec<Track>),
+    /// From the search with this number
+    Similar(u64, Vec<Track>),
     Recent(Vec<Played>),
     Device(Result<Option<Device>>),
 }
@@ -74,7 +74,7 @@ pub struct Backend {
     known: HashMap<String, Track>,
     steering: Steering,
     away: Away,
-    radio: Radio,
+    similar: Similar,
     files: FilePlayer,
     history: Listening,
 
@@ -114,7 +114,7 @@ impl Backend {
             known: HashMap::new(),
             steering: Steering::default(),
             away: Away::default(),
-            radio: Radio::default(),
+            similar: Similar::default(),
             home_at: None,
             edits,
             #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -148,7 +148,7 @@ impl Backend {
             News::TrackInfo(t) => self.on_track_info(*t),
             News::FileEnded(run, error) => self.on_file_ended(run, error).await,
             News::Paired(r) => self.on_paired(r).await,
-            News::Radio(batch, tracks) => self.on_radio(batch, tracks).await,
+            News::Similar(batch, tracks) => self.on_similar(batch, tracks).await,
             News::Recent(plays) => self.on_recent(plays),
             News::Device(d) => self.on_device(d),
         }
@@ -156,6 +156,7 @@ impl Backend {
 
     fn on_tick(&mut self) {
         self.note_listen();
+        self.check_start();
         self.note_elsewhere();
         self.check_device(false);
         if self.info.state == EngineState::Unpaired {
@@ -173,13 +174,13 @@ impl Backend {
 
     fn emit_playback(&mut self) {
         if self.lineup.managed {
-            let rest = self.lineup.rest();
             self.pb.queue = self.lineup.queue.clone();
-            self.pb.upcoming = rest.iter().take(UPCOMING_MAX).map(|t| self.full(t)).collect();
-            self.pb.radio = self.lineup.radio;
-            self.pb.rest_total = rest.len();
+            self.pb.upcoming = self.lineup.rest().take(UPCOMING_MAX).map(|t| self.full(t)).collect();
+            self.pb.rest_total = self.lineup.rest().count();
+            self.pb.similar = if self.pb.upcoming.is_empty() { self.looking() } else { self.lineup.on_similar() };
+            self.pb.started_from = self.lineup.started_from().map(|t| t.name.clone());
         }
-        self.pb.autoplay = self.radio.suggested.clone();
+        self.pb.locked = !self.lineup.managed;
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(c) = &self.controls {
             c.update(&self.pb);

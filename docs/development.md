@@ -56,6 +56,7 @@ Options, each starting with `FEATHER_PREVIEW_`:
 | `TAB` | settings or artist tab |
 | `THEME` | theme, by name |
 | `GLASS` | `1` for frosted glass |
+| `NEXT` | `similar` songs after the queue, or still `looking` for them |
 | `REMOTE` | another device is playing, as `name\|kind` (`smartphone`, `speaker`, `computer`) |
 | `UPDATE` | `ready` or `downloading` |
 | `AT` | position in the song, in ms |

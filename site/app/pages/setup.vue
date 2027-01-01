@@ -98,8 +98,10 @@ const folders = [
         <h2>Spotify’s home page</h2>
         <div>
           <p>
-            Daily Mix, Discover Weekly, artist banners and Spotify’s lyrics aren’t open to other apps. To get them, click
-            <strong>Connect</strong> on Home. That’s a second sign-in, with the ID of Spotify’s desktop app.
+            Spotify’s own playlists (Daily Mix, Discover Weekly, New Music Friday), artist banners and lyrics aren’t open
+            to other apps, and neither are the songs it plays when your music ends. To get them, click
+            <strong>Connect</strong> on Home. That’s a second sign-in, with the ID of Spotify’s desktop app. Without it,
+            similar songs are picked from public playlists with the same artists.
           </p>
           <p>
             Spotify doesn’t support this. It can stop working at any time, and in the worst case Spotify could block your

@@ -145,7 +145,10 @@ pub fn short_err(e: &anyhow::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spotify::{auth::Login, desktop::Desktop};
+    use crate::spotify::{
+        auth::{Login, LoginFile},
+        desktop::Desktop,
+    };
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering::SeqCst},
@@ -203,6 +206,17 @@ mod tests {
         let other = artist("4V8LLVI7PbaPR0K2TGSxFF");
         let other = tokio::time::timeout(Duration::from_secs(5), api.get(&other)).await;
         assert!(other.expect("held back too").is_ok());
+    }
+
+    #[tokio::test]
+    async fn services_are_optional() {
+        let on = api();
+        assert_eq!(on.ask_services("test", 5, async { Ok(1) }).await, Some(1));
+        assert_eq!(on.ask_services("test", 5, async { Err::<u8, _>(anyhow!("503")) }).await, None);
+        assert_eq!(on.ask_services("test", 0, std::future::pending::<Result<u8>>()).await, None);
+        let off = Desktop::with(Login::load("", &[], LoginFile("test.json")), Vec::new());
+        let off = Api { desktop: off, ..api() };
+        assert_eq!(off.ask_services("test", 5, async { Ok(1) }).await, None);
     }
 
     #[test]

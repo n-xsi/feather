@@ -15,6 +15,11 @@ pub fn uri_id(uri: &str) -> String {
     id.split(['?', '#']).next().unwrap_or("").to_owned()
 }
 
+/// The Web API doesn't show the playlists Spotify made.
+pub fn by_spotify(playlist_id: &str) -> bool {
+    playlist_id.starts_with("37i9dQZ")
+}
+
 /// `spotify:album:ID` to `album:ID`
 pub fn context_key(uri: &str) -> String {
     if uri.ends_with(":collection") || uri.contains(":collection:") {

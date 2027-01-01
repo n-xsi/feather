@@ -1,7 +1,6 @@
 use super::{Backend, News};
 use crate::{
     clock,
-    lineup::Change,
     model::Track,
     spotify::{
         EngineState, Repeat,
@@ -24,6 +23,8 @@ impl Backend {
             self.set_active(active);
         }
         match kind {
+            "playback_state" | "track_changed" if self.is_late(v) => return,
+            "position_sync" | "context_changed" if self.steering.starting.is_some() => return,
             "auth_state" => return self.on_auth_state(v["logged_in"].as_bool().unwrap_or(false)),
             "error" => return self.on_error(v["message"].as_str().unwrap_or("")),
             "playback_state" => self.on_playback_state(v),
@@ -47,6 +48,19 @@ impl Backend {
             _ => return,
         }
         self.emit_playback();
+    }
+
+    /// Not about the song we just started, see `Steering::starting`
+    fn is_late(&mut self, v: &Value) -> bool {
+        let Some((uri, _)) = &self.steering.starting else { return false };
+        let Some(t) = v.get("item").and_then(track_of) else { return false };
+        if t.uri != *uri {
+            return true;
+        }
+        if v["type"] == "track_changed" {
+            self.steering.starting = None;
+        }
+        false
     }
 
     fn on_auth_state(&mut self, signed_in: bool) {
@@ -115,11 +129,11 @@ impl Backend {
         // off
         self.pb.shuffle = self.settings.shuffle;
         if let Some(repeat) = options["repeat"].as_str() {
-            self.pb.repeat = match repeat {
+            self.note_repeat(match repeat {
                 "context" => Repeat::All,
                 "track" => Repeat::One,
                 _ => Repeat::Off,
-            };
+            });
         }
     }
 
@@ -145,17 +159,25 @@ impl Backend {
         let tracks = |source: &'static str| -> Vec<Track> {
             from(source).filter_map(|e| track_of(e.get("item").unwrap_or(e))).map(|t| self.full(&t)).collect()
         };
-        let mut suggested = tracks("autoplay");
-        suggested.truncate(SUGGESTED_MAX);
+        let (queue, list, mut similar) = (tracks("queue"), tracks("context"), tracks("autoplay"));
+        let queued = from("queue").count();
+        similar.truncate(SUGGESTED_MAX);
         if self.lineup.managed {
             // left over, the lineup doesn't use it
-            self.steering.stale = from("queue").count();
-        } else {
-            (self.pb.queue, self.pb.upcoming) = (tracks("queue"), tracks("context"));
-            self.pb.radio = false;
-            self.steering.stale = 0;
+            self.steering.stale = queued;
+            // before that they're for the last song
+            if self.steering.starting.is_none() {
+                self.lineup.suggest(similar);
+            }
+            self.add_similar();
+            return;
         }
-        self.radio.suggested = suggested;
+        self.steering.stale = 0;
+        self.pb.queue = queue;
+        self.pb.similar = list.is_empty() && !similar.is_empty();
+        self.pb.upcoming = if self.pb.similar { similar } else { list };
+        self.pb.rest_total = self.pb.upcoming.len();
+        self.pb.started_from = None;
     }
 
     fn apply_track(&mut self, item: &Value) {
@@ -186,22 +208,25 @@ impl Backend {
 
     /// Plans to go back to the lineup if it isn't one of ours.
     fn follow(&mut self, uri: &str) {
-        if self.steering.handoff.take().is_some_and(|u| u != uri) {
+        let handoff = self.steering.handoff.take();
+        let handed = handoff.as_deref() == Some(uri);
+        if handoff.is_some() && !handed {
             log::info!("handed-off track was skipped");
         }
-        let foreign = self.lineup.on_track(uri) == Change::Foreign;
-        self.top_up_radio();
+        let foreign = !self.lineup.on_track(uri, handed);
         self.steering.foreign = foreign;
-        if foreign && !self.pb.elsewhere && self.lineup.managed && self.lineup.upcoming().next().is_some() {
+        if foreign && !self.pb.elsewhere && self.lineup.managed && self.lineup.next_song().is_some() {
             // probably an old queue entry. Go back, unless another app takes over meanwhile
             log::info!("unexpected track {uri}, returning to the lineup");
             self.steering.fix_at = Some(Instant::now() + Duration::from_millis(700));
             self.steering.fix_asked = false;
         }
+        self.add_similar();
     }
 }
 
-/// Has its own page, unlike search or home
+/// Plays to its end. From search or home it's only the one song.
 pub(super) fn is_list(key: &str) -> bool {
-    key == "liked" || ["playlist:", "album:", "artist:"].iter().any(|kind| key.starts_with(kind))
+    let id = ["playlist:", "album:", "artist:"].iter().any(|kind| key.starts_with(kind));
+    id || ["liked", "history", "local"].contains(&key)
 }

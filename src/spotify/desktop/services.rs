@@ -106,7 +106,9 @@ impl Desktop {
     }
 
     async fn token(&self) -> Result<String> {
-        self.login.lock().await.token().await
+        let login = self.login.clone();
+        // in its own task, a renewal that's cut off would lose the login
+        tokio::spawn(async move { login.lock().await.token().await }).await?
     }
 
     async fn hosts(&self) -> Vec<String> {
@@ -125,27 +127,37 @@ impl Desktop {
         h.clone()
     }
 
-    async fn send(&self, url: String, token: String, body: Option<&Out>) -> reqwest::Result<Response> {
+    async fn send(&self, url: String, token: String, body: Option<&Out>, accept: &str) -> reqwest::Result<Response> {
         let req = match body {
             Some(b) => self.http.post(url).header("Content-Type", "application/x-protobuf").body(b.0.clone()),
             None => self.http.get(url),
         };
         req.bearer_auth(token)
-            .header("Accept", "application/x-protobuf")
+            .header("Accept", accept)
             .header("Accept-Language", "en")
             .header("App-Platform", "Linux")
             .send()
             .await
     }
 
-    /// Tries the next host if one fails. `None` if there's no such thing.
+    /// `None` if there's no such thing
     pub async fn call(&self, path: &str, body: Option<Out>) -> Result<Option<Vec<u8>>> {
+        self.request(path, body, "application/x-protobuf").await
+    }
+
+    /// For the ones that choose the format themselves
+    pub async fn call_any(&self, path: &str, body: Option<Out>) -> Result<Option<Vec<u8>>> {
+        self.request(path, body, "*/*").await
+    }
+
+    /// Tries the next host if one fails.
+    async fn request(&self, path: &str, body: Option<Out>, accept: &str) -> Result<Option<Vec<u8>>> {
         let hosts = self.hosts().await;
         let (mut host, mut renewed, mut waited) = (0, false, false);
         let mut last = anyhow!("no answer");
         for _ in 0..5 {
             let url = format!("{}{path}", hosts[host % hosts.len()]);
-            let resp = match self.send(url, self.token().await?, body.as_ref()).await {
+            let resp = match self.send(url, self.token().await?, body.as_ref(), accept).await {
                 Ok(r) => r,
                 Err(e) => {
                     last = network_error(e);
